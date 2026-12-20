@@ -12,6 +12,10 @@ namespace
         finite time with the bowed shape of the notes' fig. 38. */
     constexpr double attackTarget = 1.25;
     constexpr double silent = 1.0e-5;
+
+    /** Far below anything audible, far above the numbers a processor slows
+        down on. */
+    constexpr double tiny = 1.0e-12;
 }
 
 void Voice::prepare (int index) noexcept
@@ -20,20 +24,22 @@ void Voice::prepare (int index) noexcept
     // 1 V of 12 V p-p (item 4), and the cutoff and VCA trims are set by
     // counter and by scope; these values stay inside those margins.
     static constexpr std::array<Trim, 6> trims { {
-        { 0.020, 1.000, 0.000, 1.000, 1.00 },
-        { -0.030, 0.970, 0.012, 0.980, 1.04 },
-        { 0.010, 1.020, 0.020, 1.020, 0.97 },
-        { -0.015, 0.985, 0.005, 0.990, 1.02 },
-        { 0.030, 1.010, 0.028, 1.015, 0.95 },
-        { -0.010, 0.990, 0.015, 0.975, 1.03 },
+        { 0.000, 1.000, 0.000, 1.000, 1.00 },
+        { -0.003, 1.000, 0.012, 0.980, 1.02 },
+        { 0.002, 1.000, 0.020, 1.020, 0.98 },
+        { -0.002, 1.000, 0.005, 0.990, 1.01 },
+        { 0.004, 1.000, 0.028, 1.015, 0.97 },
+        { -0.001, 1.000, 0.015, 0.975, 1.03 },
     } };
 
     trim = trims[static_cast<size_t> (index) % trims.size()];
     thermal = Random (0x1234567u + 7919u * static_cast<std::uint32_t> (index));
 
-    // The counters run free, so every channel starts somewhere else in its cycle.
+    // The counters are not restarted by a key, so every channel is somewhere
+    // else in its cycle.
     dco.setPhase (0.137 + 0.618034 * index);
     vcf.reset();
+    dormant = true;
 
     key = 60;
     gate = false;
@@ -71,11 +77,33 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
 {
     const bool audible = sounding();
 
+    // In the instrument a channel never stops; here one that cannot be heard
+    // is left alone to save the work.
     if (! audible && ! c.keepFiltersRunning)
+    {
+        dormant = true;
         return;
+    }
+
+    if (dormant)
+    {
+        // Start again as the channel would be had it kept running: the
+        // capacitor before the filter charged to the mean of what the mixer
+        // gives now (only the pulse has one), and nothing left over from the
+        // last note in the filter.
+        const double source = c.pwmMode == PwmMode::manual ? 1.0
+                              : (c.pwmMode == PwmMode::lfo ? c.pwmLfoStart : envelope);
+        const double width = std::clamp (0.5 - c.pwmDepth * source + trim.pulseWidth, 0.02, 0.98);
+        inputCoupling = c.pulseLevel * (2.0 * width - 1.0);
+        outputCoupling = 0.0;
+        vcf.reset();
+        primed = false;
+        dormant = false;
+    }
 
     const double keyOctaves = (key - vcf_panel::keyFollowPivot) / 12.0;
-    const double octaves = c.cutoffOctaves + c.envelopeOctaves * envelope + c.keyFollow * keyOctaves + trim.cutoffOctaves;
+    const double octaves = c.cutoffOctaves + c.envelopeOctaves * envelope + c.keyFollow * keyOctaves
+                           + c.modulationOctaves + trim.cutoffOctaves;
     const double hz = std::clamp (vcf_panel::referenceHz * std::exp2 (octaves), 4.0, 0.42 * c.sampleRate);
     const double gTarget = Vcf::integratorGain (hz, c.sampleRate);
     const double resonanceTarget = c.resonance * trim.resonance;
@@ -90,9 +118,19 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
     const double gStep = (gTarget - g) / count;
     const double resonanceStep = (resonanceTarget - resonance) / count;
 
-    const double pitchHz = 440.0 * std::exp2 ((key + c.transpose - 69) / 12.0);
-    const double increment = std::min (c.masterHz / (dcoDivisor (pitchHz) * c.sampleRate), 0.45);
-    const double width = std::clamp (c.pulseWidth + trim.pulseWidth, 0.02, 0.98);
+    // The counter holds 16 bits, so the instrument cannot go under 29 Hz;
+    // its lowest key in the 16' range is 32.7 Hz. A MIDI note below that
+    // plays in the lowest octave that fits, which keeps it in tune.
+    double pitchHz = 440.0 * std::exp2 ((key + c.transpose - 69) / 12.0);
+
+    while (pitchHz < masterOscillatorHz / 65535.0)
+        pitchHz *= 2.0;
+
+    const double nominalIncrement = c.masterHz / (dcoDivisor (pitchHz) * c.sampleRate);
+    double pitchRatio = c.pitchRatioStart;
+    const double pitchRatioStep = (c.pitchRatioEnd - c.pitchRatioStart) / count;
+    double pwmLfo = c.pwmLfoStart;
+    const double pwmLfoStep = (c.pwmLfoEnd - c.pwmLfoStart) / count;
 
     const double attack = std::min (1.0, c.attackCoefficient / trim.envelopeTime);
     const double decay = std::min (1.0, c.decayCoefficient / trim.envelopeTime);
@@ -103,6 +141,16 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
     {
         g += gStep;
         resonance += resonanceStep;
+
+        pitchRatio += pitchRatioStep;
+        pwmLfo += pwmLfoStep;
+
+        // The PWM slider scales whatever the mode switch selects (IC18, IC19
+        // on panel board A): a fixed voltage, the LFO or this voice's envelope.
+        const double pwmSource = c.pwmMode == PwmMode::manual ? 1.0
+                                 : (c.pwmMode == PwmMode::lfo ? pwmLfo : envelope);
+        const double width = std::clamp (0.5 - c.pwmDepth * pwmSource + trim.pulseWidth, 0.02, 0.98);
+        const double increment = std::min (nominalIncrement * pitchRatio, 0.45);
 
         const DcoWaves waves = dco.tick (increment, width);
         double input = c.sawLevel * waves.saw + c.pulseLevel * waves.pulse + c.subLevel * waves.sub
@@ -126,6 +174,10 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
 
             case Stage::decay:
                 envelope += decay * (c.sustain - envelope);
+
+                // With SUSTAIN at 0: arrive, rather than halve for ever.
+                if (envelope < tiny)
+                    envelope = 0.0;
                 break;
 
             case Stage::release:
@@ -152,6 +204,9 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
         // takes the click off the fastest attack and off GATE mode.
         const double vcaTarget = c.gateVca ? (gate ? 1.0 : 0.0) : envelope;
         vcaControl += c.vcaCoefficient * (vcaTarget - vcaControl);
+
+        if (vcaControl < tiny)
+            vcaControl = 0.0;
 
         if (audible)
             mix[i] += vcaScale * vcaControl * tanhFast (levels::vcaDrive * filtered);

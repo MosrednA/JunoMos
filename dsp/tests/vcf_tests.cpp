@@ -163,6 +163,7 @@ TEST_CASE ("it survives anything thrown at it", "[vcf]")
     Random random (99);
     double largest = 0.0;
     long totalIterations = 0;
+    int worst = 0;
     const int count = 400000;
 
     for (int n = 0; n < count; ++n)
@@ -177,14 +178,58 @@ TEST_CASE ("it survives anything thrown at it", "[vcf]")
             resonance = 3.0 * vcf_calibration::resonanceAtTen * 0.5 * (random.bipolar() + 1.0);
         }
 
-        const double out = vcf.process (10.0 * random.bipolar(), g, resonance);
+        // Now and then, against the slow solver that cannot go wrong.
+        const double input = 10.0 * random.bipolar();
+        const bool compare = n % 53 == 0;
+        const double certain = compare ? vcf.solveByBisection (input, g, resonance)[3] : 0.0;
+
+        const double out = vcf.process (input, g, resonance);
         REQUIRE (std::isfinite (out));
+
+        if (compare)
+            REQUIRE (std::abs (out - certain) < 1.0e-6);
+
         largest = std::max (largest, std::abs (out));
         totalIterations += vcf.lastIterations();
+        worst = std::max (worst, vcf.lastIterations());
     }
 
+    INFO ("mean " << static_cast<double> (totalIterations) / count << ", worst " << worst);
     CHECK (largest < 100.0);
-    CHECK (static_cast<double> (totalIterations) / count < Vcf::maxIterations - 1);
+    CHECK (static_cast<double> (totalIterations) / count < 8.0);
+}
+
+TEST_CASE ("the solver holds with the cutoff at the top and RES at 10", "[vcf]")
+{
+    // Found in review: from rest, a full Newton step swings between two
+    // wrong answers here. The reference value was worked out independently.
+    const double g = Vcf::integratorGain (80000.0, 192000.0);
+    Vcf vcf;
+    CHECK (std::abs (vcf.solveByBisection (0.5, g, 2.278)[3] - 0.19907740606144) < 1.0e-7);
+    CHECK (std::abs (vcf.process (0.5, g, 2.278) - 0.19907740606144) < 1.0e-6);
+
+    // And it keeps holding while the filter sings up there with a sawtooth in.
+    int worst = 0;
+    long total = 0;
+    const int count = 96000;
+
+    for (int n = 0; n < count; ++n)
+    {
+        const double phase = std::fmod (n * 440.0 / 192000.0, 1.0);
+        const double input = levels::sawPeak * (1.0 - 2.0 * phase);
+        const bool compare = n % 101 == 0;
+        const double certain = compare ? vcf.solveByBisection (input, g, 2.278)[3] : 0.0;
+        const double out = vcf.process (input, g, 2.278);
+
+        if (compare)
+            REQUIRE (std::abs (out - certain) < 1.0e-6);
+
+        worst = std::max (worst, vcf.lastIterations());
+        total += vcf.lastIterations();
+    }
+
+    INFO ("mean " << static_cast<double> (total) / count << ", worst " << worst);
+    CHECK (worst < Vcf::maxIterations);
 }
 
 TEST_CASE ("ordinary signals need few Newton steps", "[vcf]")

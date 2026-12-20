@@ -4,7 +4,8 @@
 //                  --set freq=4 --set res=7 --sweep freq:0:10
 //
 // --set takes panel names (see `names` below) with slider values 0 to 10;
-// switches take 0 or 1, range takes 16, 8 or 4. --sweep moves one slider in a
+// switches take 0 or 1, range takes 16, 8 or 4, pwmmode 0 (LFO), 1 (manual)
+// or 2 (envelope), hpf 0 to 3, chorus 0 (off), 1, 2 or 3 (both). --sweep moves one slider in a
 // straight line over the whole file. --stagger <seconds> starts the notes one
 // after another instead of together.
 
@@ -39,7 +40,8 @@ namespace
         std::vector<Sweep> sweeps;
     };
 
-    const char* const names = "range pwm pulse saw sub noise freq res polarity env kybd gate level a d s r";
+    const char* const names = "range pwm pwmmode pulse saw sub noise dcolfo hpf freq res polarity env vcflfo kybd "
+                              "gate level a d s r lfo delay trig chorus benddco bendvcf";
 
     bool setSlider (junomos::Patch& patch, const std::string& name, double value)
     {
@@ -63,6 +65,22 @@ namespace
         else if (name == "d") patch.decay = value;
         else if (name == "s") patch.sustain = value;
         else if (name == "r") patch.release = value;
+        else if (name == "pwmmode")
+            patch.pwmMode = value <= 0.0 ? PwmMode::lfo : (value <= 1.0 ? PwmMode::manual : PwmMode::envelope);
+        else if (name == "dcolfo") patch.dcoLfo = value;
+        else if (name == "hpf") patch.hpf = static_cast<int> (value);
+        else if (name == "vcflfo") patch.vcfLfo = value;
+        else if (name == "lfo") patch.lfoRate = value;
+        else if (name == "delay") patch.lfoDelay = value;
+        else if (name == "trig") patch.lfoTrigger = value != 0.0 ? LfoTrigger::manual : LfoTrigger::automatic;
+        else if (name == "chorus")
+        {
+            // 0 off, 1 and 2 the buttons, 3 both.
+            patch.chorusI = value == 1.0 || value == 3.0;
+            patch.chorusII = value == 2.0 || value == 3.0;
+        }
+        else if (name == "benddco") patch.bendDco = value;
+        else if (name == "bendvcf") patch.bendVcf = value;
         else return false;
 
         return true;
@@ -223,7 +241,7 @@ int main (int argc, char** argv)
         {
             stereo.push_back (left[static_cast<size_t> (i)]);
             stereo.push_back (right[static_cast<size_t> (i)]);
-            peak = std::max (peak, std::abs (left[static_cast<size_t> (i)]));
+            peak = std::max ({ peak, std::abs (left[static_cast<size_t> (i)]), std::abs (right[static_cast<size_t> (i)]) });
         }
     }
 

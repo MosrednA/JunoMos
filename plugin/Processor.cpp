@@ -91,7 +91,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout JunoMosProcessor::createLayo
     layout.add (slider (id::lfoRate, "LFO Rate", static_cast<float> (defaults.lfoRate)));
     layout.add (slider (id::lfoDelay, "LFO Delay Time", static_cast<float> (defaults.lfoDelay)));
     layout.add (choice (id::lfoTrigMode, "LFO Trig Mode", { "Auto", "Man" }, 0));
-    layout.add (toggle (id::chorusI, "Chorus I", defaults.chorusI));
+    // A new instance opens with chorus I in, the sound the instrument is known for.
+    layout.add (toggle (id::chorusI, "Chorus I", true));
     layout.add (toggle (id::chorusII, "Chorus II", defaults.chorusII));
     layout.add (slider (id::bendDco, "Bender DCO", static_cast<float> (defaults.bendDco)));
     layout.add (slider (id::bendVcf, "Bender VCF", static_cast<float> (defaults.bendVcf)));
@@ -117,6 +118,8 @@ void JunoMosProcessor::prepareToPlay (double sampleRate, int)
     engine.setPatch (readPatch());
     setLatencySamples (engine.latency());
     keyboard.reset();
+    wheelBend = 0.0f;
+    wheelLfoTrigger = false;
 }
 
 float JunoMosProcessor::value (const char* parameterId) const noexcept
@@ -174,32 +177,79 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     keyboard.processNextMidiBuffer (midi, 0, numSamples, true);
     engine.setPatch (readPatch());
 
-    auto* left = buffer.getWritePointer (0);
-    auto* right = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : left;
+    const float panelLever = panelBend.load (std::memory_order_relaxed);
+    const bool panelButton = panelLfoTrigger.load (std::memory_order_relaxed);
+    engine.setBend (static_cast<double> (wheelBend + panelLever));
+    engine.setLfoTrigger (wheelLfoTrigger || panelButton);
+
     int position = 0;
 
-    // Notes start and stop on their own sample: the block is rendered in
-    // stretches between the events.
+    // The block is rendered in stretches between the events, so each one
+    // reaches the engine at its own sample.
     for (const auto metadata : midi)
     {
         const int at = juce::jlimit (position, numSamples, metadata.samplePosition);
-        engine.process (left + position, right + position, at - position);
+        render (buffer, position, at - position);
         position = at;
 
         const auto message = metadata.getMessage();
 
         if (message.isNoteOn())
+        {
             engine.noteOn (message.getNoteNumber());
+        }
         else if (message.isNoteOff())
+        {
             engine.noteOff (message.getNoteNumber());
+        }
         else if (message.isAllNotesOff() || message.isAllSoundOff())
+        {
             engine.allNotesOff();
+        }
+        else if (message.isPitchWheel())
+        {
+            // The pitch wheel is the bender lever.
+            wheelBend = static_cast<float> (message.getPitchWheelValue() - 8192) / 8192.0f;
+            engine.setBend (static_cast<double> (wheelBend + panelLever));
+        }
+        else if (message.isControllerOfType (1))
+        {
+            // The modulation wheel, past half way, holds the LFO TRIG button.
+            wheelLfoTrigger = message.getControllerValue() >= 64;
+            engine.setLfoTrigger (wheelLfoTrigger || panelButton);
+        }
     }
 
-    engine.process (left + position, right + position, numSamples - position);
+    render (buffer, position, numSamples - position);
 
     for (int channel = 2; channel < buffer.getNumChannels(); ++channel)
         buffer.clear (channel, 0, numSamples);
+}
+
+void JunoMosProcessor::render (juce::AudioBuffer<float>& buffer, int start, int count) noexcept
+{
+    auto* left = buffer.getWritePointer (0) + start;
+
+    if (buffer.getNumChannels() > 1)
+    {
+        engine.process (left, buffer.getWritePointer (1) + start, count);
+        return;
+    }
+
+    // One output channel: the mean of the two sides, as a mono jack gives.
+    std::array<float, 256> right;
+
+    while (count > 0)
+    {
+        const int piece = juce::jmin (count, static_cast<int> (right.size()));
+        engine.process (left, right.data(), piece);
+
+        for (int i = 0; i < piece; ++i)
+            left[i] = 0.5f * (left[i] + right[static_cast<size_t> (i)]);
+
+        left += piece;
+        count -= piece;
+    }
 }
 
 juce::AudioProcessorEditor* JunoMosProcessor::createEditor()

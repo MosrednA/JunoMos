@@ -9,9 +9,25 @@ namespace
 {
     constexpr double smoothingSeconds = 0.005;
 
-    /** One voice with a sawtooth peaks near -19 dBFS at LEVEL 7; a six-note
-        chord with sawtooth, pulse and sub oscillator then stays under full scale. */
-    constexpr double voiceGain = 0.35;
+    /** Full scale against the filter's unit. Set so that a six-note chord
+        with sawtooth, pulse and sub oscillator through the chorus at LEVEL 7
+        stays under full scale; one voice with a sawtooth then peaks near
+        -22 dBFS. */
+    constexpr double outputScale = 0.26;
+
+    /** Service Notes p. 14: the bender moves the master oscillator 700 cents
+        each way and the LFO 300, with their sliders at 10 (item 3 trims the
+        bender to a fifth). */
+    constexpr double bendCentsPerUnit = 70.0;
+    constexpr double lfoCentsPerUnit = 30.0;
+
+    /** Item 8-7 with patch 87: LFO at 10 sweeps the cutoff between 40-50 Hz
+        and 4-5 kHz, a hundredfold, which is 3.32 octaves each way. */
+    constexpr double lfoOctavesPerUnit = 0.332;
+
+    /** An estimate: the notes do not say how far the bender moves the cutoff.
+        Taken equal to the LFO's reach. */
+    constexpr double bendOctavesPerUnit = 0.332;
 
     /** Envelope times of the specification (Service Notes p. 1): attack 1 ms
         to 3 s, decay and release 2 ms to 12 s. The sliders are taken as
@@ -36,6 +52,11 @@ void Engine::prepare (double sampleRate)
     const int oversampling = sampleRate <= 50000.0 ? 4 : (sampleRate <= 100000.0 ? 2 : 1);
     voiceRate = sampleRate * oversampling;
     decimator.prepare (oversampling);
+    smoothingCoefficient = 1.0 - std::exp (-pieceLength / (smoothingSeconds * hostRate));
+
+    // The loop analysis is worked out on first use; do that here and not on
+    // the audio thread.
+    (void) vcfLoop();
 
     for (int i = 0; i < voiceCount; ++i)
         voices[static_cast<size_t> (i)].prepare (i);
@@ -53,11 +74,33 @@ void Engine::prepare (double sampleRate)
     control.outputCouplingCoefficient = onePole (2.4, voiceRate);
 
     controlPrimed = false;
+    attackSlider = decaySlider = releaseSlider = -1.0;
+
+    lfo.reset();
+    lfoDelay.reset();
+    lfoButton = false;
+    bend = 0.0;
+    pitchRatio = 1.0;
+    pwmLfo = 0.5;
+
+    hpf.reset();
+    chorus.prepare (sampleRate);
+    pending = 0;
 }
 
 void Engine::setPatch (const Patch& newPatch) noexcept
 {
     patch = newPatch;
+}
+
+void Engine::setBend (double lever) noexcept
+{
+    bend = std::clamp (lever, -1.0, 1.0);
+}
+
+void Engine::setLfoTrigger (bool held) noexcept
+{
+    lfoButton = held;
 }
 
 double Engine::envelopeCoefficient (double seconds, double timeConstants) const noexcept
@@ -73,7 +116,7 @@ void Engine::readPatch() noexcept
     noiseLevel.target = levels::noiseAtTen * patch.noise / 10.0;
 
     // PWM at 0 is a square, at 10 the pulse is 95 % one way (items 9-1, 9-2).
-    pulseWidth.target = 0.5 - 0.45 * patch.pwm / 10.0;
+    pwmDepth.target = 0.45 * patch.pwm / 10.0;
 
     cutoffOctaves.target = (patch.vcfFreq - vcf_panel::referenceSlider) * vcf_panel::octavesPerUnit;
     envelopeOctaves.target = (patch.vcfPolarity == EnvelopePolarity::normal ? 1.0 : -1.0)
@@ -82,21 +125,46 @@ void Engine::readPatch() noexcept
     resonance.target = vcf_calibration::resonanceAtTen * patch.vcfRes / 10.0;
     sustain.target = patch.sustain / 10.0;
 
-    // Placeholder law until the level VCA on the chorus board is modelled:
-    // 7 is unity, 10 is 6 dB more.
-    const double level = patch.vcaLevel / 10.0;
-    outputGain.target = voiceGain * 2.0 * level * level;
+    lfoCents.target = lfoCentsPerUnit * patch.dcoLfo;
+    lfoOctaves.target = lfoOctavesPerUnit * patch.vcfLfo;
+    bendCents.target = bendCentsPerUnit * patch.bendDco * bend;
+    bendOctaves.target = bendOctavesPerUnit * patch.bendVcf * bend;
+
+    hpfCorner.target = output_circuit::corners[std::clamp (patch.hpf, 0, 3)];
+    outputGain.target = outputScale * output_circuit::levelGain (patch.vcaLevel);
+    chorus.setButtons (patch.chorusI, patch.chorusII);
 
     control.transpose = patch.range == Range::sixteenFoot ? -12 : (patch.range == Range::fourFoot ? 12 : 0);
     control.gateVca = patch.vcaMode == VcaMode::gate;
-    control.attackCoefficient = envelopeCoefficient (attackSeconds (patch.attack), attackTimeConstants);
-    control.decayCoefficient = envelopeCoefficient (decaySeconds (patch.decay), decayTimeConstants);
-    control.releaseCoefficient = envelopeCoefficient (decaySeconds (patch.release), decayTimeConstants);
+    control.pwmMode = patch.pwmMode;
+
+    if (patch.attack != attackSlider)
+    {
+        attackSlider = patch.attack;
+        control.attackCoefficient = envelopeCoefficient (attackSeconds (patch.attack), attackTimeConstants);
+    }
+
+    if (patch.decay != decaySlider)
+    {
+        decaySlider = patch.decay;
+        control.decayCoefficient = envelopeCoefficient (decaySeconds (patch.decay), decayTimeConstants);
+    }
+
+    if (patch.release != releaseSlider)
+    {
+        releaseSlider = patch.release;
+        control.releaseCoefficient = envelopeCoefficient (decaySeconds (patch.release), decayTimeConstants);
+    }
 }
 
 void Engine::noteOn (int note) noexcept
 {
     ++noteCounter;
+
+    // The LFO delay starts over when a key goes down with none held: it
+    // hangs on the line that says "any key is down" (TOTAL GATE).
+    if (std::none_of (voices.begin(), voices.end(), [] (const Voice& voice) { return voice.held(); }))
+        lfoDelay.keyDown();
 
     // A key that is already down keeps its channel.
     for (auto& voice : voices)
@@ -153,41 +221,76 @@ int Engine::channelOf (int note) const noexcept
 
 void Engine::process (float* left, float* right, int numSamples) noexcept
 {
-    for (int start = 0; start < numSamples; start += pieceLength)
+    int done = 0;
+
+    while (done < numSamples)
     {
-        const int count = std::min (pieceLength, numSamples - start);
-        renderPiece (left + start, right + start, count);
+        if (pending == 0)
+        {
+            renderPiece();
+            pending = pieceLength;
+        }
+
+        const int take = std::min (pending, numSamples - done);
+        const int from = pieceLength - pending;
+
+        for (int i = 0; i < take; ++i)
+        {
+            left[done + i] = pieceLeft[static_cast<size_t> (from + i)];
+            right[done + i] = pieceRight[static_cast<size_t> (from + i)];
+        }
+
+        pending -= take;
+        done += take;
     }
 }
 
-void Engine::renderPiece (float* left, float* right, int numSamples) noexcept
+void Engine::renderPiece() noexcept
 {
     readPatch();
 
-    const std::array<Smoothed*, 11> smoothed { &sawLevel, &pulseLevel, &subLevel, &noiseLevel, &pulseWidth,
+    const std::array<Smoothed*, 16> smoothed { &sawLevel, &pulseLevel, &subLevel, &noiseLevel, &pwmDepth,
                                                 &cutoffOctaves, &envelopeOctaves, &keyFollow, &resonance,
-                                                &sustain, &outputGain };
+                                                &sustain, &lfoCents, &lfoOctaves, &bendCents, &bendOctaves,
+                                                &hpfCorner, &outputGain };
+
+    for (auto* value : smoothed)
+    {
+        if (controlPrimed)
+            value->step (smoothingCoefficient);
+        else
+            value->jump();
+    }
+
+    const double seconds = pieceLength / hostRate;
+    const double wave = lfo.advance (seconds, Lfo::rateHz (patch.lfoRate));
+    const double open = lfoDelay.advance (seconds, patch.lfoDelay, patch.lfoTrigger == LfoTrigger::manual, lfoButton);
+    const double modulation = wave * open;
+
+    const double newPitchRatio = std::exp2 ((lfoCents.value * modulation + bendCents.value) / 1200.0);
+
+    // The PWM switch takes the LFO lifted to one polarity (R109, R110, R113
+    // on panel board A), so it sweeps between a square and the slider's width.
+    const double newPwmLfo = 0.5 + 0.5 * modulation;
 
     if (! controlPrimed)
     {
-        for (auto* value : smoothed)
-            value->jump();
-
+        pitchRatio = newPitchRatio;
+        pwmLfo = newPwmLfo;
         controlPrimed = true;
     }
-    else
-    {
-        const double coefficient = 1.0 - std::exp (-numSamples / (smoothingSeconds * hostRate));
 
-        for (auto* value : smoothed)
-            value->step (coefficient);
-    }
+    control.pitchRatioStart = pitchRatio;
+    control.pitchRatioEnd = pitchRatio = newPitchRatio;
+    control.pwmLfoStart = pwmLfo;
+    control.pwmLfoEnd = pwmLfo = newPwmLfo;
+    control.pwmDepth = pwmDepth.value;
+    control.modulationOctaves = lfoOctaves.value * modulation + bendOctaves.value;
 
     control.sawLevel = sawLevel.value;
     control.pulseLevel = pulseLevel.value;
     control.subLevel = subLevel.value;
     control.noiseLevel = noiseLevel.value;
-    control.pulseWidth = pulseWidth.value;
     control.cutoffOctaves = cutoffOctaves.value;
     control.envelopeOctaves = envelopeOctaves.value;
     control.keyFollow = keyFollow.value;
@@ -196,7 +299,7 @@ void Engine::renderPiece (float* left, float* right, int numSamples) noexcept
     control.keepFiltersRunning = resonance.value > 0.85 * vcfLoop().criticalResonance;
 
     const int oversampling = decimator.oversampling();
-    const int count = numSamples * oversampling;
+    const int count = pieceLength * oversampling;
 
     for (int i = 0; i < count; ++i)
     {
@@ -207,11 +310,17 @@ void Engine::renderPiece (float* left, float* right, int numSamples) noexcept
     for (auto& voice : voices)
         voice.render (mix.data(), noise.data(), count, control);
 
-    for (int i = 0; i < numSamples; ++i)
+    const double hpfCoefficient = Hpf::coefficient (hpfCorner.value, hostRate);
+
+    for (int i = 0; i < pieceLength; ++i)
     {
-        const auto sample = static_cast<float> (outputGain.value * decimator.process (mix.data() + i * oversampling));
-        left[i] = sample;
-        right[i] = sample;
+        const double summed = decimator.process (mix.data() + i * oversampling);
+        const double levelled = outputGain.value * hpf.process (summed, hpfCoefficient);
+
+        double left = 0.0, right = 0.0;
+        chorus.process (levelled, left, right);
+        pieceLeft[static_cast<size_t> (i)] = static_cast<float> (left);
+        pieceRight[static_cast<size_t> (i)] = static_cast<float> (right);
     }
 }
 

@@ -1,18 +1,28 @@
 #pragma once
 
+#include "junomos/chorus.h"
 #include "junomos/decimator.h"
+#include "junomos/lfo.h"
 #include "junomos/math.h"
+#include "junomos/output.h"
 #include "junomos/patch.h"
 #include "junomos/voice.h"
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 namespace junomos
 {
 
 /** The instrument without its plugin shell: six voices, run above the host's
-    sample rate and brought down once, after they are summed. */
+    sample rate and brought down once, after they are summed; then the
+    high-pass filter, the level VCA and the chorus.
+
+    Sound is made in pieces of eight host samples on a fixed grid. A key, a
+    patch change or a move of the bender takes effect at the start of the
+    next piece, at most 0.17 ms later at 48 kHz, so the output does not
+    depend on how the host cuts its blocks. */
 class Engine
 {
 public:
@@ -27,7 +37,14 @@ public:
     void noteOff (int note) noexcept;
     void allNotesOff() noexcept;
 
-    /** Writes `numSamples` to both channels (they may be the same buffer). */
+    /** The bender lever, -1 (left) to 1 (right). */
+    void setBend (double lever) noexcept;
+
+    /** The LFO TRIG button beside the bender, for TRIG MODE at MAN. */
+    void setLfoTrigger (bool held) noexcept;
+
+    /** Writes `numSamples` to each channel. The two must not be the same
+        buffer: with the chorus on they differ. */
     void process (float* left, float* right, int numSamples) noexcept;
 
     /** Delay of the output in host samples. */
@@ -46,15 +63,25 @@ private:
         double target = 0.0;
 
         void jump() noexcept { value = target; }
-        void step (double coefficient) noexcept { value += coefficient * (target - value); }
+
+        void step (double coefficient) noexcept
+        {
+            value += coefficient * (target - value);
+
+            // Arrive, instead of creeping up on the target for ever in
+            // numbers too small for the processor to handle quickly.
+            if (std::abs (target - value) < 1.0e-12)
+                value = target;
+        }
     };
 
-    void renderPiece (float* left, float* right, int numSamples) noexcept;
+    void renderPiece() noexcept;
     void readPatch() noexcept;
     double envelopeCoefficient (double seconds, double timeConstants) const noexcept;
 
     double hostRate = 48000.0;
     double voiceRate = 192000.0;
+    double smoothingCoefficient = 1.0;
     Decimator decimator;
 
     std::array<Voice, voiceCount> voices;
@@ -65,12 +92,33 @@ private:
     VoiceControl control;
     bool controlPrimed = false;
 
-    Smoothed sawLevel, pulseLevel, subLevel, noiseLevel, pulseWidth;
-    Smoothed cutoffOctaves, envelopeOctaves, keyFollow, resonance, sustain, outputGain;
+    /** The envelope sliders as they were when their coefficients were last
+        worked out. */
+    double attackSlider = -1.0, decaySlider = -1.0, releaseSlider = -1.0;
+
+    Smoothed sawLevel, pulseLevel, subLevel, noiseLevel, pwmDepth;
+    Smoothed cutoffOctaves, envelopeOctaves, keyFollow, resonance, sustain;
+    Smoothed lfoCents, lfoOctaves, bendCents, bendOctaves;
+    Smoothed hpfCorner, outputGain;
+
+    Lfo lfo;
+    LfoDelay lfoDelay;
+    bool lfoButton = false;
+    double bend = 0.0;
+    double pitchRatio = 1.0;
+    double pwmLfo = 0.5;
+
+    Hpf hpf;
+    Chorus chorus;
 
     Random noiseSource { 0xC0FFEEu };
     std::array<double, pieceLength * maxOversampling> mix {};
     std::array<double, pieceLength * maxOversampling> noise {};
+
+    /** The piece that is being handed out, and how much of it is left. */
+    std::array<float, pieceLength> pieceLeft {};
+    std::array<float, pieceLength> pieceRight {};
+    int pending = 0;
 };
 
 } // namespace junomos

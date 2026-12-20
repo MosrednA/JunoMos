@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <limits>
 
 namespace junomos
 {
@@ -118,7 +119,9 @@ namespace vcf_calibration
 class Vcf
 {
 public:
-    static constexpr int maxIterations = 12;
+    /** How often the four stages may be evaluated for one sample before the
+        slow, certain way is taken (see solveByBisection). */
+    static constexpr int maxIterations = 40;
 
     void reset() noexcept
     {
@@ -146,7 +149,13 @@ public:
         loop and the resonance stays in tune up to the top (the "zero-delay
         feedback" approach of Zavalishin, "The Art of VA Filter Design", 2012,
         with the full nonlinear system solved per sample instead of
-        linearised). */
+        linearised).
+
+        With the cutoff far up, a full Newton step can throw a stage from one
+        side of its curve to the other and back. So a step that makes the
+        equations fit worse is halved until it helps (a backtracking line
+        search; Nocedal and Wright, "Numerical Optimization", 2006, ch. 11).
+        The Jacobian is never singular, which makes that always possible. */
     double process (double input, double g, double resonance) noexcept
     {
         const double rho = vcf_circuit::firstStageFeedback;
@@ -154,6 +163,11 @@ public:
         const double forward = vcf_circuit::feedForward * input;
 
         double y1 = output[0], y2 = output[1], y3 = output[2], y4 = output[3];
+        double from1 = y1, from2 = y2, from3 = y3, from4 = y4;
+        double step1 = 0.0, step2 = 0.0, step3 = 0.0, step4 = 0.0;
+        double misfitBefore = std::numeric_limits<double>::infinity();
+        double scale = 1.0;
+        bool solved = false;
         int used = 0;
 
         while (used < maxIterations)
@@ -170,6 +184,17 @@ public:
             const double f2 = y2 - state[1] + g * t2;
             const double f3 = y3 - state[2] + g * t3;
             const double f4 = y4 - state[3] + g * t4;
+            const double misfit = f1 * f1 + f2 * f2 + f3 * f3 + f4 * f4;
+
+            if (misfit > misfitBefore)
+            {
+                scale *= 0.5;
+                y1 = from1 + scale * step1;
+                y2 = from2 + scale * step2;
+                y3 = from3 + scale * step3;
+                y4 = from4 + scale * step4;
+                continue;
+            }
 
             const double d1 = g * (1.0 - t1 * t1);
             const double d2 = g * (1.0 - t2 * t2);
@@ -189,10 +214,17 @@ public:
             const double a4 = (-f4 - d4 * a3) * i4;
             const double b4 = -d4 * b3 * i4;
 
-            const double step1 = (-f1 + d1 * q * a4) / (1.0 + d1 * rho - d1 * q * b4);
-            const double step2 = a2 + b2 * step1;
-            const double step3 = a3 + b3 * step1;
-            const double step4 = a4 + b4 * step1;
+            step1 = (-f1 + d1 * q * a4) / (1.0 + d1 * rho - d1 * q * b4);
+            step2 = a2 + b2 * step1;
+            step3 = a3 + b3 * step1;
+            step4 = a4 + b4 * step1;
+
+            from1 = y1;
+            from2 = y2;
+            from3 = y3;
+            from4 = y4;
+            misfitBefore = misfit;
+            scale = 1.0;
 
             y1 += step1;
             y2 += step2;
@@ -203,10 +235,22 @@ public:
                                              std::max (std::abs (step3), std::abs (step4)));
 
             if (largest < tolerance)
+            {
+                solved = true;
                 break;
+            }
         }
 
         iterations = used;
+
+        if (! solved)
+        {
+            const auto certain = solveByBisection (input, g, resonance);
+            y1 = certain[0];
+            y2 = certain[1];
+            y3 = certain[2];
+            y4 = certain[3];
+        }
 
         // Trapezoidal state for the next sample: y = state - g * tanh(node).
         state[0] = 2.0 * y1 - state[0];
@@ -218,13 +262,66 @@ public:
         return y4;
     }
 
-    /** Newton steps the last sample took. */
+    /** How often the last sample evaluated the stages; maxIterations means
+        Newton gave up and the sample was solved by bisection. */
     int lastIterations() const noexcept { return iterations; }
 
+    /** The same equations solved without Newton, for the sample Newton could
+        not finish and as a reference in the tests. Slow.
+
+        Each stage on its own, y + g tanh(a + c y) = s, rises with y, so it
+        has one root between s - g and s + g. Guess the last stage's output:
+        the resonance amplifier then gives the first stage its input, and the
+        chain gives a last-stage output that falls as the guess rises. Where
+        the two meet is the answer, and it is the only one. */
+    std::array<double, 4> solveByBisection (double input, double g, double resonance) const noexcept
+    {
+        const double rho = vcf_circuit::firstStageFeedback;
+        const double beta = vcf_circuit::feedback;
+        const double forward = vcf_circuit::feedForward * input;
+
+        const auto stage = [g] (double s, double a, double c) noexcept
+        {
+            double low = s - g, high = s + g;
+
+            for (int i = 0; i < bisections; ++i)
+            {
+                const double middle = 0.5 * (low + high);
+
+                if (middle - s + g * tanhFast (a + c * middle) > 0.0)
+                    high = middle;
+                else
+                    low = middle;
+            }
+
+            return 0.5 * (low + high);
+        };
+
+        double low = state[3] - g, high = state[3] + g;
+        std::array<double, 4> y {};
+
+        for (int i = 0; i < bisections; ++i)
+        {
+            const double guess = 0.5 * (low + high);
+            y[0] = stage (state[0], input + resonance * tanhFast (forward - beta * guess), rho);
+            y[1] = stage (state[1], y[0], 1.0);
+            y[2] = stage (state[2], y[1], 1.0);
+            y[3] = stage (state[3], y[2], 1.0);
+
+            if (y[3] > guess)
+                low = guess;
+            else
+                high = guess;
+        }
+
+        return y;
+    }
+
 private:
-    /** Newton converges quadratically: once a step is this small, the error
-        left is of the order of its square. */
+    /** Newton converges quadratically near the answer: once a step is this
+        small, what is left is of the order of its square. */
     static constexpr double tolerance = 1.0e-6;
+    static constexpr int bisections = 52;
 
     std::array<double, 4> output {};
     std::array<double, 4> state {};

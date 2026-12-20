@@ -36,7 +36,13 @@ struct DcoWaves
 class Dco
 {
 public:
-    void setPhase (double newPhase) noexcept { phase = newPhase - std::floor (newPhase); }
+    /** Puts the counter at a place in its cycle, with the sub oscillator's
+        flip-flop in its first half. */
+    void setPhase (double newPhase) noexcept
+    {
+        phase = newPhase - std::floor (newPhase);
+        subLevel = 1.0;
+    }
 
     /** `increment` is cycles per sample, `width` the part of the cycle the
         pulse is high (0.5 for a square, down to 0.05 with PWM at 10). */

@@ -70,7 +70,7 @@ struct Patch
     double sustain = 5.0;
     double release = 3.0;
 
-    bool chorusI = true;
+    bool chorusI = false;
     bool chorusII = false;
 
     /** Bender panel: how far the lever moves the pitch (10 is a fifth each

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <atomic>
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -51,6 +52,11 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     junomos::Patch readPatch() const noexcept;
     float value (const char* parameterId) const noexcept;
+    void render (juce::AudioBuffer<float>&, int start, int count) noexcept;
 
     junomos::Engine engine;
+
+    /** Pitch wheel (-1 to 1) and modulation wheel as they last arrived. */
+    float wheelBend = 0.0f;
+    bool wheelLfoTrigger = false;
 };

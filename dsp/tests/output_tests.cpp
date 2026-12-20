@@ -1,0 +1,276 @@
+#include "junomos/chorus.h"
+#include "junomos/lfo.h"
+#include "junomos/output.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cmath>
+#include <vector>
+
+using namespace junomos;
+
+namespace
+{
+    constexpr double rate = 48000.0;
+
+    /** Level of a sine through the high-pass filter, in dB. */
+    double hpfGain (double hz, double corner)
+    {
+        Hpf hpf;
+        const double coefficient = Hpf::coefficient (corner, rate);
+        double squares = 0.0;
+        int counted = 0;
+
+        for (int n = 0; n < 48000; ++n)
+        {
+            const double out = hpf.process (std::sin (2.0 * pi * hz * n / rate), coefficient);
+
+            if (n > 24000)
+            {
+                squares += out * out;
+                ++counted;
+            }
+        }
+
+        return 10.0 * std::log10 (2.0 * squares / counted);
+    }
+
+    /** Sends a click through the chorus every 20 ms and reports how long
+        after each one the delay line's copy peaks, per channel, in ms. */
+    struct Echoes
+    {
+        std::vector<double> left, right;
+    };
+
+    Echoes echoes (bool one, bool two, double seconds)
+    {
+        Chorus chorus;
+        chorus.prepare (rate);
+        chorus.setButtons (one, two);
+
+        // Let the lines be switched in first.
+        double l = 0.0, r = 0.0;
+
+        for (int n = 0; n < 24000; ++n)
+            chorus.process (0.0, l, r);
+
+        const int spacing = 960;
+        Echoes result;
+        double bestLeft = 0.0, bestRight = 0.0;
+        int atLeft = 0, atRight = 0;
+
+        for (int n = 0; n < static_cast<int> (seconds * rate); ++n)
+        {
+            const int since = n % spacing;
+            const double input = since == 0 ? 1.0 : 0.0;
+
+            if (since == 0 && n > 0)
+            {
+                result.left.push_back (1000.0 * atLeft / rate);
+                result.right.push_back (1000.0 * atRight / rate);
+                bestLeft = bestRight = 0.0;
+            }
+
+            chorus.process (input, l, r);
+
+            // The click itself passes straight through; what follows it is the line.
+            if (since > 0 && std::abs (l) > bestLeft) { bestLeft = std::abs (l); atLeft = since; }
+            if (since > 0 && std::abs (r) > bestRight) { bestRight = std::abs (r); atRight = since; }
+        }
+
+        return result;
+    }
+
+    struct Span
+    {
+        double shortest = 1.0e9, longest = 0.0;
+    };
+
+    Span spanOf (const std::vector<double>& values)
+    {
+        Span span;
+
+        for (double value : values)
+        {
+            span.shortest = std::min (span.shortest, value);
+            span.longest = std::max (span.longest, value);
+        }
+
+        return span;
+    }
+}
+
+TEST_CASE ("the HPF switch gives the corners its three capacitors set", "[output]")
+{
+    using namespace output_circuit;
+
+    CHECK (std::abs (corners[1] - 234.6) < 1.0);
+    CHECK (std::abs (corners[2] - 516.1) < 1.0);
+    CHECK (std::abs (corners[3] - 1098.0) < 2.0);
+
+    for (int position = 1; position <= 3; ++position)
+    {
+        const double corner = corners[position];
+        CHECK (std::abs (hpfGain (corner, corner) + 3.01) < 0.1);
+
+        // One capacitor: 6 dB per octave below the corner.
+        CHECK (std::abs (hpfGain (corner / 8.0, corner) - hpfGain (corner / 16.0, corner) - 6.0) < 0.2);
+        CHECK (std::abs (hpfGain (corner * 16.0, corner)) < 0.05);
+    }
+
+    // Position 0 leaves the bass alone.
+    CHECK (std::abs (hpfGain (30.0, corners[0])) < 0.01);
+}
+
+TEST_CASE ("VCA LEVEL never closes and is near unity at 10", "[output]")
+{
+    using namespace output_circuit;
+
+    CHECK (std::abs (levelGain (10.0) - 0.970) < 0.005);
+    CHECK (std::abs (levelGain (5.0) - 0.730) < 0.005);
+    CHECK (std::abs (levelGain (0.0) - 0.185) < 0.005);
+
+    for (double slider = 0.0; slider < 10.0; slider += 0.5)
+        CHECK (levelGain (slider + 0.5) > levelGain (slider));
+}
+
+TEST_CASE ("item 7-1: the LFO at 10 has a period of 45 ms and round tips", "[lfo]")
+{
+    CHECK (std::abs (1.0 / Lfo::rateHz (10.0) - 0.045) < 0.001);
+    CHECK (std::abs (Lfo::rateHz (0.0) - 0.3) < 1.0e-9);
+
+    Lfo lfo;
+    const double step = 1.0 / 6000.0;
+    double top = 0.0, bottom = 0.0, squares = 0.0;
+    int crossings = 0;
+    double before = lfo.advance (step, 22.0);
+
+    for (int n = 0; n < 6000; ++n)
+    {
+        const double value = lfo.advance (step, 22.0);
+        top = std::max (top, value);
+        bottom = std::min (bottom, value);
+        squares += value * value;
+
+        if (before < 0.0 && value >= 0.0)
+            ++crossings;
+
+        before = value;
+    }
+
+    CHECK (crossings == 22);
+    CHECK (std::abs (top - 1.0) < 0.001);
+    CHECK (std::abs (bottom + 1.0) < 0.001);
+
+    // A triangle has an RMS of 0.577, a sine 0.707; the notes draw a sine.
+    const double level = std::sqrt (squares / 6000.0);
+    CHECK (level > 0.66);
+    CHECK (level < 0.74);
+}
+
+TEST_CASE ("item 7-4: with DELAY TIME at 10 the LFO comes back two seconds after a key", "[lfo]")
+{
+    LfoDelay delay;
+    const double step = 0.001;
+    CHECK (delay.advance (step, 10.0, false, false) == 1.0);
+
+    delay.keyDown();
+    double at = 0.0, opens = -1.0, full = -1.0;
+
+    for (int n = 0; n < 5000; ++n)
+    {
+        at += step;
+        const double open = delay.advance (step, 10.0, false, false);
+
+        if (opens < 0.0 && open > 0.0)
+            opens = at;
+
+        if (full < 0.0 && open >= 1.0)
+            full = at;
+    }
+
+    CHECK (std::abs (opens - 2.0) < 0.01);
+
+    // The whole ramp, -12 V to 7 V, takes about the 3 s of the schematic's legend.
+    CHECK (std::abs (full - 2.92) < 0.02);
+
+    // At 0 there is no delay to speak of.
+    delay.keyDown();
+    delay.advance (0.004, 0.0, false, false);
+    CHECK (delay.advance (0.001, 0.0, false, false) == 1.0);
+}
+
+TEST_CASE ("with TRIG MODE at MAN the LFO waits for its button", "[lfo]")
+{
+    LfoDelay delay;
+    const double step = 0.001;
+
+    for (int n = 0; n < 1000; ++n)
+        CHECK (delay.advance (step, 10.0, true, false) == 0.0);
+
+    double open = 0.0;
+
+    for (int n = 0; n < 3400; ++n)
+        open = delay.advance (step, 10.0, true, true);
+
+    CHECK (open > 0.9);
+    CHECK (open < 1.0);
+    CHECK (delay.advance (0.2, 10.0, true, true) == 1.0);
+    CHECK (delay.advance (step, 10.0, true, false) == 0.0);
+}
+
+TEST_CASE ("the chorus oscillator has the periods of the schematic's legend", "[chorus]")
+{
+    using namespace chorus_circuit;
+
+    CHECK (std::abs (periodI - 2.0) < 0.1);
+    CHECK (std::abs (periodII - 1.2) < 0.06);
+    CHECK (std::abs (periodBoth - 0.104) < 0.005);
+}
+
+TEST_CASE ("with the chorus off both outputs are the input", "[chorus]")
+{
+    Chorus chorus;
+    chorus.prepare (rate);
+    Random random (5);
+
+    for (int n = 0; n < 4800; ++n)
+    {
+        const double input = random.bipolar();
+        double left = 0.0, right = 0.0;
+        chorus.process (input, left, right);
+        REQUIRE (left == input);
+        REQUIRE (right == input);
+    }
+}
+
+TEST_CASE ("mode I sweeps the two delay lines against each other", "[chorus]")
+{
+    const auto measured = echoes (true, false, 4.5);
+    const Span left = spanOf (measured.left), right = spanOf (measured.right);
+
+    // 1.65 to 5.35 ms, plus about 0.15 ms in the filters around the line.
+    INFO (left.shortest << " to " << left.longest << " ms");
+    CHECK (std::abs (left.shortest - 1.8) < 0.25);
+    CHECK (std::abs (left.longest - 5.5) < 0.25);
+    CHECK (std::abs (right.shortest - left.shortest) < 0.1);
+    CHECK (std::abs (right.longest - left.longest) < 0.1);
+
+    // Always the same distance from the middle, on opposite sides.
+    for (size_t n = 0; n < measured.left.size(); ++n)
+        REQUIRE (std::abs (measured.left[n] + measured.right[n] - (left.shortest + left.longest)) < 0.15);
+}
+
+TEST_CASE ("with both buttons in the sweep is fast and shallow", "[chorus]")
+{
+    const auto measured = echoes (true, true, 3.0);
+
+    // Skip the second it takes the smoothing capacitor to settle.
+    const std::vector<double> settled (measured.left.begin() + 50, measured.left.end());
+    const Span span = spanOf (settled);
+
+    INFO (span.shortest << " to " << span.longest << " ms");
+    CHECK (span.longest - span.shortest > 0.2);
+    CHECK (span.longest - span.shortest < 0.5);
+    CHECK (std::abs (0.5 * (span.longest + span.shortest) - 3.65) < 0.25);
+}

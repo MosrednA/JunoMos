@@ -2,6 +2,7 @@
 
 #include "junomos/dco.h"
 #include "junomos/math.h"
+#include "junomos/patch.h"
 #include "junomos/vcf.h"
 
 #include <cstdint>
@@ -74,9 +75,24 @@ struct VoiceControl
     double pulseLevel = 0.0;
     double subLevel = 0.0;
     double noiseLevel = 0.0;
-    double pulseWidth = 0.5;
+
+    /** The master oscillator against its nominal pitch, at the start and the
+        end of the stretch: the LFO and the bender move all six voices. */
+    double pitchRatioStart = 1.0;
+    double pitchRatioEnd = 1.0;
+
+    /** How far PWM at its present setting narrows the pulse (0 to 0.45 of
+        the cycle), and what it is multiplied by: the LFO as 0 to 1, the
+        envelope, or 1 in manual. */
+    double pwmDepth = 0.0;
+    PwmMode pwmMode = PwmMode::manual;
+    double pwmLfoStart = 0.5;
+    double pwmLfoEnd = 0.5;
 
     double cutoffOctaves = 0.0;
+
+    /** LFO and bender on the cutoff, in octaves. */
+    double modulationOctaves = 0.0;
     double envelopeOctaves = 0.0;
     double keyFollow = 0.0;
     double resonance = 0.0;
@@ -150,6 +166,9 @@ private:
     double g = 0.0;
     double resonance = 0.0;
     bool primed = false;
+
+    /** Not rendered in the last stretch; see render(). */
+    bool dormant = true;
 
     double inputCoupling = 0.0;
     double outputCoupling = 0.0;
