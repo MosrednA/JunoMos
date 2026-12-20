@@ -1,41 +1,14 @@
 #include "Processor.h"
 
 #include "Editor.h"
+#include "PanelParameters.h"
 
 namespace
 {
-    // Parameter ids are permanent once a build has been used in a DAW project.
-    namespace id
-    {
-        constexpr auto dcoRange = "dcoRange";
-        constexpr auto dcoPwm = "dcoPwm";
-        constexpr auto dcoPulse = "dcoPulse";
-        constexpr auto dcoSaw = "dcoSaw";
-        constexpr auto dcoSub = "dcoSub";
-        constexpr auto dcoNoise = "dcoNoise";
-        constexpr auto vcfFreq = "vcfFreq";
-        constexpr auto vcfRes = "vcfRes";
-        constexpr auto vcfPolarity = "vcfPolarity";
-        constexpr auto vcfEnv = "vcfEnv";
-        constexpr auto vcfKybd = "vcfKybd";
-        constexpr auto vcaMode = "vcaMode";
-        constexpr auto vcaLevel = "vcaLevel";
-        constexpr auto envAttack = "envAttack";
-        constexpr auto envDecay = "envDecay";
-        constexpr auto envSustain = "envSustain";
-        constexpr auto envRelease = "envRelease";
-        constexpr auto dcoLfo = "dcoLfo";
-        constexpr auto dcoPwmMode = "dcoPwmMode";
-        constexpr auto hpfFreq = "hpfFreq";
-        constexpr auto vcfLfo = "vcfLfo";
-        constexpr auto lfoRate = "lfoRate";
-        constexpr auto lfoDelay = "lfoDelay";
-        constexpr auto lfoTrigMode = "lfoTrigMode";
-        constexpr auto chorusI = "chorusI";
-        constexpr auto chorusII = "chorusII";
-        constexpr auto bendDco = "bendDco";
-        constexpr auto bendVcf = "bendVcf";
-    }
+    namespace id = parameterId;
+
+    constexpr auto presetNameProperty = "presetName";
+    constexpr auto presetFactoryProperty = "presetFactory";
 
     std::unique_ptr<juce::RangedAudioParameter> slider (const char* parameterId, const char* name, float defaultValue)
     {
@@ -59,7 +32,8 @@ namespace
 
 juce::AudioProcessorValueTreeState::ParameterLayout JunoMosProcessor::createLayout()
 {
-    const junomos::Patch defaults;
+    // A new instance opens with the first factory preset on the panel.
+    const junomos::Patch defaults = junomos::factoryPresets().front().patch;
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
     layout.add (choice (id::dcoRange, "DCO Range", { "16'", "8'", "4'" }, 1));
@@ -91,8 +65,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout JunoMosProcessor::createLayo
     layout.add (slider (id::lfoRate, "LFO Rate", static_cast<float> (defaults.lfoRate)));
     layout.add (slider (id::lfoDelay, "LFO Delay Time", static_cast<float> (defaults.lfoDelay)));
     layout.add (choice (id::lfoTrigMode, "LFO Trig Mode", { "Auto", "Man" }, 0));
-    // A new instance opens with chorus I in, the sound the instrument is known for.
-    layout.add (toggle (id::chorusI, "Chorus I", true));
+    layout.add (toggle (id::chorusI, "Chorus I", defaults.chorusI));
     layout.add (toggle (id::chorusII, "Chorus II", defaults.chorusII));
     layout.add (slider (id::bendDco, "Bender DCO", static_cast<float> (defaults.bendDco)));
     layout.add (slider (id::bendVcf, "Bender VCF", static_cast<float> (defaults.bendVcf)));
@@ -102,8 +75,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout JunoMosProcessor::createLayo
 
 JunoMosProcessor::JunoMosProcessor()
     : juce::AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      state (*this, nullptr, "state", createLayout())
+      state (*this, nullptr, "state", createLayout()),
+      presets (PresetLibrary::defaultFolder())
 {
+    for (const auto& parameter : panelParameters())
+        panelValues.push_back (state.getRawParameterValue (parameter.id));
+
+    rememberPreset (junomos::factoryPresets().front().name, true);
 }
 
 bool JunoMosProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -122,51 +100,84 @@ void JunoMosProcessor::prepareToPlay (double sampleRate, int)
     wheelLfoTrigger = false;
 }
 
-float JunoMosProcessor::value (const char* parameterId) const noexcept
-{
-    return state.getRawParameterValue (parameterId)->load (std::memory_order_relaxed);
-}
-
 junomos::Patch JunoMosProcessor::readPatch() const noexcept
 {
-    using namespace junomos;
-    Patch patch;
+    junomos::Patch patch;
+    const auto parameters = panelParameters();
 
-    const int range = static_cast<int> (value (id::dcoRange));
-    patch.range = range == 0 ? Range::sixteenFoot : (range == 1 ? Range::eightFoot : Range::fourFoot);
-    patch.pwm = value (id::dcoPwm);
-    patch.pulse = value (id::dcoPulse) >= 0.5f;
-    patch.saw = value (id::dcoSaw) >= 0.5f;
-    patch.sub = value (id::dcoSub);
-    patch.noise = value (id::dcoNoise);
+    for (size_t i = 0; i < parameters.size(); ++i)
+        parameters[i].set (patch, panelValues[i]->load (std::memory_order_relaxed));
 
-    patch.vcfFreq = value (id::vcfFreq);
-    patch.vcfRes = value (id::vcfRes);
-    patch.vcfPolarity = value (id::vcfPolarity) >= 0.5f ? EnvelopePolarity::inverted : EnvelopePolarity::normal;
-    patch.vcfEnv = value (id::vcfEnv);
-    patch.vcfKybd = value (id::vcfKybd);
-
-    patch.vcaMode = value (id::vcaMode) >= 0.5f ? VcaMode::gate : VcaMode::envelope;
-    patch.vcaLevel = value (id::vcaLevel);
-
-    patch.attack = value (id::envAttack);
-    patch.decay = value (id::envDecay);
-    patch.sustain = value (id::envSustain);
-    patch.release = value (id::envRelease);
-
-    patch.dcoLfo = value (id::dcoLfo);
-    const int pwmMode = static_cast<int> (value (id::dcoPwmMode));
-    patch.pwmMode = pwmMode == 0 ? PwmMode::lfo : (pwmMode == 1 ? PwmMode::manual : PwmMode::envelope);
-    patch.hpf = static_cast<int> (value (id::hpfFreq));
-    patch.vcfLfo = value (id::vcfLfo);
-    patch.lfoRate = value (id::lfoRate);
-    patch.lfoDelay = value (id::lfoDelay);
-    patch.lfoTrigger = value (id::lfoTrigMode) >= 0.5f ? LfoTrigger::manual : LfoTrigger::automatic;
-    patch.chorusI = value (id::chorusI) >= 0.5f;
-    patch.chorusII = value (id::chorusII) >= 0.5f;
-    patch.bendDco = value (id::bendDco);
-    patch.bendVcf = value (id::bendVcf);
     return patch;
+}
+
+void JunoMosProcessor::rememberPreset (const juce::String& name, bool factory)
+{
+    state.state.setProperty (presetNameProperty, name, nullptr);
+    state.state.setProperty (presetFactoryProperty, factory, nullptr);
+}
+
+void JunoMosProcessor::loadPreset (const Preset& preset)
+{
+    for (const auto& parameter : panelParameters())
+        if (auto* ranged = state.getParameter (parameter.id))
+            ranged->setValueNotifyingHost (ranged->convertTo0to1 (parameter.get (preset.patch)));
+
+    rememberPreset (preset.name, preset.isFactory());
+}
+
+juce::Result JunoMosProcessor::savePreset (const juce::String& name, junomos::TagSet tags)
+{
+    const auto result = presets.save (name, tags, readPatch());
+
+    if (result.wasOk())
+        rememberPreset (name.trim(), false);
+
+    return result;
+}
+
+juce::Result JunoMosProcessor::editPreset (const Preset& preset, const juce::String& name, junomos::TagSet tags)
+{
+    const auto* current = currentPreset();
+    const bool inUse = current != nullptr && ! current->isFactory() && current->file == preset.file;
+    const auto result = presets.update (preset, name, tags);
+
+    if (result.wasOk() && inUse)
+        rememberPreset (name.trim(), false);
+
+    return result;
+}
+
+juce::Result JunoMosProcessor::deletePreset (const Preset& preset)
+{
+    return presets.remove (preset);
+}
+
+juce::String JunoMosProcessor::presetName() const
+{
+    return state.state.getProperty (presetNameProperty).toString();
+}
+
+const Preset* JunoMosProcessor::currentPreset() const
+{
+    return presets.find (presetName(), static_cast<bool> (state.state.getProperty (presetFactoryProperty, false)));
+}
+
+bool JunoMosProcessor::presetModified() const
+{
+    const auto* preset = currentPreset();
+
+    if (preset == nullptr)
+        return false;
+
+    // Sliders move in steps of 0.01, and that is how a preset is written.
+    const auto panel = readPatch();
+
+    for (const auto& parameter : panelParameters())
+        if (std::abs (parameter.get (panel) - parameter.get (preset->patch)) > 0.006f)
+            return true;
+
+    return false;
 }
 
 void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)

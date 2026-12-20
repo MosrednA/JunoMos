@@ -2,6 +2,7 @@ add_library(junomos_dsp STATIC
     src/chorus.cpp
     src/decimator.cpp
     src/engine.cpp
+    src/presets.cpp
     src/voice.cpp
 )
 target_include_directories(junomos_dsp PUBLIC include)
@@ -24,6 +25,7 @@ if (BUILD_TESTING)
         tests/engine_tests.cpp
         tests/math_tests.cpp
         tests/output_tests.cpp
+        tests/preset_tests.cpp
         tests/vcf_tests.cpp
     )
     target_link_libraries(junomos_dsp_tests PRIVATE junomos_dsp Catch2::Catch2WithMain)

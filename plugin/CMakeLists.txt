@@ -19,6 +19,10 @@ juce_add_plugin(JunoMos
 target_sources(JunoMos PRIVATE
     Editor.cpp
     Editor.h
+    PanelParameters.cpp
+    PanelParameters.h
+    PresetLibrary.cpp
+    PresetLibrary.h
     Processor.cpp
     Processor.h
     ui/BendLever.cpp

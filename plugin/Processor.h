@@ -2,12 +2,15 @@
 
 #include <array>
 #include <atomic>
+#include <vector>
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
+#include "PresetLibrary.h"
 #include "junomos/engine.h"
 
-/** The plugin shell around junomos::Engine: parameters, MIDI and state. */
+/** The plugin shell around junomos::Engine: parameters, MIDI, state and the
+    presets. */
 class JunoMosProcessor : public juce::AudioProcessor
 {
 public:
@@ -25,6 +28,38 @@ public:
     /** The LFO TRIG button in the editor, true while it is held. */
     std::atomic<bool> panelLfoTrigger { false };
 
+    /** The factory presets and the user's own. Everything about presets
+        below is for the message thread. Change the user's presets through
+        this class and not through the library, so that the preset in use
+        keeps its name. */
+    PresetLibrary presets;
+
+    /** Sets the panel to a preset and remembers it as the one in use. */
+    void loadPreset (const Preset&);
+
+    /** Saves the panel as a user preset, replacing the user's own one of that
+        name, and makes it the one in use. */
+    juce::Result savePreset (const juce::String& name, junomos::TagSet tags);
+
+    /** Gives a user preset another name, other tags or both. */
+    juce::Result editPreset (const Preset&, const juce::String& name, junomos::TagSet tags);
+
+    /** Moves a user preset to the recycle bin. */
+    juce::Result deletePreset (const Preset&);
+
+    /** The name of the preset in use: the last one loaded or saved. */
+    juce::String presetName() const;
+
+    /** The preset in use, or null when it is no longer in the library. Like
+        any pointer into the library it is only good until the next change. */
+    const Preset* currentPreset() const;
+
+    /** True when the panel no longer is what the preset in use holds. */
+    bool presetModified() const;
+
+    /** The panel as it stands. */
+    junomos::Patch readPatch() const noexcept;
+
     const juce::String getName() const override { return JucePlugin_Name; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
@@ -39,6 +74,7 @@ public:
     bool hasEditor() const override { return true; }
     juce::AudioProcessorEditor* createEditor() override;
 
+    // Presets are the plugin's own; the host sees one program.
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
@@ -50,11 +86,13 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
-    junomos::Patch readPatch() const noexcept;
-    float value (const char* parameterId) const noexcept;
     void render (juce::AudioBuffer<float>&, int start, int count) noexcept;
+    void rememberPreset (const juce::String& name, bool factory);
 
     junomos::Engine engine;
+
+    /** The parameters' values, in the order of panelParameters(). */
+    std::vector<const std::atomic<float>*> panelValues;
 
     /** Pitch wheel (-1 to 1) and modulation wheel as they last arrived. */
     float wheelBend = 0.0f;
