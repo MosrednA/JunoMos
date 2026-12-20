@@ -10,6 +10,13 @@ enum class Range
     fourFoot
 };
 
+enum class PwmMode
+{
+    lfo,
+    manual,
+    envelope
+};
+
 enum class EnvelopePolarity
 {
     normal,
@@ -22,20 +29,37 @@ enum class VcaMode
     gate
 };
 
-/** The front panel. Sliders run from 0 to 10 as they are printed. */
+enum class LfoTrigger
+{
+    automatic,
+    manual
+};
+
+/** The front panel and the bender panel. Sliders run from 0 to 10 as they
+    are printed. */
 struct Patch
 {
+    double lfoRate = 5.0;
+    double lfoDelay = 0.0;
+    LfoTrigger lfoTrigger = LfoTrigger::automatic;
+
     Range range = Range::eightFoot;
+    double dcoLfo = 0.0;
     double pwm = 0.0;
+    PwmMode pwmMode = PwmMode::manual;
     bool pulse = false;
     bool saw = true;
     double sub = 0.0;
     double noise = 0.0;
 
+    /** 0 to 3, the four positions of the switch. */
+    int hpf = 0;
+
     double vcfFreq = 5.5;
     double vcfRes = 2.0;
     EnvelopePolarity vcfPolarity = EnvelopePolarity::normal;
     double vcfEnv = 4.0;
+    double vcfLfo = 0.0;
     double vcfKybd = 5.0;
 
     VcaMode vcaMode = VcaMode::envelope;
@@ -45,6 +69,14 @@ struct Patch
     double decay = 5.0;
     double sustain = 5.0;
     double release = 3.0;
+
+    bool chorusI = true;
+    bool chorusII = false;
+
+    /** Bender panel: how far the lever moves the pitch (10 is a fifth each
+        way) and the cutoff. */
+    double bendDco = 2.86;
+    double bendVcf = 0.0;
 };
 
 } // namespace junomos

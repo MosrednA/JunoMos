@@ -24,6 +24,17 @@ namespace
         constexpr auto envDecay = "envDecay";
         constexpr auto envSustain = "envSustain";
         constexpr auto envRelease = "envRelease";
+        constexpr auto dcoLfo = "dcoLfo";
+        constexpr auto dcoPwmMode = "dcoPwmMode";
+        constexpr auto hpfFreq = "hpfFreq";
+        constexpr auto vcfLfo = "vcfLfo";
+        constexpr auto lfoRate = "lfoRate";
+        constexpr auto lfoDelay = "lfoDelay";
+        constexpr auto lfoTrigMode = "lfoTrigMode";
+        constexpr auto chorusI = "chorusI";
+        constexpr auto chorusII = "chorusII";
+        constexpr auto bendDco = "bendDco";
+        constexpr auto bendVcf = "bendVcf";
     }
 
     std::unique_ptr<juce::RangedAudioParameter> slider (const char* parameterId, const char* name, float defaultValue)
@@ -71,6 +82,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout JunoMosProcessor::createLayo
     layout.add (slider (id::envDecay, "ENV Decay", static_cast<float> (defaults.decay)));
     layout.add (slider (id::envSustain, "ENV Sustain", static_cast<float> (defaults.sustain)));
     layout.add (slider (id::envRelease, "ENV Release", static_cast<float> (defaults.release)));
+
+    // Added after the first build; new parameters always go at the end.
+    layout.add (slider (id::dcoLfo, "DCO LFO", static_cast<float> (defaults.dcoLfo)));
+    layout.add (choice (id::dcoPwmMode, "DCO PWM Mode", { "LFO", "Man", "Env" }, 1));
+    layout.add (choice (id::hpfFreq, "HPF Freq", { "0", "1", "2", "3" }, defaults.hpf));
+    layout.add (slider (id::vcfLfo, "VCF LFO", static_cast<float> (defaults.vcfLfo)));
+    layout.add (slider (id::lfoRate, "LFO Rate", static_cast<float> (defaults.lfoRate)));
+    layout.add (slider (id::lfoDelay, "LFO Delay Time", static_cast<float> (defaults.lfoDelay)));
+    layout.add (choice (id::lfoTrigMode, "LFO Trig Mode", { "Auto", "Man" }, 0));
+    layout.add (toggle (id::chorusI, "Chorus I", defaults.chorusI));
+    layout.add (toggle (id::chorusII, "Chorus II", defaults.chorusII));
+    layout.add (slider (id::bendDco, "Bender DCO", static_cast<float> (defaults.bendDco)));
+    layout.add (slider (id::bendVcf, "Bender VCF", static_cast<float> (defaults.bendVcf)));
 
     return layout;
 }
@@ -126,6 +150,19 @@ junomos::Patch JunoMosProcessor::readPatch() const noexcept
     patch.decay = value (id::envDecay);
     patch.sustain = value (id::envSustain);
     patch.release = value (id::envRelease);
+
+    patch.dcoLfo = value (id::dcoLfo);
+    const int pwmMode = static_cast<int> (value (id::dcoPwmMode));
+    patch.pwmMode = pwmMode == 0 ? PwmMode::lfo : (pwmMode == 1 ? PwmMode::manual : PwmMode::envelope);
+    patch.hpf = static_cast<int> (value (id::hpfFreq));
+    patch.vcfLfo = value (id::vcfLfo);
+    patch.lfoRate = value (id::lfoRate);
+    patch.lfoDelay = value (id::lfoDelay);
+    patch.lfoTrigger = value (id::lfoTrigMode) >= 0.5f ? LfoTrigger::manual : LfoTrigger::automatic;
+    patch.chorusI = value (id::chorusI) >= 0.5f;
+    patch.chorusII = value (id::chorusII) >= 0.5f;
+    patch.bendDco = value (id::bendDco);
+    patch.bendVcf = value (id::bendVcf);
     return patch;
 }
 
