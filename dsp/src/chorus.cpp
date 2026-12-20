@@ -83,6 +83,7 @@ void Chorus::prepare (double sampleRate)
     bridged = 1.0 - std::exp (-1.0 / (bridgedSeconds * sampleRate));
     switching = 1.0 - std::exp (-1.0 / (switchSeconds * sampleRate));
     inputCoefficient = 1.0 - std::exp (-2.0 * pi * inputCornerHz / sampleRate);
+    couplingCoefficient = 1.0 - std::exp (-2.0 * pi * couplingCornerHz / sampleRate);
 
     reset();
     setButtons (false, false);
@@ -94,6 +95,8 @@ void Chorus::reset() noexcept
     phase = 0.0;
     sweep = 0.0;
     wet = 0.0;
+    depth = depthTarget;
+    hissSources = { Random (0xB0B1u), Random (0xB0B2u) };
 }
 
 void Chorus::silence() noexcept
@@ -101,6 +104,7 @@ void Chorus::silence() noexcept
     std::fill (history.begin(), history.end(), 0.0);
     writeIndex = 0;
     inputState = 0.0;
+    couplingState = 0.0;
 
     for (auto& line : lines)
     {
@@ -124,6 +128,19 @@ void Chorus::setButtons (bool one, bool two) noexcept
     phaseStep = 1.0 / (period * rate);
 }
 
+void Chorus::setDepth (double share) noexcept
+{
+    depthTarget = std::clamp (share, 0.0, 1.0);
+}
+
+void Chorus::setNoise (double share) noexcept
+{
+    // Twice the share is the factor in level: the estimate at 0.5, four
+    // times it at 1, rising with the square so the knob's low half stays fine.
+    const double amount = 2.0 * std::clamp (share, 0.0, 1.0);
+    hiss = chorus_circuit::hissAtFive * amount * amount;
+}
+
 void Chorus::process (double input, double& left, double& right) noexcept
 {
     using namespace chorus_circuit;
@@ -142,17 +159,37 @@ void Chorus::process (double input, double& left, double& right) noexcept
     if (std::abs (wetTarget - wet) < tiny)
         wet = wetTarget;
 
+    // DEPTH moves as fast as the lines are switched, so turning it does not
+    // make the delay jump.
+    depth += switching * (depthTarget - depth);
+
+    if (std::abs (depthTarget - depth) < tiny)
+        depth = depthTarget;
+
     const double filtered = preSecond.process (preFirst.process (input));
-    inputState += inputCoefficient * (filtered - inputState);
+    couplingState += couplingCoefficient * (filtered - couplingState);
+    inputState += inputCoefficient * (filtered - couplingState - inputState);
 
     if (std::abs (inputState) < tiny)
         inputState = 0.0;
 
-    history[static_cast<size_t> (writeIndex)] = inputState;
+    if (std::abs (couplingState) < tiny)
+        couplingState = 0.0;
+
+    // What the line holds, clipped evenly at top and bottom.
+    history[static_cast<size_t> (writeIndex)] = clipLevel * tanhFast (inputState / clipLevel);
 
     // The second line gets the oscillator upside down.
-    const double first = read ((centreSeconds + depthSeconds * sweep) * rate);
-    const double second = read ((centreSeconds - depthSeconds * sweep) * rate);
+    const double swing = depthSeconds * depth * sweep;
+    double first = read ((centreSeconds + swing) * rate);
+    double second = read ((centreSeconds - swing) * rate);
+
+    if (hiss > 0.0)
+    {
+        first += hiss * hissSources[0].gaussian();
+        second += hiss * hissSources[1].gaussian();
+    }
+
     const double out0 = lines[0].second.process (lines[0].first.process (first));
     const double out1 = lines[1].second.process (lines[1].first.process (second));
 

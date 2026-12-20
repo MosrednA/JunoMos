@@ -49,10 +49,12 @@ JunoMosEditor::JunoMosEditor (JunoMosProcessor& owner)
 
     const int soundTop = edge + titleHeight;
     const int playTop = soundTop + rowHeight + rowGap;
+    const int extrasTop = playTop + rowHeight + rowGap;
     const int right = buildSoundRow (sideMargin, soundTop);
     buildPlayRow (sideMargin, playTop, right);
+    buildExtrasRow (sideMargin, extrasTop, right);
 
-    setSize (right + sideMargin, playTop + rowHeight + edge);
+    setSize (right + sideMargin, extrasTop + rowHeight + edge);
 
     // The display in the middle of the title bar, on the line of the name.
     strip.setBounds (getWidth() / 2 - panel::PresetStrip::displayCentre,
@@ -134,6 +136,8 @@ int JunoMosEditor::buildSoundRow (int left, int top)
 
 void JunoMosEditor::buildPlayRow (int left, int top, int right)
 {
+    const auto start = rowStart();
+
     // In the order of the instrument's own panel: HOLD, ARPEGGIO, LFO.
     auto hold = open ("HOLD", panel::colour::bandPlay, left, top);
     addToggle (hold, "hold", {}, panel::Glyph::none, panel::colour::buttonIvory);
@@ -166,22 +170,68 @@ void JunoMosEditor::buildPlayRow (int left, int top, int right)
     trigger.setTitle ("LFO Trig");
     trigger.onStateChange = [this, &trigger] { synth.panelLfoTrigger.store (trigger.isDown()); };
 
-    // The extras, where the instrument has its keys: not on the instrument,
-    // and with everything here as a new instance has it, they do nothing.
-    auto voice = open ("VOICE", panel::colour::bandSound, close (bender) + sectionGap, top);
+    spreadRow (start, left, close (bender), right);
+}
+
+void JunoMosEditor::buildExtrasRow (int left, int top, int right)
+{
+    // Where the instrument has its keys: what the instrument does not have.
+    // With everything here as a new instance has it, it does nothing.
+    const auto start = rowStart();
+    const auto band = panel::colour::bandExtra;
+
+    auto voice = open ("VOICE", band, left, top);
     addSwitch (voice, "voiceAssign", "ASSIGN", { { "POLY" }, { "MONO" }, { "UNI" } });
     legato = &addToggle (voice, "legato", "LEGATO", panel::Glyph::none, panel::colour::buttonIvory);
     addFader (voice, "portamento", "PORTA");
     detune = &addFader (voice, "unisonDetune", "DETUNE");
+    addFader (voice, "drift", "DRIFT");
 
-    auto touch = open ("TOUCH", panel::colour::bandSound, close (voice) + sectionGap, top);
+    auto touch = open ("TOUCH", band, close (voice) + sectionGap, top);
     addFader (touch, "velocityVca", "VEL\nVCA");
     addFader (touch, "velocityVcf", "VEL\nENV");
     addFader (touch, "aftertouchVcf", "AFTER\nVCF");
 
-    // The last section reaches the right end of the row.
-    touch.x = std::max (touch.x, right - sectionPadding);
-    close (touch);
+    auto vcf = open ("VCF", band, close (touch) + sectionGap, top);
+    addFader (vcf, "vcfDrive", "DRIVE");
+    addToggle (vcf, "env2On", "ENV 2", panel::Glyph::none, panel::colour::buttonAmber);
+    filterEnvelopeFaders = { &addFader (vcf, "env2Attack", "A"), &addFader (vcf, "env2Decay", "D"),
+                             &addFader (vcf, "env2Sustain", "S"), &addFader (vcf, "env2Release", "R") };
+
+    auto chorus = open ("CHORUS", band, close (vcf) + sectionGap, top);
+    chorusFaders = { &addFader (chorus, "chorusDepth", "DEPTH"), &addFader (chorus, "chorusNoise", "NOISE") };
+
+    spreadRow (start, left, close (chorus), right);
+}
+
+JunoMosEditor::RowStart JunoMosEditor::rowStart() const
+{
+    return { sections.size(), captions.size(), controls.size() };
+}
+
+void JunoMosEditor::spreadRow (const RowStart& start, int left, int natural, int right)
+{
+    const double factor = static_cast<double> (right - left) / static_cast<double> (natural - left);
+    auto moved = [left, factor] (int x) { return left + juce::roundToInt ((x - left) * factor); };
+
+    for (size_t i = start.sections; i < sections.size(); ++i)
+    {
+        auto& bounds = sections[i].bounds;
+        const int from = moved (bounds.getX());
+        bounds = bounds.withX (from).withWidth (moved (bounds.getRight()) - from);
+    }
+
+    for (size_t i = start.captions; i < captions.size(); ++i)
+    {
+        auto& area = captions[i].area;
+        area = area.withX (moved (area.getCentreX()) - area.getWidth() / 2);
+    }
+
+    for (size_t i = start.controls; i < controls.size(); ++i)
+    {
+        auto& control = *controls[i];
+        control.setTopLeftPosition (moved (control.getBounds().getCentreX()) - control.getWidth() / 2, control.getY());
+    }
 }
 
 JunoMosEditor::OpenSection JunoMosEditor::open (const juce::String& title, juce::Colour band, int left, int top) const
@@ -284,6 +334,17 @@ void JunoMosEditor::showResting()
     arpRate->setAlpha (ownRate ? 1.0f : restingAlpha);
     legato->setAlpha (assign != 0 ? 1.0f : restingAlpha);
     detune->setAlpha (assign == 2 ? 1.0f : restingAlpha);
+
+    // ENV 2's sliders only count with it on, the chorus's with a button in.
+    const bool ownEnvelope = synth.state.getRawParameterValue ("env2On")->load() >= 0.5f;
+    const bool chorusIn = synth.state.getRawParameterValue ("chorusI")->load() >= 0.5f
+                          || synth.state.getRawParameterValue ("chorusII")->load() >= 0.5f;
+
+    for (auto* fader : filterEnvelopeFaders)
+        fader->setAlpha (ownEnvelope ? 1.0f : restingAlpha);
+
+    for (auto* fader : chorusFaders)
+        fader->setAlpha (chorusIn ? 1.0f : restingAlpha);
 }
 
 void JunoMosEditor::showPreset()

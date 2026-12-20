@@ -32,12 +32,21 @@ namespace chorus_circuit
         return lower / (270.0e3 + lower);
     }
 
-    /** 2.05 s and 1.22 s; the schematic's own legend says 2 s and 1.2 s. */
-    inline constexpr double periodI = periodOver (dividerWith (3.9e3));
-    inline constexpr double periodII = periodOver (dividerWith (6.8e3));
+    /** From the parts: 2.05 s and 1.22 s, where the schematic's own legend
+        says 2 s and 1.2 s; and 0.104 s with both buttons, where the
+        legend's figure is not readable. */
+    inline constexpr double partsPeriodI = periodOver (dividerWith (3.9e3));
+    inline constexpr double partsPeriodII = periodOver (dividerWith (6.8e3));
+    inline constexpr double partsPeriodBoth = periodOver (100.0e3 / 370.0e3);
 
-    /** 0.104 s. The legend's figure for this one is not readable. */
-    inline constexpr double periodBoth = periodOver (100.0e3 / 370.0e3);
+    /** The rates used: those measured on recordings of an instrument
+        (pendragon-andyh, Juno60/Chorus/README.md: 0.513, 0.863 and
+        9.75 Hz). The parts give 5 % slower in I and II and 1 % with both,
+        within the tolerance of the capacitors; the recordings are what an
+        instrument does. */
+    inline constexpr double periodI = 1.0 / 0.513;
+    inline constexpr double periodII = 1.0 / 0.863;
+    inline constexpr double periodBoth = 1.0 / 9.75;
 
     /** With both buttons in, a FET (TR1) opens and the triangle has to pass
         R6 (150k) into C2 (1 uF), which leaves 1.7 V p-p of the 20 V p-p; the
@@ -57,6 +66,24 @@ namespace chorus_circuit
 
     /** R15 (10k) and C7 (2200 pF) at the delay line's input. */
     inline constexpr double inputCornerHz = 7234.0;
+
+    /** C6 (0.1 uF) couples the signal into the line, onto R14 (100k) to the
+        bias trimmer: a high-pass at 16 Hz. */
+    inline constexpr double couplingCornerHz = 15.9;
+
+    /** Where a line starts to clip, as a peak at its input in the engine's
+        units. The adjustment (Service Notes PDF p. 19, printed p. 25,
+        VR1 and VR2) centres the bias so that the line clips evenly at top
+        and bottom, so it does clip when driven hard; at what level could
+        not be worked out from the scan. An estimate: the loudest chord of
+        the panel (peaks of 0.51 here at LEVEL 10) loses about 1 dB at its
+        peaks in the delayed copy; ordinary playing stays clean. */
+    inline constexpr double clipLevel = 0.8;
+
+    /** The hiss of a line, as RMS at its output with NOISE at 5: 70 dB
+        under where it clips. An estimate; the notes give no figure. At 10
+        it is four times that. */
+    inline constexpr double hissAtFive = clipLevel * 3.16e-4;
 
     /** How long the lines delay. This could not be worked out from the clock
         oscillator in the scan: an estimate, chosen as a delay that moves in a
@@ -88,6 +115,13 @@ public:
     /** The two buttons. Both in is the third mode, neither is off. */
     void setButtons (bool one, bool two) noexcept;
 
+    /** How far the lines are swept, 0 to 1 of the circuit's sweep. Not on
+        the instrument. */
+    void setDepth (double share) noexcept;
+
+    /** The lines' hiss, 0 to 1: 0.5 is the estimate of the instrument's. */
+    void setNoise (double share) noexcept;
+
     void process (double input, double& left, double& right) noexcept;
 
 private:
@@ -118,6 +152,7 @@ private:
     int mask = 0;
     int writeIndex = 0;
     double inputState = 0.0;
+    double couplingState = 0.0;
 
     bool both = false;
     bool on = false;
@@ -125,14 +160,19 @@ private:
     double phaseStep = 0.0;
     double sweep = 0.0;
     double wet = 0.0;
+    double depth = 1.0;
+    double depthTarget = 1.0;
+    double hiss = 0.0;
 
     double smoothing = 0.0;
     double bridged = 0.0;
     double switching = 0.0;
     double inputCoefficient = 0.0;
+    double couplingCoefficient = 0.0;
 
     LowPass preFirst, preSecond;
     std::array<LineOutput, 2> lines;
+    std::array<Random, 2> hissSources { Random (0xB0B1u), Random (0xB0B2u) };
 };
 
 } // namespace junomos

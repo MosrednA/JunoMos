@@ -116,12 +116,15 @@ Codex was right, Gemini was not).
 Done: DSP core with the filter, DCO, envelope, VCA, six voices with cyclic key assignment,
 oversampling; HPF, level VCA and chorus; LFO with delay, PWM modes and bender; tests; render and
 calibration tools; the plugin with its panel; sixty-four factory presets with tags, user presets
-and a browser for them; HOLD and the arpeggio, which can follow the host's tempo; the first
-extras (VOICE: mono, unison, legato, portamento; TOUCH: velocity and aftertouch) in the bottom
-row, where the on-screen keyboard was until the user had it taken out.
+and a browser for them; HOLD and the arpeggio, which can follow the host's tempo; the extras
+in a grey bottom row, where the on-screen keyboard was until the user had it taken out (VOICE:
+mono, unison, legato, portamento, drift; TOUCH: velocity and aftertouch; VCF: drive and ENV 2,
+an envelope of the filter's own; CHORUS: depth and hiss). The chorus runs at the rates measured
+on an instrument, and its delay lines clip when driven hard.
 
-Next, in order: trim by ear with the user (filter drive, chorus delay times, levels, the
-presets, the arpeggio's rate scale, the extras); then more extras from `docs/ideas.md` once the
+Next, in order: trim by ear with the user (chorus delay times, where its lines clip and how
+loud they hiss, levels, the presets, the arpeggio's rate scale, the extras); compare the chorus
+with the recordings of an instrument in pendragon-andyh/Juno60 (`docs/chorus-and-lfo.md`); then more extras from `docs/ideas.md` once the
 user has played it and picked. No delay or reverb: the user has other
 plugins for those.
 

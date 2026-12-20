@@ -54,6 +54,17 @@ namespace parameterId
     inline constexpr auto velocityVca = "velocityVca";
     inline constexpr auto velocityVcf = "velocityVcf";
     inline constexpr auto aftertouchVcf = "aftertouchVcf";
+
+    // The second set of extras.
+    inline constexpr auto env2On = "env2On";
+    inline constexpr auto env2Attack = "env2Attack";
+    inline constexpr auto env2Decay = "env2Decay";
+    inline constexpr auto env2Sustain = "env2Sustain";
+    inline constexpr auto env2Release = "env2Release";
+    inline constexpr auto vcfDrive = "vcfDrive";
+    inline constexpr auto drift = "drift";
+    inline constexpr auto chorusDepth = "chorusDepth";
+    inline constexpr auto chorusNoise = "chorusNoise";
 }
 
 /** One control of the panel: where its parameter sits in a patch. Values are

@@ -17,6 +17,7 @@ namespace colour
 
     inline const juce::Colour bandSound { 0xffb9432a };     // sections that make the sound
     inline const juce::Colour bandPlay { 0xff2c6a99 };      // what the hands do while playing
+    inline const juce::Colour bandExtra { 0xff66707a };     // what the instrument does not have
 
     inline const juce::Colour slot { 0xff050506 };          // where a slider, switch or lever runs
     inline const juce::Colour capLight { 0xffe9e6dd };

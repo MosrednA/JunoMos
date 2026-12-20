@@ -10,9 +10,9 @@
 #include "ui/SlideSwitch.h"
 
 /** The front panel. The top row is the sound, in the order the signal takes:
-    DCO, HPF, VCF, VCA, ENV, CHORUS. The bottom row is HOLD, the arpeggio,
-    LFO, the bender, and the extras that the instrument does not have: VOICE
-    and TOUCH. The title bar names the preset in use; its browser opens over
+    DCO, HPF, VCF, VCA, ENV, CHORUS. The second row is HOLD, the arpeggio,
+    LFO and the bender. The bottom row holds the extras that the instrument
+    does not have: VOICE, TOUCH, VCF and CHORUS. The title bar names the preset in use; its browser opens over
     the top row. It has one size; docs/panel.md describes the arrangement. */
 class JunoMosEditor : public juce::AudioProcessorEditor,
                       private juce::Timer
@@ -54,6 +54,19 @@ private:
 
     int buildSoundRow (int left, int top);
     void buildPlayRow (int left, int top, int right);
+    void buildExtrasRow (int left, int top, int right);
+
+    /** Where a row starts in the lists of what is placed. */
+    struct RowStart
+    {
+        size_t sections, captions, controls;
+    };
+
+    RowStart rowStart() const;
+
+    /** Spreads what was placed since `start`, from `left` to `natural`, out
+        evenly to `right`: every control keeps its size and moves its centre. */
+    void spreadRow (const RowStart& start, int left, int natural, int right);
 
     OpenSection open (const juce::String& title, juce::Colour band, int left, int top) const;
     int close (const OpenSection&);
@@ -87,6 +100,8 @@ private:
     panel::Fader* arpRate = nullptr;
     panel::LedButton* legato = nullptr;
     panel::Fader* detune = nullptr;
+    std::vector<panel::Fader*> filterEnvelopeFaders;
+    std::vector<panel::Fader*> chorusFaders;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> sliderAttachments;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> buttonAttachments;
 

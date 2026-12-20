@@ -170,12 +170,14 @@ private:
     /** The envelope sliders as they were when their coefficients were last
         worked out. */
     double attackSlider = -1.0, decaySlider = -1.0, releaseSlider = -1.0;
+    double filterAttackSlider = -1.0, filterDecaySlider = -1.0, filterReleaseSlider = -1.0;
 
     Smoothed sawLevel, pulseLevel, subLevel, noiseLevel, pwmDepth;
     Smoothed cutoffOctaves, envelopeOctaves, keyFollow, resonance, sustain;
     Smoothed lfoCents, lfoOctaves, bendCents, bendOctaves;
     Smoothed hpfCorner, outputGain;
     Smoothed unisonCents, velocityToLevel, velocityToEnvelope, pressureOctaves, wheelCents;
+    Smoothed filterSustain, drift, driveMakeup;
 
     Lfo lfo;
     LfoDelay lfoDelay;

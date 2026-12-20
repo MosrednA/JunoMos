@@ -48,14 +48,24 @@ runs from 0 to 5 V, and the chip's inner circuit.
 - **Two lines, one oscillator.** Two MN3009 delay lines get the same signal. One triangle
   oscillator sweeps their clocks, the second one upside down, so one delay grows while the
   other shrinks. Each output amplifier mixes the direct signal (47k) with one line (39k).
-- **Rates from the parts.** Comparator and integrator with a switched divider: 2.05 s for I,
-  1.22 s for II, 0.104 s for both buttons. The schematic's own legend says 2 s and 1.2 s; its
-  third figure is not readable.
+- **Rates.** Comparator and integrator with a switched divider: the parts give 2.05 s for I,
+  1.22 s for II, 0.104 s for both buttons, and the schematic's own legend says 2 s and 1.2 s
+  (its third figure is not readable). The model runs at what recordings of an instrument
+  measure (below): 0.513, 0.863 and 9.75 Hz, within the capacitors' tolerance of the parts.
 - **Both buttons.** A FET then makes the triangle pass 150k into 1 uF, which leaves 1.7 V of
   the 20 V p-p (legend: 1.6 V) and rounds it: a fast, shallow wobble.
 - **Filters.** Before and after each line the same two emitter-follower stages: 9.7 kHz with a
   Q of 0.55, then 10.4 kHz with a Q of 1.29. The direct signal does not pass them, so the
-  delayed copy is duller than the direct sound.
+  delayed copy is duller than the direct sound. Into each line: C6 (0.1 uF) onto R14 (100k) to
+  the bias trimmer, a high-pass at 16 Hz, then R15 and C7, a low-pass at 7.2 kHz.
+- **Clipping.** The adjustment (p. 19, VR1 and VR2) feeds a 6 V p-p sine with VCA LEVEL near 0
+  and centres each line's bias until the sine is clipped neither at the top nor at the bottom:
+  so a line clips, evenly, when driven hard. The model bends what goes into the line with a
+  tanh at an estimated level (`clipLevel`): the loudest chord of the panel (six low notes,
+  everything on, open filter; it reaches the chorus with peaks of 0.51 at LEVEL 10) loses
+  about 1 dB at its peaks in the delayed copy; ordinary playing stays clean. Where the real
+  lines clip is a guess; if the instrument is heard to grit sooner, this is the number. The
+  analysis of the recordings below also sees the delayed sawtooth come out rounder.
 - **Off** takes the lines out; both outputs are then the direct signal.
 
 Measured on the model, six-note pad, chorus I against off: 3.3 LU louder, correlation between
@@ -65,10 +75,16 @@ Against the instrument: an analysis of a recording of a JUNO-60
 ([pendragon-andyh](https://github.com/pendragon-andyh/Juno60/blob/master/Chorus/README.md),
 read 2026-12-20) finds 0.513 Hz for I, 0.863 Hz for II and 9.75 Hz for both, with the delay
 between 1.66 and 5.35 ms in I and II (stereo) and between 3.3 and 3.7 ms with both buttons
-(mono). The model's rates from the parts are 0.49, 0.82 and 9.6 Hz: 5% slow in I and II, 1%
-with both, within what the capacitors' tolerance allows. Its sweep with both buttons, 1.7/20 of
-the full one, is 3.34 to 3.66 ms. Measured on the model, one note of Warm Pad with both
-buttons: 9.56 Hz, 21 cents of pitch p-p, correlation between left and right 0.90 (I: 0.37).
+(mono). The rates from the parts are 0.49, 0.82 and 9.6 Hz: 5% slow in I and II, 1% with
+both, within what the capacitors' tolerance allows; since 2026-12-20 the model runs at the
+measured rates. Its sweep with both buttons, 1.7/20 of the full one, is 3.34 to 3.66 ms.
+Measured on the model before that change, one note of Warm Pad with both buttons: 9.56 Hz,
+21 cents of pitch p-p, correlation between left and right 0.90 (I: 0.37). The same analysis
+found no compander in the schematic and a rounder delayed sawtooth, which agrees with the
+clipping above. Its folder holds recordings of the instrument (pulse and sawtooth through off,
+I, II and I + II), not yet compared with the model.
+
+The extras DEPTH and NOISE (`docs/extras.md`) scale the sweep and add the hiss below.
 
 Guesses and gaps:
 
@@ -76,10 +92,11 @@ Guesses and gaps:
   The model uses 1.65 to 5.35 ms, moving in a straight line with the oscillator, in line with
   what is commonly reported for the instrument. First thing to trim against a recording.
 - **Level of the delayed copy**: 47k/39k times an estimated 0.95 through the line.
-- Not modelled: the lines' own hiss, their clipping (the notes trim the bias for symmetrical
-  clipping, so they do clip when driven hard), the sampling at the clock rate, and the 0.1 uF
-  coupling into each line's bias network (a high-pass somewhere near 16 Hz; the bias resistance
-  was not read). The delay is an interpolated delay line at the host's rate.
+- **Where the lines clip** (`clipLevel`) and **how loud they hiss** (`hissAtFive`, 70 dB under
+  the clipping level): estimates. The hiss is off unless NOISE is turned up, so that the plugin
+  is silent when nothing plays.
+- Not modelled: the sampling at the clock rate (the analysis above puts the chips near 70 kHz
+  and calls it minor). The delay is an interpolated delay line at the host's rate.
 
 ## Output level
 

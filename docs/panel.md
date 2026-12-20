@@ -1,6 +1,6 @@
 # The panel
 
-The editor (`plugin/Editor.*`, controls in `plugin/ui/`) is a fixed 1228 x 536 window drawn with
+The editor (`plugin/Editor.*`, controls in `plugin/ui/`) is a fixed 1228 x 777 window drawn with
 vectors only: no images, no extra fonts. It shows the parameters that exist, and the presets.
 
 ## Arrangement
@@ -16,24 +16,29 @@ Top row, the sound in signal order (brick bands):
 | ENV | A, D, S, R (`envAttack`, `envDecay`, `envSustain`, `envRelease`) |
 | CHORUS | buttons I and II (`chorusI`, `chorusII`); both lit is the third mode, both dark is off |
 
-Bottom row, in the order of the instrument's own panel: HOLD (blue band: one button, `hold`),
+Second row, in the order of the instrument's own panel: HOLD (blue band: one button, `hold`),
 ARPEGGIO (blue band: ON `arpOn`, MODE UP / U&D / DOWN `arpMode`, RANGE 1 / 2 / 3 `arpRange`,
 RATE `arpRate`, GATE `arpGate` for the length of each note, CLOCK INT / 1/4 / 1/8 / 1/8T / 1/16 / 1/32 `arpClock`; GATE and CLOCK are ours and not
 the instrument's; RATE is dimmed while the steps come from the song), LFO (RATE `lfoRate`, DELAY TIME `lfoDelay`, TRIG MODE AUTO/MAN `lfoTrigMode`),
 then BENDER (blue band: sensitivity sliders DCO `bendDco` and VCF `bendVcf`, the LFO TRIG
-button, the lever), then the extras, which the instrument does not have (brick bands, see
-`docs/extras.md`): VOICE (ASSIGN POLY / MONO / UNI `voiceAssign`, LEGATO `legato`, PORTA
-`portamento`, DETUNE `unisonDetune`) and TOUCH (VEL VCA `velocityVca`, VEL ENV
-`velocityVcf`, AFTER VCF `aftertouchVcf`). LEGATO is dimmed in POLY and DETUNE outside UNI.
-TOUCH reaches the right end of the row. LFO sits in the bottom row because the top row with it
-would need about 1400 pixels, or columns too narrow for their lettering.
+button, the lever). LFO sits in this row because the top row with it would need about 1400
+pixels, or columns too narrow for their lettering.
+
+Bottom row, grey bands: the extras, which the instrument does not have (see
+`docs/extras.md`). VOICE (ASSIGN POLY / MONO / UNI `voiceAssign`, LEGATO `legato`, PORTA
+`portamento`, DETUNE `unisonDetune`, DRIFT `drift`), TOUCH (VEL VCA `velocityVca`, VEL ENV
+`velocityVcf`, AFTER VCF `aftertouchVcf`), VCF (DRIVE `vcfDrive`, ENV 2 `env2On` and its
+A D S R `env2Attack` ... `env2Release`) and CHORUS (DEPTH `chorusDepth`, NOISE
+`chorusNoise`). LEGATO is dimmed in POLY, DETUNE outside UNI, ENV 2's sliders while it is off,
+DEPTH and NOISE while no chorus button is in. The extras moved here from the second row when
+the second set came (2026-12-20); everything that is not the instrument is in this row.
 
 There is no on-screen keyboard: the user had it taken out (2026-12-20) to make room. Play from
 a MIDI keyboard or the host.
 
-The blue bands are for playing, the brick ones for the sound. HOLD and the arpeggio are
+The blue bands are for playing, the brick ones for the sound, the grey ones for the extras. HOLD and the arpeggio are
 parameters, so a host saves and automates them, but a preset does not touch them (see
-`docs/arpeggio-and-hold.md`). VOICE and TOUCH are part of a patch and of a preset.
+`docs/arpeggio-and-hold.md`). The extras are part of a patch and of a preset.
 
 The lever and the LFO TRIG button are not parameters. The lever writes -1 to 1 to
 `JunoMosProcessor::panelBend` and springs back to 0; the button holds
@@ -43,7 +48,10 @@ The lever and the LFO TRIG button are not parameters. The lever writes -1 to 1 t
 
 - `Editor.cpp` places every control once, column by column: `open` a section, `addFader`,
   `addSwitch` or `addToggle` for each column, `close` it. The window's width follows from the
-  top row. To add a control, add a line in `buildSoundRow` or `buildPlayRow`.
+  top row. To add a control, add a line in `buildSoundRow`, `buildPlayRow` or
+  `buildExtrasRow`. The two lower rows are placed at their natural width and then spread out to
+  the top row's (`spreadRow`): every control keeps its size and its centre moves, sections and
+  their lettering with it.
 - `ui/Fader` is a `juce::Slider` drawn by `FaderLook`; the cap is dragged from where it is and
   follows the mouse one to one. `ui/SlideSwitch` binds a choice parameter, first choice at the
   top. `ui/LedButton` is a button with a light. `ui/BendLever` is the bender. `ui/Glyphs` are

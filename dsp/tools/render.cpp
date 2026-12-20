@@ -53,7 +53,8 @@ namespace
 
     const char* const names = "range pwm pwmmode pulse saw sub noise dcolfo hpf freq res polarity env vcflfo kybd "
                               "gate level a d s r lfo delay trig chorus benddco bendvcf; "
-                              "the extras: assign (0 poly, 1 mono, 2 unison) legato porta detune velvca velvcf atvcf; "
+                              "the extras: assign (0 poly, 1 mono, 2 unison) legato porta detune velvca velvcf atvcf "
+                              "env2 (0 off, 1 on) env2a env2d env2s env2r drive drift chdepth chnoise; "
                               "and for playing: hold arp arpmode (0 up, 1 up and down, 2 down) arprange (1 to 3) arprate arpgate "
                               "arpclock (0 own rate, 1 1/4, 2 1/8, 3 1/8T, 4 1/16, 5 1/32; give --tempo too)";
 
@@ -130,6 +131,15 @@ namespace
         else if (name == "velvca") patch.velocityVca = value;
         else if (name == "velvcf") patch.velocityVcf = value;
         else if (name == "atvcf") patch.aftertouchVcf = value;
+        else if (name == "env2") patch.filterEnvelope = value >= 0.5;
+        else if (name == "env2a") patch.filterAttack = value;
+        else if (name == "env2d") patch.filterDecay = value;
+        else if (name == "env2s") patch.filterSustain = value;
+        else if (name == "env2r") patch.filterRelease = value;
+        else if (name == "drive") patch.drive = value;
+        else if (name == "drift") patch.drift = value;
+        else if (name == "chdepth") patch.chorusDepth = value;
+        else if (name == "chnoise") patch.chorusNoise = value;
         else return false;
 
         return true;

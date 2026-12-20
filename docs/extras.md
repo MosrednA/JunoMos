@@ -1,14 +1,17 @@
 # The extras
 
 What JunoMos has that the instrument does not, and how it behaves. None of it comes from the
-service notes: every number here is our own choice. With every control in VOICE and TOUCH as a
-new instance has it, the instrument plays and sounds exactly as without them; a test holds the
-output to that, sample for sample (`extras_tests.cpp`, the first case).
+service notes: every number here is our own choice. With every control of the extras row as a
+new instance has it, the instrument plays and sounds exactly as without them; tests hold the
+output to that, sample for sample (`extras_tests.cpp`, the first case, and ENV 2 set as ENV).
+When the second set was added (2026-12-20) eleven renders of factory presets and extras were
+compared with the build before it: identical to the last bit.
 
-The controls sit in the bottom row, where the instrument has its keys (the on-screen keyboard
-was taken out at the user's request, 2026-12-20, to make room). They are part of a patch and of
-a preset, unlike HOLD and the arpeggio. Code: `Engine::startVoice` and the functions after it in
-`engine.cpp`, the glide and velocity in `Voice::render`.
+The controls sit in the bottom row, the grey one, where the instrument has its keys (the
+on-screen keyboard was taken out at the user's request, 2026-12-20, to make room). They are
+part of a patch and of a preset, unlike HOLD and the arpeggio. Code: `Engine::startVoice` and
+the functions after it in `engine.cpp`, the glide, velocity, ENV 2, DRIVE's make-up and DRIFT
+in `Voice::render`, DEPTH and NOISE in `chorus.cpp`.
 
 ## VOICE
 
@@ -18,6 +21,7 @@ a preset, unlike HOLD and the arpeggio. Code: `Engine::startVoice` and the funct
 | LEGATO | `legato` | MONO and UNI: a key played while another sounds moves the pitch without starting the envelope again. Off, every key starts it from where it is. Dimmed in POLY. |
 | PORTA | `portamento` | How long the pitch takes to glide to a new key: 0 jumps, 0.1 is 3 ms, 10 is 3 s, exponential like the envelope's sliders and counted to 1 % of the way left. Works in all three modes. |
 | DETUNE | `unisonDetune` | UNI: the six voices are spread evenly, the outer two 2.5 cents per step either way (25 cents at 10). Dimmed outside UNI. Default 3. |
+| DRIFT | `drift` | How far the six voices differ, 0 (as the instrument) to 10. See below. |
 
 - **Which key sounds in MONO and UNI.** The last one played. Letting it go returns to the latest
   key still held (or kept by HOLD), with or without a new envelope by LEGATO.
@@ -33,6 +37,54 @@ a preset, unlike HOLD and the arpeggio. Code: `Engine::startVoice` and the funct
   in the new way (in MONO and UNI that leaves the highest of them).
 - **The arpeggio** plays through MONO and UNI one note at a time. Its notes are not all keys that
   were struck, so they play as hard as the last key was.
+
+## DRIFT
+
+The instrument's channels differ only within their trims (`Voice::prepare`), and its DCO keeps
+every channel on the master clock's pitch. Players ask for voices that are less alike, heard
+rather than noticed, mostly in the filter, the envelopes and the level. With DRIFT at 10:
+
+- **Fixed per channel:** cutoff up to 0.15 octave apart either way, envelope times up to 12 %,
+  level up to 0.7 dB; three different orders over the six channels, so none is the brightest,
+  slowest and loudest at once.
+- **Wander:** pitch and cutoff move on their own, noise through a low-pass with a time constant
+  of 1.5 s, one standard deviation 1.5 cents and 0.04 octave. Small, since the pitch is the
+  stable part of a DCO.
+
+Scaled in a straight line below 10. A six-note chord at 10 is within 1 dB of the level at 0.
+
+## VCF
+
+| Control | Parameter | What it does |
+| --- | --- | --- |
+| DRIVE | `vcfDrive` | How hard the mixer drives the filter: 5 is the circuit as read (`levels::sawPeak` and the others), 0 a quarter, 10 four times (12 dB either way). |
+| ENV 2 | `env2On` | Gives the filter an envelope of its own. On, the filter and PWM in its ENV position follow ENV 2, and the panel's ENV is left to the VCA. Off, the filter follows ENV, as on the instrument. |
+| A D S R | `env2Attack`, `env2Decay`, `env2Sustain`, `env2Release` | ENV 2's times and level, on the same scales as ENV's. Dimmed while ENV 2 is off. |
+
+- **DRIVE and the filter.** The stages bend only the difference between what goes in and what
+  comes out (`vcf.h`), so an open filter follows a loud signal and hardly bends it. DRIVE is
+  heard where the filter has to work: with a low cutoff or resonance a resonant bass at 10 got
+  1.5 dB more body and 6.5 dB less on top (loudness-matched), and the resonance gave way, as an
+  OTA filter driven hard does.
+- **Level.** The filter's output gives back half of DRIVE's change in dB
+  (`driveMakeupPower`): DRIVE at 10 is 6 dB louder on an open filter, at 0 6 dB quieter.
+  Giving all of it back would keep the level, but a self-oscillating filter, which DRIVE does
+  not touch, would then be 12 dB louder at 0; at half it is 5.6 dB. With DRIVE above 5 turn
+  LEVEL down for big chords.
+- **ENV 2 with the switch's other settings.** The VCF's ENV slider and its polarity switch, VEL
+  ENV and the velocity all work on whichever envelope the filter follows. ENV 2 starts and
+  releases with every key, also while it is off, so switching it on mid-note picks it up where
+  it is.
+
+## CHORUS
+
+| Control | Parameter | What it does |
+| --- | --- | --- |
+| DEPTH | `chorusDepth` | How far the delay lines are swept, in all three modes: 10 is the circuit, 0 holds both at the middle delay (a plain doubling, mono). Changes glide over 30 ms, so it does not click. |
+| NOISE | `chorusNoise` | The lines' hiss, only while a chorus button is in. 0 none (default), 5 the estimate of the instrument's (about -75 dBFS RMS), 10 four times that. |
+
+Both are dimmed while neither chorus button is in. The rest of the chorus, its rates and the
+lines' clipping, is the instrument as read: `docs/chorus-and-lfo.md`.
 
 ## TOUCH
 

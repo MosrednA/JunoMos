@@ -169,6 +169,31 @@ struct Patch
     /** How far pressing a key down harder (channel aftertouch) opens the
         cutoff. */
     double aftertouchVcf = 0.0;
+
+    /** ENV 2, an envelope of the filter's own. Switched on, the filter (and
+        PWM in its ENV position) follow it and the panel's ENV is left to the
+        VCA; off, the filter follows ENV as on the instrument. */
+    bool filterEnvelope = false;
+    double filterAttack = 0.0;
+    double filterDecay = 5.0;
+    double filterSustain = 5.0;
+    double filterRelease = 3.0;
+
+    /** How hard the mixer drives the filter: 5 is the circuit as read, each
+        step up or down 2.4 dB. */
+    double drive = 5.0;
+
+    /** How far the six voices differ from each other in cutoff, envelope
+        times and level, and how much their pitch and cutoff wander. */
+    double drift = 0.0;
+
+    /** How far the chorus sweeps: 10 is the circuit, 0 holds the delay
+        still. */
+    double chorusDepth = 10.0;
+
+    /** The hiss of the chorus's delay lines: 5 is an estimate of the
+        instrument's, 0 none. */
+    double chorusNoise = 0.0;
 };
 
 } // namespace junomos

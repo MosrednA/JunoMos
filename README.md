@@ -4,7 +4,7 @@ A six-voice software synthesiser modelled on the circuits of a 1982 polysynth, t
 JUNO-60, as read from its service notes: the divide-down oscillator, the four-pole filter, the
 chorus. VST3, AU (macOS) and Standalone.
 
-![The JunoMos panel: sliders for the oscillator, high-pass filter, filter, amplifier, envelope and chorus in the top row; hold, arpeggio, LFO, bender, voice assign and touch below.](docs/images/panel.png)
+![The JunoMos panel: sliders for the oscillator, high-pass filter, filter, amplifier, envelope and chorus in the top row; hold, arpeggio, LFO and bender below; the extras in a grey bottom row.](docs/images/panel.png)
 
 A hobby project, shared with friends, and not finished: levels and presets will still change.
 JunoMos is not affiliated with or endorsed by Roland. JUNO-60 is a trademark of Roland
@@ -24,9 +24,11 @@ describe; where the notes are silent, the docs say what was assumed.
 - **LFO** with delay and auto or manual trigger, and a **bender** for pitch and filter.
 - **HOLD**, by button or sustain pedal, and an **arpeggio** (up, down, up and down, one to three
   octaves) at its own rate or on the song's tempo, with a gate length.
-- A few extras the original did not have, kept to one corner: **mono, unison** with detune,
-  **legato and portamento**, **velocity and aftertouch** (all off until you turn them up), and
-  vibrato on the modulation wheel ([docs/extras.md](docs/extras.md)).
+- Extras the original did not have, kept to their own grey row: **mono, unison** with detune,
+  **legato and portamento**, **velocity and aftertouch**, a second envelope for the filter,
+  **drive** into the filter, **drift** between the voices, and the chorus's **depth** and
+  **hiss** (all doing nothing until you turn them up), and vibrato on the modulation wheel
+  ([docs/extras.md](docs/extras.md)).
 - **Sixty-four factory presets** with tags, and your own presets: save, rename, delete, filter by
   tag. They are stored in `Documents/JunoMos/Presets`.
 

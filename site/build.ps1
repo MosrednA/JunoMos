@@ -20,11 +20,12 @@ Compress-Archive -Path $plugin, (Join-Path $PSScriptRoot 'README.txt') -Destinat
 # The panel, with a preset that shows something.
 & $snapshot (Join-Path $out 'panel.png') 2 --load 'PWM Pad' arpOn=1 arpClock=4 | Out-Null
 
-# The picture a chat shows for the link, 1200 by 630: the panel under its
+# The picture a chat shows for the link, 1200 by 630: the top two rows of
+# the panel (1064 pixels at scale 2; the extras row would not fit) under its
 # name. The font is the page's display face (fonts\OFL.txt is its licence).
 Push-Location $PSScriptRoot
 & ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'color=c=0x15161a:s=1200x630' -i (Join-Path $out 'panel.png') `
-    -filter_complex ("[1:v]scale=1112:-1[p];[0:v][p]overlay=44:150[a];" +
+    -filter_complex ("[1:v]crop=iw:1064:0:0,scale=1112:-1[p];[0:v][p]overlay=44:150[a];" +
                      "[a]drawbox=x=30:y=150:w=14:h=480:color=0x5b3b24:t=fill," +
                      "drawbox=x=1156:y=150:w=14:h=480:color=0x5b3b24:t=fill," +
                      "drawtext=fontfile=fonts/Michroma-Regular.ttf:text='JunoMos':fontcolor=0xefede7:fontsize=58:x=44:y=44," +

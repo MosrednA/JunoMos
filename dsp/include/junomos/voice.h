@@ -68,6 +68,83 @@ namespace vcf_panel
     inline constexpr int keyFollowPivot = 60;
 }
 
+/** One envelope of the instrument: attack, decay to the sustain level,
+    release. Its times come in as the share of the way that is covered in
+    one sample. */
+struct Envelope
+{
+    enum class Stage
+    {
+        idle,
+        attack,
+        decay,
+        release
+    };
+
+    /** The attack charges towards a level above the top, so it arrives in a
+        finite time with the bowed shape of the notes' fig. 38. */
+    static constexpr double attackTarget = 1.25;
+    static constexpr double silent = 1.0e-5;
+
+    /** Far below anything audible, far above the numbers a processor slows
+        down on. */
+    static constexpr double tiny = 1.0e-12;
+
+    Stage stage = Stage::idle;
+    double level = 0.0;
+
+    void start() noexcept { stage = Stage::attack; }
+
+    void release() noexcept
+    {
+        if (stage != Stage::idle)
+            stage = Stage::release;
+    }
+
+    void stop() noexcept
+    {
+        stage = Stage::idle;
+        level = 0.0;
+    }
+
+    void step (double attack, double decay, double releaseRate, double sustain) noexcept
+    {
+        switch (stage)
+        {
+            case Stage::attack:
+                level += attack * (attackTarget - level);
+
+                if (level >= 1.0)
+                {
+                    level = 1.0;
+                    stage = Stage::decay;
+                }
+                break;
+
+            case Stage::decay:
+                level += decay * (sustain - level);
+
+                // With SUSTAIN at 0: arrive, rather than halve for ever.
+                if (level < tiny)
+                    level = 0.0;
+                break;
+
+            case Stage::release:
+                level -= releaseRate * level;
+
+                if (level < silent)
+                {
+                    level = 0.0;
+                    stage = Stage::idle;
+                }
+                break;
+
+            case Stage::idle:
+                break;
+        }
+    }
+};
+
 /** What a voice needs for one stretch of samples: the panel, smoothed and
     converted to the units the voice works in. Shared by the six voices. */
 struct VoiceControl
@@ -107,6 +184,14 @@ struct VoiceControl
     double releaseCoefficient = 1.0;
     double sustain = 1.0;
 
+    /** ENV 2: whether the filter has an envelope of its own, and its times
+        and sustain in the same units as the first one's. */
+    bool filterEnvelope = false;
+    double filterAttackCoefficient = 1.0;
+    double filterDecayCoefficient = 1.0;
+    double filterReleaseCoefficient = 1.0;
+    double filterSustain = 1.0;
+
     bool gateVca = false;
     double vcaCoefficient = 1.0;
     double inputCouplingCoefficient = 0.0;
@@ -126,6 +211,17 @@ struct VoiceControl
     double unisonCents = 0.0;
     double velocityToLevel = 0.0;
     double velocityToEnvelope = 0.0;
+
+    /** DRIFT, 0 to 1. The wander is low-passed noise: `driftCoefficient` is
+        the low-pass's step for one stretch and `driftNormal` brings what it
+        gives back to a standard deviation of 1. */
+    double drift = 0.0;
+    double driftCoefficient = 0.0;
+    double driftNormal = 0.0;
+
+    /** DRIVE: what the filter's output is multiplied by, to win back part
+        of the level that DRIVE takes from or adds to its input. */
+    double driveMakeup = 1.0;
 };
 
 /** One of the six channels: oscillator, filter, envelope and VCA. */
@@ -156,14 +252,6 @@ public:
     void render (double* mix, const double* noise, int count, const VoiceControl&) noexcept;
 
 private:
-    enum class Stage
-    {
-        idle,
-        attack,
-        decay,
-        release
-    };
-
     /** Where the trimmers of this channel ended up: each stays inside the
         tolerance the adjustment procedure allows. */
     struct Trim
@@ -175,10 +263,21 @@ private:
         double envelopeTime;
     };
 
+    /** How this channel differs from the others with DRIFT at 10, each -1 to
+        1 of the full spread. Our choice: the instrument's channels differ
+        only within the trims above. */
+    struct Spread
+    {
+        double cutoff;
+        double envelopeTime;
+        double level;
+    };
+
     Dco dco;
     Vcf vcf;
     Random thermal;
     Trim trim {};
+    Spread spread {};
 
     int key = 60;
     double velocity = 1.0;
@@ -193,9 +292,16 @@ private:
     double unisonSpread = 0.0;
     std::uint64_t startOrder = 0;
 
-    Stage stage = Stage::idle;
-    double envelope = 0.0;
+    /** ENV, and ENV 2, which runs along with it whether the filter uses it
+        or not. */
+    Envelope envelope;
+    Envelope filterEnvelope;
     double vcaControl = 0.0;
+
+    /** DRIFT's wander of pitch and cutoff, standard deviation 1. */
+    Random driftSource;
+    double pitchWander = 0.0;
+    double cutoffWander = 0.0;
 
     double g = 0.0;
     double resonance = 0.0;

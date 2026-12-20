@@ -36,15 +36,15 @@ Further:
 
 1. **Built.** **Velocity and aftertouch** as sources. Velocity does nothing now, as on the instrument;
    velocity to filter and level is the largest gain for playing.
-2. **A second envelope, for the filter.** Filter and level share one now. Worth more for
+2. **Built.** **A second envelope, for the filter.** Filter and level shared one. Worth more for
    sound design than a second LFO.
 3. **Built.** **Mono, legato, portamento and unison.** For basses and leads; the instrument has no
    portamento.
-4. **Drift per voice**: each voice a fraction off in tuning and cutoff, with one knob for how
+4. **Built.** **Drift per voice**: each voice a fraction off in tuning and cutoff, with one knob for how
    much. The six voices are exactly alike now.
-5. **Drive as a knob.** How hard the oscillator hits the filter is a fixed estimate
+5. **Built.** **Drive as a knob.** How hard the oscillator hits the filter is a fixed estimate
    (`levels::sawPeak`) that was to be set by ear anyway.
-6. **A depth knob for CHORUS I + II**, if the user wants to change that mode.
+6. **Built**, for all three modes, with the hiss beside it. **A depth knob for CHORUS I + II**, if the user wants to change that mode.
 
 Suggested order: 1 and 3 first (small, felt at once; built); then the matrix together with the second
 envelope and LFO, because those decide how sources and destinations work; the second oscillator

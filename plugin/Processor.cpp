@@ -89,6 +89,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout JunoMosProcessor::createLayo
     layout.add (slider (id::velocityVcf, "Velocity VCF Env", static_cast<float> (defaults.velocityVcf)));
     layout.add (slider (id::aftertouchVcf, "Aftertouch VCF", static_cast<float> (defaults.aftertouchVcf)));
 
+    // The second set of extras: ENV 2, DRIVE, DRIFT and the chorus's DEPTH
+    // and NOISE.
+    layout.add (toggle (id::env2On, "ENV 2", defaults.filterEnvelope));
+    layout.add (slider (id::env2Attack, "ENV 2 Attack", static_cast<float> (defaults.filterAttack)));
+    layout.add (slider (id::env2Decay, "ENV 2 Decay", static_cast<float> (defaults.filterDecay)));
+    layout.add (slider (id::env2Sustain, "ENV 2 Sustain", static_cast<float> (defaults.filterSustain)));
+    layout.add (slider (id::env2Release, "ENV 2 Release", static_cast<float> (defaults.filterRelease)));
+    layout.add (slider (id::vcfDrive, "VCF Drive", static_cast<float> (defaults.drive)));
+    layout.add (slider (id::drift, "Drift", static_cast<float> (defaults.drift)));
+    layout.add (slider (id::chorusDepth, "Chorus Depth", static_cast<float> (defaults.chorusDepth)));
+    layout.add (slider (id::chorusNoise, "Chorus Noise", static_cast<float> (defaults.chorusNoise)));
+
     return layout;
 }
 

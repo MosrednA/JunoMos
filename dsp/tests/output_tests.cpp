@@ -2,6 +2,7 @@
 #include "junomos/lfo.h"
 #include "junomos/output.h"
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
@@ -257,13 +258,100 @@ TEST_CASE ("with TRIG MODE at MAN a key does not start the delay over", "[lfo]")
     CHECK (delay.advance (1.0, 10.0, false, false) > 0.0);
 }
 
-TEST_CASE ("the chorus oscillator has the periods of the schematic's legend", "[chorus]")
+TEST_CASE ("the chorus oscillator's parts give the schematic's legend", "[chorus]")
 {
     using namespace chorus_circuit;
 
-    CHECK (std::abs (periodI - 2.0) < 0.1);
-    CHECK (std::abs (periodII - 1.2) < 0.06);
-    CHECK (std::abs (periodBoth - 0.104) < 0.005);
+    CHECK (std::abs (partsPeriodI - 2.0) < 0.1);
+    CHECK (std::abs (partsPeriodII - 1.2) < 0.06);
+    CHECK (std::abs (partsPeriodBoth - 0.104) < 0.005);
+}
+
+TEST_CASE ("the chorus runs at the rates measured on an instrument, near its parts", "[chorus]")
+{
+    using namespace chorus_circuit;
+
+    // Within the tolerance of the capacitors (10 %) of what the parts give.
+    CHECK (std::abs (periodI / partsPeriodI - 1.0) < 0.1);
+    CHECK (std::abs (periodII / partsPeriodII - 1.0) < 0.1);
+    CHECK (std::abs (periodBoth / partsPeriodBoth - 1.0) < 0.1);
+}
+
+TEST_CASE ("chorus DEPTH at 0 holds both lines at the same delay", "[chorus]")
+{
+    Chorus chorus;
+    chorus.prepare (rate);
+    chorus.setButtons (true, false);
+    chorus.setDepth (0.0);
+    chorus.reset();
+    Random random (9);
+
+    for (int n = 0; n < 48000; ++n)
+    {
+        double left = 0.0, right = 0.0;
+        chorus.process (0.2 * random.bipolar(), left, right);
+        REQUIRE (left == right);
+    }
+}
+
+TEST_CASE ("the chorus hisses only when asked, and only with a line in", "[chorus]")
+{
+    auto hissOf = [] (bool on, double noise)
+    {
+        Chorus chorus;
+        chorus.prepare (rate);
+        chorus.setButtons (on, false);
+        chorus.setNoise (noise);
+        double squares = 0.0;
+
+        for (int n = 0; n < 48000; ++n)
+        {
+            double left = 0.0, right = 0.0;
+            chorus.process (0.0, left, right);
+
+            if (n >= 24000)
+                squares += left * left;
+        }
+
+        return std::sqrt (squares / 24000.0);
+    };
+
+    CHECK (hissOf (true, 0.0) == 0.0);
+    CHECK (hissOf (false, 1.0) == 0.0);
+
+    // The estimate at 0.5: about 75 dB under full scale, through the
+    // lines' filters and the output mix.
+    const double estimate = 20.0 * std::log10 (hissOf (true, 0.5));
+    INFO (estimate << " dB");
+    CHECK (estimate > -80.0);
+    CHECK (estimate < -70.0);
+    CHECK (20.0 * std::log10 (hissOf (true, 1.0)) - estimate == Catch::Approx (12.0).margin (0.5));
+}
+
+TEST_CASE ("a delay line clips evenly when driven hard", "[chorus]")
+{
+    Chorus chorus;
+    chorus.prepare (rate);
+    chorus.setButtons (true, false);
+    double highest = 0.0, lowest = 0.0;
+
+    // A slow, loud sine: the delayed copy is the output minus the input.
+    for (int n = 0; n < 96000; ++n)
+    {
+        const double input = 3.0 * std::sin (2.0 * pi * 100.0 * n / rate);
+        double left = 0.0, right = 0.0;
+        chorus.process (input, left, right);
+
+        if (n > 48000)
+        {
+            highest = std::max (highest, left - input);
+            lowest = std::min (lowest, left - input);
+        }
+    }
+
+    INFO (highest << " " << lowest);
+    CHECK (highest < 1.3 * chorus_circuit::clipLevel * chorus_circuit::wetLevel);
+    CHECK (std::abs (highest + lowest) < 0.15 * highest);
 }
 
 TEST_CASE ("with the chorus off both outputs are the input", "[chorus]")

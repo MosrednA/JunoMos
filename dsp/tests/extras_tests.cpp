@@ -70,6 +70,12 @@ TEST_CASE ("with the extras at rest, velocity and their other settings change no
     other.legato = false;
     other.unisonDetune = 10.0;
 
+    // ENV 2's sliders do nothing while it is off.
+    other.filterAttack = 7.0;
+    other.filterDecay = 1.0;
+    other.filterSustain = 0.0;
+    other.filterRelease = 9.0;
+
     Engine hard, soft;
     hard.prepare (rate);
     soft.prepare (rate);
@@ -432,4 +438,126 @@ TEST_CASE ("the modulation wheel gives a vibrato as deep as it is turned", "[ext
     CHECK (swing (0.5) > 1.01);
     CHECK (swing (1.0) > 1.04);
     CHECK (swing (1.0) < 1.07);
+}
+
+TEST_CASE ("ENV 2 with ENV's settings sounds exactly as without it", "[extras]")
+{
+    Patch plain;
+    plain.pulse = true;
+    plain.pwm = 8.0;
+    plain.pwmMode = PwmMode::envelope;
+    plain.attack = 3.0;
+    plain.decay = 6.0;
+    plain.sustain = 3.0;
+    plain.release = 4.0;
+
+    Patch second = plain;
+    second.filterEnvelope = true;
+    second.filterAttack = plain.attack;
+    second.filterDecay = plain.decay;
+    second.filterSustain = plain.sustain;
+    second.filterRelease = plain.release;
+
+    Engine one, two;
+    one.prepare (rate);
+    two.prepare (rate);
+    one.setPatch (plain);
+    two.setPatch (second);
+
+    for (Engine* engine : { &one, &two })
+    {
+        engine->noteOn (48, 1.0);
+        engine->noteOn (60, 1.0);
+    }
+
+    CHECK (render (one, 1.0) == render (two, 1.0));
+
+    one.noteOff (48);
+    two.noteOff (48);
+    CHECK (render (one, 1.0) == render (two, 1.0));
+}
+
+TEST_CASE ("ENV 2 sweeps the filter while ENV holds the level", "[extras]")
+{
+    // A low cutoff opened by the envelope: bright while it is high.
+    Patch patch;
+    patch.vcfFreq = 2.0;
+    patch.vcfEnv = 8.0;
+    patch.sustain = 10.0;
+
+    Patch second = patch;
+    second.filterEnvelope = true;
+    second.filterDecay = 2.0;
+    second.filterSustain = 0.0;
+
+    auto late = [] (const Patch& p)
+    {
+        Engine engine;
+        engine.prepare (rate);
+        engine.setPatch (p);
+        engine.noteOn (48, 1.0);
+        render (engine, 1.0);
+        return rms (render (engine, 0.5));
+    };
+
+    // With its own envelope decayed the filter has closed; the level, on
+    // ENV at full sustain, is still there.
+    const double shared = late (patch);
+    const double own = late (second);
+    INFO (shared << " " << own);
+    CHECK (own < 0.6 * shared);
+    CHECK (own > 0.0);
+}
+
+TEST_CASE ("DRIVE changes the level into the filter, and gives half of it back", "[extras]")
+{
+    auto level = [] (double drive)
+    {
+        Patch patch;
+        patch.vcfFreq = 8.0;
+        patch.vcfRes = 0.0;
+        patch.vcfEnv = 0.0;
+        patch.sustain = 10.0;
+        patch.drive = drive;
+
+        Engine engine;
+        engine.prepare (rate);
+        engine.setPatch (patch);
+        engine.noteOn (60, 1.0);
+        render (engine, 0.3);
+        return rms (render (engine, 0.5));
+    };
+
+    // An open filter follows the signal and hardly bends it, so what is
+    // heard is the half of DRIVE's 12 dB that is not given back.
+    const double rest = level (5.0);
+    CHECK (20.0 * std::log10 (level (10.0) / rest) == Catch::Approx (6.0).margin (0.6));
+    CHECK (20.0 * std::log10 (level (0.0) / rest) == Catch::Approx (-6.0).margin (0.6));
+}
+
+TEST_CASE ("DRIFT sets the voices apart, a little", "[extras]")
+{
+    auto chord = [] (double drift)
+    {
+        Patch patch;
+        patch.vcfFreq = 4.0;
+        patch.sustain = 10.0;
+        patch.drift = drift;
+
+        Engine engine;
+        engine.prepare (rate);
+        engine.setPatch (patch);
+
+        for (const int note : { 48, 55, 60, 64, 67, 72 })
+            engine.noteOn (note, 1.0);
+
+        return render (engine, 2.0);
+    };
+
+    const auto still = chord (0.0);
+    const auto drifting = chord (10.0);
+    CHECK (still != drifting);
+
+    // Heard, not noticed: the level within a decibel.
+    CHECK (std::abs (20.0 * std::log10 (rms (drifting) / rms (still))) < 1.0);
 }

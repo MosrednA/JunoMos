@@ -62,6 +62,22 @@ namespace
     /** Aftertouch at 10, pressed all the way, opens the cutoff three octaves. */
     constexpr double pressureOctavesPerUnit = 0.3;
 
+    /** DRIVE: the mixer's level into the filter, a quarter at 0 and four
+        times at 10 (12 dB either way), the circuit's own at 5. */
+    double driveGain (double slider) noexcept { return std::pow (4.0, (slider - 5.0) / 5.0); }
+
+    /** How much of DRIVE's change in level the filter's output gives back,
+        as a power of the gain: at 0.5 half of it in dB. With all of it
+        given back a self-oscillating filter, which DRIVE does not touch,
+        would grow 12 dB louder as DRIVE goes down; with none the sound only
+        gets louder as it gets rougher. Set by measurement, see
+        docs/extras.md. */
+    constexpr double driveMakeupPower = 0.5;
+
+    /** DRIFT's wander takes about this long to move: the time constant of
+        its low-pass. */
+    constexpr double driftSeconds = 1.5;
+
     double onePole (double hz, double sampleRate) noexcept
     {
         return 1.0 - std::exp (-2.0 * pi * hz / sampleRate);
@@ -113,8 +129,14 @@ void Engine::prepare (double sampleRate)
     control.inputCouplingCoefficient = onePole (1.0, voiceRate);
     control.outputCouplingCoefficient = onePole (2.4, voiceRate);
 
+    // The low-pass of DRIFT's wander, one step per piece. White noise of
+    // standard deviation 1 through it comes out with sqrt (a / (2 - a)).
+    control.driftCoefficient = 1.0 - std::exp (-pieceLength / (driftSeconds * hostRate));
+    control.driftNormal = 1.0 / std::sqrt (control.driftCoefficient / (2.0 - control.driftCoefficient));
+
     controlPrimed = false;
     attackSlider = decaySlider = releaseSlider = -1.0;
+    filterAttackSlider = filterDecaySlider = filterReleaseSlider = -1.0;
 
     lfo.reset();
     lfoDelay.reset();
@@ -183,10 +205,12 @@ double Engine::envelopeCoefficient (double seconds, double timeConstants) const 
 
 void Engine::readPatch() noexcept
 {
-    sawLevel.target = patch.saw ? levels::sawPeak : 0.0;
-    pulseLevel.target = patch.pulse ? levels::pulsePeak : 0.0;
-    subLevel.target = levels::subPeakAtTen * patch.sub / 10.0;
-    noiseLevel.target = levels::noiseAtTen * patch.noise / 10.0;
+    const double drive = driveGain (std::clamp (patch.drive, 0.0, 10.0));
+    sawLevel.target = patch.saw ? levels::sawPeak * drive : 0.0;
+    pulseLevel.target = patch.pulse ? levels::pulsePeak * drive : 0.0;
+    subLevel.target = levels::subPeakAtTen * patch.sub / 10.0 * drive;
+    noiseLevel.target = levels::noiseAtTen * patch.noise / 10.0 * drive;
+    driveMakeup.target = std::pow (drive, -driveMakeupPower);
 
     // PWM at 0 is a square, at 10 the pulse is 95 % one way (items 9-1, 9-2).
     pwmDepth.target = 0.45 * patch.pwm / 10.0;
@@ -216,7 +240,13 @@ void Engine::readPatch() noexcept
     control.glideCoefficient = patch.portamento > 0.0
                                    ? 1.0 - std::exp (-decayTimeConstants * pieceLength / (glideSeconds (patch.portamento) * hostRate))
                                    : 1.0;
+    filterSustain.target = patch.filterSustain / 10.0;
+    drift.target = std::clamp (patch.drift / 10.0, 0.0, 1.0);
+    control.filterEnvelope = patch.filterEnvelope;
+
     chorus.setButtons (patch.chorusI, patch.chorusII);
+    chorus.setDepth (std::clamp (patch.chorusDepth / 10.0, 0.0, 1.0));
+    chorus.setNoise (std::clamp (patch.chorusNoise / 10.0, 0.0, 1.0));
 
     control.transpose = patch.range == Range::sixteenFoot ? -12 : (patch.range == Range::fourFoot ? 12 : 0);
     control.gateVca = patch.vcaMode == VcaMode::gate;
@@ -238,6 +268,25 @@ void Engine::readPatch() noexcept
     {
         releaseSlider = patch.release;
         control.releaseCoefficient = envelopeCoefficient (decaySeconds (patch.release), decayTimeConstants);
+    }
+
+    // ENV 2 has the same sliders, so the same times.
+    if (patch.filterAttack != filterAttackSlider)
+    {
+        filterAttackSlider = patch.filterAttack;
+        control.filterAttackCoefficient = envelopeCoefficient (attackSeconds (patch.filterAttack), attackTimeConstants);
+    }
+
+    if (patch.filterDecay != filterDecaySlider)
+    {
+        filterDecaySlider = patch.filterDecay;
+        control.filterDecayCoefficient = envelopeCoefficient (decaySeconds (patch.filterDecay), decayTimeConstants);
+    }
+
+    if (patch.filterRelease != filterReleaseSlider)
+    {
+        filterReleaseSlider = patch.filterRelease;
+        control.filterReleaseCoefficient = envelopeCoefficient (decaySeconds (patch.filterRelease), decayTimeConstants);
     }
 }
 
@@ -586,11 +635,12 @@ void Engine::renderPiece() noexcept
     followPerformance();
     readPatch();
 
-    const std::array<Smoothed*, 21> smoothed { &sawLevel, &pulseLevel, &subLevel, &noiseLevel, &pwmDepth,
+    const std::array<Smoothed*, 24> smoothed { &sawLevel, &pulseLevel, &subLevel, &noiseLevel, &pwmDepth,
                                                 &cutoffOctaves, &envelopeOctaves, &keyFollow, &resonance,
                                                 &sustain, &lfoCents, &lfoOctaves, &bendCents, &bendOctaves,
                                                 &hpfCorner, &outputGain, &unisonCents, &velocityToLevel,
-                                                &velocityToEnvelope, &pressureOctaves, &wheelCents };
+                                                &velocityToEnvelope, &pressureOctaves, &wheelCents,
+                                                &filterSustain, &drift, &driveMakeup };
 
     for (auto* value : smoothed)
     {
@@ -643,6 +693,9 @@ void Engine::renderPiece() noexcept
     control.keyFollow = keyFollow.value;
     control.resonance = resonance.value;
     control.sustain = sustain.value;
+    control.filterSustain = filterSustain.value;
+    control.drift = drift.value;
+    control.driveMakeup = driveMakeup.value;
     control.keepFiltersRunning = resonance.value > 0.85 * vcfLoop().criticalResonance;
 
     const int oversampling = decimator.oversampling();
