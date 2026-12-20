@@ -42,8 +42,8 @@ Add-Demo 'strings' @('--preset', '2', '--notes', $chord, '--seconds', '6.5', '--
 Add-Demo 'pwm-pad' @('--preset', '3', '--notes', $chord, '--seconds', '7.5', '--hold', '5')
 Add-Demo 'brass' @('--preset', '7', '--notes', '53,57,60,65', '--seconds', '3.5', '--hold', '2')
 Add-Demo 'slow-sweep' @('--preset', '5', '--notes', $chord, '--seconds', '8', '--hold', '5.5')
-Add-Demo 'rubber-bass' @('--preset', '13', '--notes', '36,43,46,48', '--seconds', '5', '--hold', '4.36',
-                         '--tempo', '110', '--set', 'arp=1', '--set', 'arpmode=1', '--set', 'arpclock=2')
+Add-Demo 'sub-bass' @('--preset', '12', '--notes', '48,55,58,60', '--seconds', '5', '--hold', '4.36',
+                      '--tempo', '110', '--set', 'arp=1', '--set', 'arpmode=1', '--set', 'arpclock=2', '--set', 'arpgate=7')
 Add-Demo 'pluck' @('--preset', '11', '--notes', '48,55,60,64', '--seconds', '5', '--hold', '4',
                    '--tempo', '120', '--set', 'arp=1', '--set', 'arprange=2', '--set', 'arpclock=4')
 
