@@ -2,8 +2,9 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-/** The colours and the lettering of the panel. They are our own choices for a
-    dark panel; none of them is measured from an instrument. */
+/** The colours, the lettering and the frame of a section of the panel. They
+    are our own choices for a dark panel; none of them is measured from an
+    instrument. */
 namespace panel
 {
 namespace colour
@@ -20,6 +21,7 @@ namespace colour
     inline const juce::Colour slot { 0xff050506 };          // where a slider, switch or lever runs
     inline const juce::Colour capLight { 0xffe9e6dd };
     inline const juce::Colour capDark { 0xffa3a199 };
+    inline const juce::Colour capDisabled { 0xff3b3c40 };   // a key cap that does nothing now
 
     inline const juce::Colour ledOn { 0xffff4030 };
     inline const juce::Colour ledOff { 0xff3d1210 };
@@ -36,5 +38,36 @@ namespace colour
 inline juce::Font lettering (float height)
 {
     return juce::Font (juce::FontOptions (height, juce::Font::bold));
+}
+
+/** The regular face, for a sentence. */
+inline juce::Font sentence (float height)
+{
+    return juce::Font (juce::FontOptions (height));
+}
+
+inline constexpr int bandHeight = 20; // the coloured band with a section's name
+inline constexpr int footHeight = 3;  // the line in the same colour that closes it
+
+/** A group of controls: the band with its name, the foot, and thin lines down
+    the sides. */
+inline void drawSection (juce::Graphics& g, juce::Rectangle<int> bounds, juce::Colour bandColour, const juce::String& title)
+{
+    const auto band = bounds.withHeight (bandHeight);
+    const auto foot = bounds.withTop (bounds.getBottom() - footHeight);
+
+    g.setColour (colour::section);
+    g.fillRect (bounds);
+    g.setColour (bandColour);
+    g.fillRect (band);
+    g.fillRect (foot);
+
+    g.setColour (colour::frame);
+    g.fillRect (bounds.getX(), band.getBottom(), 1, foot.getY() - band.getBottom());
+    g.fillRect (bounds.getRight() - 1, band.getBottom(), 1, foot.getY() - band.getBottom());
+
+    g.setColour (colour::lettering);
+    g.setFont (lettering (13.0f).withExtraKerningFactor (0.08f));
+    g.drawText (title, band, juce::Justification::centred, false);
 }
 }

@@ -13,12 +13,12 @@ namespace
     constexpr int rowGap = 10;
 
     // One row of sections, measured from its top.
-    constexpr int bandHeight = 20;
+    using panel::bandHeight;
+    using panel::footHeight;
     constexpr int captionTop = bandHeight + 6;
     constexpr int captionHeight = 28; // two lines of lettering
     constexpr int controlTop = captionTop + captionHeight + 4;
     constexpr int controlHeight = 160;
-    constexpr int footHeight = 3;
     constexpr int rowHeight = controlTop + controlHeight + 10 + footHeight;
 
     constexpr int sectionPadding = 8;
@@ -41,12 +41,15 @@ namespace
     constexpr int highestKey = 96;
     constexpr int firstVisibleKey = 36;
     constexpr float blackKeyLength = 0.62f; // of a white key
+
+    constexpr int presetPollHz = 10; // how often the preset in use is looked at
 }
 
 JunoMosEditor::JunoMosEditor (JunoMosProcessor& owner)
     : juce::AudioProcessorEditor (owner),
       synth (owner),
-      keys (owner.keyboard, juce::MidiKeyboardComponent::horizontalKeyboard)
+      keys (owner.keyboard, juce::MidiKeyboardComponent::horizontalKeyboard),
+      browser (owner)
 {
     setLookAndFeel (&look);
 
@@ -56,10 +59,37 @@ JunoMosEditor::JunoMosEditor (JunoMosProcessor& owner)
     buildPlayRow (sideMargin, playTop, right);
 
     setSize (right + sideMargin, playTop + rowHeight + edge);
+
+    // The display in the middle of the title bar, on the line of the name.
+    strip.setBounds (getWidth() / 2 - panel::PresetStrip::displayCentre,
+                     edge - 4 + (titleHeight + 4 - panel::PresetStrip::height) / 2,
+                     panel::PresetStrip::width, panel::PresetStrip::height);
+    addAndMakeVisible (strip);
+
+    // The browser lies over the top row and leaves the keyboard free. It is
+    // added last, so that it is in front of the controls.
+    browser.setBounds (sideMargin, soundTop, right - sideMargin, rowHeight);
+    addChildComponent (browser);
+
+    strip.previous.onClick = [this] { browser.step (-1); };
+    strip.next.onClick = [this] { browser.step (1); };
+    strip.save.onClick = [this] { browser.save(); };
+    strip.display.onClick = [this]
+    {
+        if (browser.isVisible())
+            browser.close();
+        else
+            browser.open();
+    };
+    browser.onChange = [this] { showPreset(); };
+
+    showPreset();
+    startTimerHz (presetPollHz);
 }
 
 JunoMosEditor::~JunoMosEditor()
 {
+    stopTimer();
     synth.panelLfoTrigger.store (false);
     setLookAndFeel (nullptr);
 }
@@ -225,24 +255,31 @@ void JunoMosEditor::link (const panel::Fader& fader, const panel::SlideSwitch& s
     links.lineTo (slot.x + 0.5f, slot.y - 4.0f);
 }
 
-void JunoMosEditor::paintSection (juce::Graphics& g, const Section& section) const
+void JunoMosEditor::timerCallback()
 {
-    const auto band = section.bounds.withHeight (bandHeight);
-    const auto foot = section.bounds.withTop (section.bounds.getBottom() - footHeight);
+    showPreset();
+}
 
-    g.setColour (panel::colour::section);
-    g.fillRect (section.bounds);
-    g.setColour (section.band);
-    g.fillRect (band);
-    g.fillRect (foot);
+void JunoMosEditor::showPreset()
+{
+    using Mark = panel::PresetStrip::Mark;
 
-    g.setColour (panel::colour::frame);
-    g.fillRect (section.bounds.getX(), band.getBottom(), 1, foot.getY() - band.getBottom());
-    g.fillRect (section.bounds.getRight() - 1, band.getBottom(), 1, foot.getY() - band.getBottom());
+    browser.follow();
 
-    g.setColour (panel::colour::lettering);
-    g.setFont (panel::lettering (13.0f).withExtraKerningFactor (0.08f));
-    g.drawText (section.title, band, juce::Justification::centred, false);
+    const auto* preset = synth.currentPreset();
+
+    strip.show ({ preset != nullptr ? preset->name : synth.presetName(),
+                  preset == nullptr         ? Mark::unsaved
+                  : synth.presetModified() ? Mark::edited
+                                           : Mark::none,
+                  browser.isVisible() });
+}
+
+bool JunoMosEditor::keyPressed (const juce::KeyPress& key)
+{
+    // Keys that the keyboard below, or whatever else was clicked last, did
+    // not want: with the browser open they are its arrows and its Escape.
+    return browser.isVisible() && browser.keyPressed (key);
 }
 
 void JunoMosEditor::paintCaption (juce::Graphics& g, const Caption& caption) const
@@ -281,7 +318,7 @@ void JunoMosEditor::paint (juce::Graphics& g)
     g.drawText ("SIX-VOICE POLYPHONIC SYNTHESIZER", title, juce::Justification::centredRight, false);
 
     for (const auto& section : sections)
-        paintSection (g, section);
+        panel::drawSection (g, section.bounds, section.band, section.title);
 
     g.setColour (panel::colour::letteringSoft);
     g.strokePath (links, juce::PathStrokeType (1.0f));
