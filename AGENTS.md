@@ -136,7 +136,7 @@ delay lines clip when driven hard. The sliders' courses follow recordings of the
 instrument since 2026-12-21 (envelope times, LFO rate and delay, VCA LEVEL, FREQ, RES, PWM, DCO
 BEND, the HPF's corners, the noise's colour, the top and the low end); factory presets, preset
 files and sessions from before are moved so they sound the same. The user has not heard that
-change yet, and the move of a session (a preset file was tried) was not tried in a host.
+change yet. The 64 factory presets were all written before the extras and use none of them.
 
 Next, in order: trim by ear with the user (the new slider laws, where the chorus's lines clip,
 levels, the presets, the arpeggio's rate scale, the extras); what was measured and left alone
@@ -165,9 +165,11 @@ user has played it and picked. No delay or reverb: the user has other plugins fo
 - VCA LEVEL never closes (0.18 at 0) and goes 5.9 dB above LEVEL 7 at 10, where a large chord
   is over full scale: that is the instrument as measured, not a bug.
 - A slider's position is saved in presets and sessions, so changing a slider's law changes
-  every saved sound. Do it as on 2026-12-21: raise `panelLaws` (`plugin/PanelParameters.h`),
-  give `earlier_laws.*` the step from the law before, rewrite the factory presets and the
-  defaults in `patch.h` with it, and render all 64 before and after to compare.
+  every saved sound. Rewrite the factory presets and the defaults in `patch.h` for it and
+  render all 64 before and after to compare. Friends' saved presets and sessions need not be
+  kept the same while this is a beta (the user, 2026-12-21: "Omrekenen hoeft niet, we zitten
+  nog diep in de beta"), so do not write another converter like `earlier_laws.*` for it, and
+  do not spend time testing the one there is.
 - LFO RATE at 0 is a cycle in half a minute, as on the instrument. A test or render that wants
   a slow LFO it can see needs about 1.7 (0.3 Hz).
 - PWM by the LFO is fed from before the LFO's delay, so it moves during the delay and with
