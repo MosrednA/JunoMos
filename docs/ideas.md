@@ -9,6 +9,13 @@ exactly the one of today, so existing presets keep their sound.
 
 - **A second oscillator per voice.**
 - **A modulation matrix**, and perhaps more LFOs or other sources for it.
+- **Perhaps a few more than six voices** ("dat lijkt me geen grote ingreep"). It is small: the
+  engine has one constant, `Engine::voiceCount`, and every loop and the cyclic key assignment
+  already use it. What it needs: a largest number (12, say) with the number in use as a
+  setting, six as the default so that the stealing of notes stays as on the instrument; a look
+  at the level, since twelve voices together can be 6 dB above six in what reaches the level
+  VCA, the chorus and the output; and the processor load, which grows with the voices that
+  sound. Players ask for the same (see below).
 - Perhaps change the fast wobble of CHORUS I + II later (kept as the circuit for now, see the
   gotcha in `AGENTS.md`).
 
