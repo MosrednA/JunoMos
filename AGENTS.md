@@ -140,6 +140,9 @@ plugins for those.
 - VCA LEVEL never closes (0.19 at 0): that is the circuit as read, not a bug.
 - PWM by the LFO is fed from before the LFO's delay, so it moves during the delay and with
   TRIG MODE at MAN. That is the schematic, not a bug.
+- CHORUS with I and II both in is a fast, shallow wobble (9.6 Hz, about 21 cents, nearly
+  mono), not the wide slow sweep of I or II. That is the schematic, not a bug; the user heard
+  it on Warm Pad, saw the measurement and chose to keep it (2026-12-20).
 - The host sees one program. Presets are the plugin's own, loaded on the message thread; a
   host program change can arrive on the audio thread, which is why they are not programs.
 - A new parameter of the sound needs a line in `createLayout` and one in `PanelParameters.cpp`,
