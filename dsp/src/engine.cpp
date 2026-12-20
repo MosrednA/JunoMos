@@ -73,6 +73,9 @@ void Engine::prepare (double sampleRate)
     holding = false;
     arpeggiating = false;
     arpeggiator.reset();
+    songClock = {};
+    samplesSinceClock = 0;
+    songBeat = 0.0;
 
     control = {};
     control.sampleRate = voiceRate;
@@ -105,6 +108,19 @@ void Engine::setPatch (const Patch& newPatch) noexcept
 void Engine::setPerformance (const Performance& newPerformance) noexcept
 {
     performance = newPerformance;
+}
+
+void Engine::setSongClock (const SongClock& clock) noexcept
+{
+    songClock = clock;
+
+    if (! (songClock.beatsPerMinute > 0.0))
+        songClock.beatsPerMinute = SongClock().beatsPerMinute;
+
+    // What is still waiting to be handed out was rendered before this
+    // moment; the next piece starts that many samples into the song's
+    // stretch.
+    samplesSinceClock = pending;
 }
 
 void Engine::setHoldPedal (bool down) noexcept
@@ -218,6 +234,18 @@ void Engine::noteOff (int note) noexcept
 
 void Engine::followPerformance() noexcept
 {
+    // Where the song is at this piece. While it stands still the beat runs
+    // on at the song's tempo, so that the arpeggio can be tried without
+    // starting the song.
+    const double beatsPerSample = songClock.beatsPerMinute / (60.0 * hostRate);
+
+    if (songClock.running)
+        songBeat = songClock.beats + samplesSinceClock * beatsPerSample;
+    else
+        songBeat += pieceLength * beatsPerSample;
+
+    samplesSinceClock += pieceLength;
+
     const bool hold = performance.hold || holdPedal;
 
     if (holding && ! hold)
@@ -262,8 +290,11 @@ void Engine::followPerformance() noexcept
 
     if (arpeggiating)
     {
-        const auto step = arpeggiator.advance (pieceLength / hostRate, Arpeggiator::rateHz (performance.arpRate),
-                                               keysKept, performance.arpMode, performance.arpRange);
+        const auto step = performance.arpClock == ArpClock::internal
+                              ? arpeggiator.advance (pieceLength / hostRate, Arpeggiator::rateHz (performance.arpRate),
+                                                     keysKept, performance.arpMode, performance.arpRange)
+                              : arpeggiator.follow (songBeat, Arpeggiator::stepBeats (performance.arpClock),
+                                                    keysKept, performance.arpMode, performance.arpRange);
 
         if (step.stop >= 0)
             releaseVoice (step.stop);

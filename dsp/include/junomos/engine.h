@@ -37,6 +37,11 @@ public:
     /** HOLD and the arpeggio. */
     void setPerformance (const Performance&) noexcept;
 
+    /** Where the host's song is at the first sample of the next call to
+        process. Call it before every call while the song runs; the arpeggio
+        follows it when its clock is not its own. */
+    void setSongClock (const SongClock&) noexcept;
+
     /** The pedal in the HOLD jack: the same as the HOLD button. */
     void setHoldPedal (bool down) noexcept;
 
@@ -122,6 +127,12 @@ private:
     bool holding = false;
     bool arpeggiating = false;
     Arpeggiator arpeggiator;
+
+    /** The song as last given, how many samples have been rendered since,
+        and where that puts the piece being rendered. */
+    SongClock songClock;
+    int samplesSinceClock = 0;
+    double songBeat = 0.0;
 
     Patch patch;
     VoiceControl control;

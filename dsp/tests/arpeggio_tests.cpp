@@ -311,3 +311,150 @@ TEST_CASE ("the arpeggio does not depend on the host's block size", "[arpeggio][
     CHECK (play (1) == reference);
     CHECK (play (37) == reference);
 }
+
+TEST_CASE ("on the song's clock a step starts on its line and lasts half of it", "[arpeggio][clock]")
+{
+    CHECK (Arpeggiator::stepBeats (ArpClock::sixteenth) == 0.25);
+    CHECK (std::abs (3.0 * Arpeggiator::stepBeats (ArpClock::eighthTriplet) - 1.0) < 1.0e-12);
+
+    Arpeggiator arpeggiator;
+    const auto chord = keys ({ 60, 64, 67 });
+    std::vector<double> starts, stops;
+    std::vector<int> notes;
+
+    // Sixteenths, looked at every thousandth of a beat, from before the start.
+    for (int n = -200; n <= 1000; ++n)
+    {
+        const double beats = n * 0.001;
+        const auto step = arpeggiator.follow (beats, 0.25, chord, ArpMode::up, 1);
+
+        if (step.start >= 0)
+        {
+            starts.push_back (beats);
+            notes.push_back (step.start);
+        }
+        else if (step.stop >= 0)
+        {
+            stops.push_back (beats);
+        }
+    }
+
+    // The keys are down in the sounding half of the step before 0, so that
+    // step is played too; the last note ends after the song is looked at.
+    REQUIRE (starts.size() == 6);
+    REQUIRE (stops.size() == 5);
+    CHECK (notes == std::vector<int> { 60, 64, 67, 60, 64, 67 });
+    CHECK (std::abs (starts[0] + 0.2) < 1.0e-9);
+
+    for (size_t n = 1; n < stops.size(); ++n)
+    {
+        CHECK (std::abs (starts[n] - 0.25 * static_cast<double> (n - 1)) < 1.0e-9);
+        CHECK (std::abs (stops[n] - (0.25 * static_cast<double> (n - 1) + 0.125)) < 1.0e-9);
+    }
+}
+
+TEST_CASE ("a key that is a little late still gets its step; later it waits for the line", "[arpeggio][clock]")
+{
+    const auto chord = keys ({ 60, 64 });
+
+    Arpeggiator early;
+    CHECK (early.follow (0.30, 0.25, {}, ArpMode::up, 1).start == -1);
+    CHECK (early.follow (0.31, 0.25, chord, ArpMode::up, 1).start == 60);  // 0.06 into the step
+    CHECK (early.follow (0.36, 0.25, chord, ArpMode::up, 1).start == -1);
+    CHECK (early.follow (0.38, 0.25, chord, ArpMode::up, 1).stop == 60);
+    CHECK (early.follow (0.50, 0.25, chord, ArpMode::up, 1).start == 64);
+
+    Arpeggiator late;
+    CHECK (late.follow (0.40, 0.25, chord, ArpMode::up, 1).start == -1);   // the silent half
+    CHECK (late.follow (0.49, 0.25, chord, ArpMode::up, 1).start == -1);
+    CHECK (late.follow (0.50, 0.25, chord, ArpMode::up, 1).start == 60);
+
+    // The song jumps back: the step it lands on is played again.
+    CHECK (late.follow (0.01, 0.25, chord, ArpMode::up, 1).start == 64);
+}
+
+TEST_CASE ("the arpeggio follows the song's tempo through the instrument", "[arpeggio][clock][engine]")
+{
+    // 120 beats a minute: an eighth is a quarter of a second.
+    for (const bool running : { true, false })
+    {
+        Performance playing;
+        playing.arpeggio = true;
+        playing.arpClock = ArpClock::eighth;
+        playing.arpRate = 10.0; // must not matter
+
+        Engine engine;
+        engine.prepare (48000.0);
+        engine.setPatch (organPatch());
+        engine.setPerformance (playing);
+
+        for (const int note : { 60, 64, 67 })
+            engine.noteOn (note);
+
+        std::vector<float> left (64), right (64);
+        std::vector<double> sound;
+
+        for (int start = 0; start < 48000; start += 64)
+        {
+            // A song that stands still stays at its place; the tempo is all
+            // the arpeggio has then.
+            engine.setSongClock ({ .running = running, .beats = running ? start / 24000.0 : 7.3, .beatsPerMinute = 120.0 });
+            engine.process (left.data(), right.data(), 64);
+            sound.insert (sound.end(), left.begin(), left.end());
+        }
+
+        std::vector<int> heard;
+
+        for (int n = 0; n < 4; ++n)
+        {
+            const auto from = sound.begin() + n * 12000;
+            heard.push_back (noteOf (measure (std::vector<double> (from + 1200, from + 5400), 48000.0).hz));
+            CHECK (loudest (std::vector<double> (from + 8400, from + 11400)) < 1.0e-3);
+        }
+
+        CHECK (heard == std::vector<int> { 60, 64, 67, 60 });
+    }
+}
+
+TEST_CASE ("the song's clock does not make the output depend on the block size", "[arpeggio][clock][engine]")
+{
+    // At 120 a sixteenth ends exactly on the edge of a piece; at 133 it never does.
+    for (const double tempo : { 120.0, 133.0 })
+    {
+        auto play = [tempo] (int block)
+        {
+            Performance playing;
+            playing.arpeggio = true;
+            playing.arpMode = ArpMode::down;
+            playing.arpRange = 2;
+            playing.arpClock = ArpClock::sixteenth;
+
+            Engine engine;
+            engine.prepare (48000.0);
+            engine.setPatch (organPatch());
+            engine.setPerformance (playing);
+
+            std::vector<float> left (static_cast<size_t> (block)), right (static_cast<size_t> (block)), out;
+            int done = 0;
+
+            for (const int note : { 48, 55, 63 })
+                engine.noteOn (note);
+
+            while (done < 48000)
+            {
+                const int count = std::min (block, 48000 - done);
+                engine.setSongClock ({ .running = true, .beats = 16.0 + done * tempo / (60.0 * 48000.0), .beatsPerMinute = tempo });
+                engine.process (left.data(), right.data(), count);
+                out.insert (out.end(), left.begin(), left.begin() + count);
+                done += count;
+            }
+
+            return out;
+        };
+
+        const auto reference = play (512);
+        CHECK (play (1) == reference);
+        CHECK (play (37) == reference);
+        CHECK (loudest (std::vector<double> (reference.begin(), reference.end())) > 0.01);
+    }
+}

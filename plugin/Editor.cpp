@@ -40,6 +40,7 @@ namespace
     constexpr int lowestKey = 24;         // the keyboard scrolls over six octaves
     constexpr int highestKey = 96;
     constexpr int firstVisibleKey = 36;
+    constexpr float restingAlpha = 0.35f; // a control that does nothing for now
     constexpr float blackKeyLength = 0.62f; // of a white key
 
     constexpr int presetPollHz = 10; // how often the preset in use is looked at
@@ -84,6 +85,7 @@ JunoMosEditor::JunoMosEditor (JunoMosProcessor& owner)
     browser.onChange = [this] { showPreset(); };
 
     showPreset();
+    showArpeggioClock();
     startTimerHz (presetPollHz);
 }
 
@@ -147,7 +149,8 @@ void JunoMosEditor::buildPlayRow (int left, int top, int right)
     addToggle (arpeggio, "arpOn", "ON", panel::Glyph::none, panel::colour::buttonAmber);
     addSwitch (arpeggio, "arpMode", "MODE", { { "UP" }, { "U&D" }, { "DOWN" } });
     addSwitch (arpeggio, "arpRange", "RANGE", { { "1" }, { "2" }, { "3" } });
-    addFader (arpeggio, "arpRate", "RATE");
+    arpRate = &addFader (arpeggio, "arpRate", "RATE");
+    addSwitch (arpeggio, "arpClock", "CLOCK", { { "INT" }, { "1/4" }, { "1/8" }, { "1/8T" }, { "1/16" }, { "1/32" } });
 
     auto lfo = open ("LFO", panel::colour::bandSound, close (arpeggio) + sectionGap, top);
     addFader (lfo, "lfoRate", "RATE");
@@ -272,6 +275,14 @@ void JunoMosEditor::link (const panel::Fader& fader, const panel::SlideSwitch& s
 void JunoMosEditor::timerCallback()
 {
     showPreset();
+    showArpeggioClock();
+}
+
+void JunoMosEditor::showArpeggioClock()
+{
+    // RATE does nothing while the steps come from the song.
+    const bool ownRate = synth.state.getRawParameterValue ("arpClock")->load() < 0.5f;
+    arpRate->setAlpha (ownRate ? 1.0f : restingAlpha);
 }
 
 void JunoMosEditor::showPreset()

@@ -42,6 +42,32 @@ enum class ArpMode
     down
 };
 
+/** What gives the arpeggio its steps: its own RATE, or a note value of the
+    host's song. The instrument took its steps from a pulse on the clock
+    input instead (Service Notes p. 1); following the song is that idea for
+    an instrument that lives in a host. */
+enum class ArpClock
+{
+    internal,
+    quarter,
+    eighth,
+    eighthTriplet,
+    sixteenth,
+    thirtySecond
+};
+
+/** Where the host's song is at the first sample of the next stretch that is
+    rendered. Without a host, or with the song stopped, only the tempo
+    counts. */
+struct SongClock
+{
+    bool running = false;
+
+    /** In quarter notes from the start of the song. */
+    double beats = 0.0;
+    double beatsPerMinute = 120.0;
+};
+
 /** What the hands set while playing: HOLD and the arpeggio. They are not
     part of a patch. The instrument's CPU reads these switches apart from the
     programmable ones (Service Notes p. 14, table 1), and choosing another
@@ -56,6 +82,7 @@ struct Performance
     /** 1 to 3 octaves. */
     int arpRange = 1;
     double arpRate = 5.0;
+    ArpClock arpClock = ArpClock::internal;
 };
 
 /** The front panel and the bender panel. Sliders run from 0 to 10 as they

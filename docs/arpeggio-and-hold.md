@@ -40,8 +40,25 @@ the instrument's known behaviour or an estimate, and is marked as such in the co
   again on each step, because no key is down in the second half of a step. Whether the
   instrument does the same could not be read from the notes.
 
+## Following the song
+
+The instrument took its steps from a pulse on the clock input when one was plugged in. The
+CLOCK switch is that idea for an instrument that lives in a host, and it is ours, not the
+panel's: INT is the arpeggio's own RATE, the other positions are a note value of the host's
+song (1/4, 1/8, 1/8 triplet, 1/16, 1/32). RATE does nothing then and is dimmed.
+
+- The plugin gives the engine the song's position and tempo before every block
+  (`Engine::setSongClock`); the engine works out where each piece of 8 samples is from there, so
+  a step still lands within 0.17 ms and the block size still does not matter.
+- A step starts on its line in the song and lasts half of it, as with the own RATE.
+- A key that comes down in the sounding half of a step still gets that step, shortened. In the
+  silent half it waits for the next line. Our own rule, so that a chord played or recorded a
+  little late is not a whole step late; the clock input simply waited for the next pulse.
+- While the song stands still the beat runs on at the song's tempo, so the arpeggio can be
+  tried without starting the song. Without a host (the standalone) the tempo is 120.
+- When the song jumps or loops, the step it lands on is played.
+
 ## Not there
 
-- The arpeggio follows its own RATE, not the host's tempo. The instrument's answer was the clock
-  input; a switch that takes the steps from the host would be the same idea.
 - KEY ASSIGN and KEY TRANSPOSE.
+- Swing, and note values other than the five on the switch.

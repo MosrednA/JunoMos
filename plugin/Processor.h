@@ -89,14 +89,15 @@ private:
     void render (juce::AudioBuffer<float>&, int start, int count) noexcept;
     void rememberPreset (const juce::String& name, bool factory);
     junomos::Performance readPerformance() const noexcept;
+    junomos::SongClock readSongClock() const;
 
     junomos::Engine engine;
 
     /** The parameters' values, in the order of panelParameters(). */
     std::vector<const std::atomic<float>*> panelValues;
 
-    /** HOLD, then the arpeggio's four parameters. */
-    std::array<const std::atomic<float>*, 5> playingValues {};
+    /** HOLD, then the arpeggio's five parameters. */
+    std::array<const std::atomic<float>*, 6> playingValues {};
 
     /** Pitch wheel (-1 to 1) and modulation wheel as they last arrived. */
     float wheelBend = 0.0f;

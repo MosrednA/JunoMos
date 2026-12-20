@@ -63,6 +63,9 @@ Listen by measurement: render, then use the MosListen MCP (`spectrogram`, `harmo
 build-dsp\dsp\Release\junomos_render.exe --out renders\sweep.wav --notes 48 --seconds 8 --hold 7.5 --set res=7 --set env=0 --sweep freq:1:9
 ```
 
+An arpeggio on a song's clock: `--tempo 120 --set arp=1 --set arpclock=4` (the names for
+`--set` are listed when one is wrong).
+
 After touching the filter or the levels around it, run `junomos_calibrate.exe` and keep the
 table in `docs/filter.md` true.
 
@@ -94,11 +97,10 @@ Codex was right, Gemini was not).
 Done: DSP core with the filter, DCO, envelope, VCA, six voices with cyclic key assignment,
 oversampling; HPF, level VCA and chorus; LFO with delay, PWM modes and bender; tests; render and
 calibration tools; the plugin with its panel; fourteen factory presets with tags, user presets
-and a browser for them; HOLD and the arpeggio.
+and a browser for them; HOLD and the arpeggio, which can follow the host's tempo.
 
 Next, in order: trim by ear with the user (filter drive, chorus delay times, levels, the
-presets, the arpeggio's rate scale and gate); then modern extras, of which the arpeggio
-following the host's tempo is the first candidate. No delay or reverb: the user has other
+presets, the arpeggio's rate scale and gate); then modern extras. No delay or reverb: the user has other
 plugins for those.
 
 ## Gotchas
@@ -129,6 +131,9 @@ plugins for those.
   or it is not read, saved in presets or compared. HOLD and the arpeggio are left out of that
   table on purpose: they are for playing, and a preset must not change them
   (`JunoMosProcessor::readPerformance`).
+- The engine only knows the song through `Engine::setSongClock`, called before every block with
+  the position of the block's first sample. Without that call the arpeggio's CLOCK positions
+  run at 120.
 - The on-screen keyboard's key width must not be an exact fraction of its width: the framework
   then looks for its scroll limit on the edge between two keys, misses both through rounding
   and jumps to the lowest key. The editor adds half a pixel.

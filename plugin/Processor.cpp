@@ -76,6 +76,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout JunoMosProcessor::createLayo
     layout.add (choice (id::arpMode, "Arpeggio Mode", { "Up", "Up & Down", "Down" }, 0));
     layout.add (choice (id::arpRange, "Arpeggio Range", { "1", "2", "3" }, playing.arpRange - 1));
     layout.add (slider (id::arpRate, "Arpeggio Rate", static_cast<float> (playing.arpRate)));
+    layout.add (choice (id::arpClock, "Arpeggio Clock", { "Internal", "1/4", "1/8", "1/8 Triplet", "1/16", "1/32" }, 0));
 
     return layout;
 }
@@ -90,7 +91,7 @@ JunoMosProcessor::JunoMosProcessor()
 
     playingValues = { state.getRawParameterValue (id::hold), state.getRawParameterValue (id::arpOn),
                       state.getRawParameterValue (id::arpMode), state.getRawParameterValue (id::arpRange),
-                      state.getRawParameterValue (id::arpRate) };
+                      state.getRawParameterValue (id::arpRate), state.getRawParameterValue (id::arpClock) };
 
     rememberPreset (junomos::factoryPresets().front().name, true);
 }
@@ -141,7 +142,36 @@ junomos::Performance JunoMosProcessor::readPerformance() const noexcept
                                 : (mode == 1 ? junomos::ArpMode::upAndDown : junomos::ArpMode::down);
     playing.arpRange = juce::roundToInt (value (3)) + 1;
     playing.arpRate = static_cast<double> (value (4));
+
+    // In the order of the parameter's choices.
+    constexpr std::array clocks { junomos::ArpClock::internal, junomos::ArpClock::quarter, junomos::ArpClock::eighth,
+                                  junomos::ArpClock::eighthTriplet, junomos::ArpClock::sixteenth,
+                                  junomos::ArpClock::thirtySecond };
+    playing.arpClock = clocks[static_cast<size_t> (juce::jlimit (0, static_cast<int> (clocks.size()) - 1,
+                                                                 juce::roundToInt (value (5))))];
     return playing;
+}
+
+junomos::SongClock JunoMosProcessor::readSongClock() const
+{
+    junomos::SongClock clock;
+
+    if (const auto* head = getPlayHead())
+    {
+        if (const auto position = head->getPosition())
+        {
+            if (const auto tempo = position->getBpm())
+                clock.beatsPerMinute = *tempo;
+
+            if (const auto beats = position->getPpqPosition(); beats.hasValue() && position->getIsPlaying())
+            {
+                clock.running = true;
+                clock.beats = *beats;
+            }
+        }
+    }
+
+    return clock;
 }
 
 void JunoMosProcessor::rememberPreset (const juce::String& name, bool factory)
@@ -221,6 +251,7 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     keyboard.processNextMidiBuffer (midi, 0, numSamples, true);
     engine.setPatch (readPatch());
     engine.setPerformance (readPerformance());
+    engine.setSongClock (readSongClock());
 
     const float panelLever = panelBend.load (std::memory_order_relaxed);
     const bool panelButton = panelLfoTrigger.load (std::memory_order_relaxed);

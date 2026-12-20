@@ -6,7 +6,8 @@
 // --set takes panel names (see `names` below) with slider values 0 to 10;
 // switches take 0 or 1, range takes 16, 8 or 4, pwmmode 0 (LFO), 1 (manual)
 // or 2 (envelope), hpf 0 to 3, chorus 0 (off), 1, 2 or 3 (both). --sweep moves one slider in a
-// straight line over the whole file. --stagger <seconds> starts the notes one
+// straight line over the whole file. --tempo <bpm> runs a song from the first
+// sample, for the arpeggio to follow. --stagger <seconds> starts the notes one
 // after another instead of together. --preset <number> starts from a factory
 // preset, counted from 1; a --set after it changes that preset.
 
@@ -37,6 +38,9 @@ namespace
         double seconds = 4.0;
         double hold = 3.0;
         double stagger = 0.0;
+
+        /** Beats a minute of a running song; 0 for no song. */
+        double tempo = 0.0;
         std::vector<int> notes { 60 };
         junomos::Patch patch;
         junomos::Performance performance;
@@ -45,7 +49,8 @@ namespace
 
     const char* const names = "range pwm pwmmode pulse saw sub noise dcolfo hpf freq res polarity env vcflfo kybd "
                               "gate level a d s r lfo delay trig chorus benddco bendvcf; "
-                              "and for playing: hold arp arpmode (0 up, 1 up and down, 2 down) arprange (1 to 3) arprate";
+                              "and for playing: hold arp arpmode (0 up, 1 up and down, 2 down) arprange (1 to 3) arprate "
+                              "arpclock (0 own rate, 1 1/4, 2 1/8, 3 1/8T, 4 1/16, 5 1/32; give --tempo too)";
 
     bool setPlaying (junomos::Performance& performance, const std::string& name, double value)
     {
@@ -57,6 +62,17 @@ namespace
             performance.arpMode = value <= 0.0 ? ArpMode::up : (value <= 1.0 ? ArpMode::upAndDown : ArpMode::down);
         else if (name == "arprange") performance.arpRange = static_cast<int> (value);
         else if (name == "arprate") performance.arpRate = value;
+        else if (name == "arpclock")
+        {
+            constexpr ArpClock clocks[] { ArpClock::internal, ArpClock::quarter, ArpClock::eighth,
+                                          ArpClock::eighthTriplet, ArpClock::sixteenth, ArpClock::thirtySecond };
+            const int index = static_cast<int> (value);
+
+            if (index < 0 || index > 5)
+                return false;
+
+            performance.arpClock = clocks[index];
+        }
         else return false;
 
         return true;
@@ -141,6 +157,7 @@ namespace
             else if (option == "--seconds") job.seconds = std::atof (value.c_str());
             else if (option == "--hold") job.hold = std::atof (value.c_str());
             else if (option == "--stagger") job.stagger = std::atof (value.c_str());
+            else if (option == "--tempo") job.tempo = std::atof (value.c_str());
             else if (option == "--notes")
             {
                 job.notes.clear();
@@ -270,6 +287,9 @@ int main (int argc, char** argv)
 
             engine.setPatch (job.patch);
         }
+
+        if (job.tempo > 0.0)
+            engine.setSongClock ({ .running = true, .beats = now * job.tempo / 60.0, .beatsPerMinute = job.tempo });
 
         engine.process (left.data(), right.data(), count);
 

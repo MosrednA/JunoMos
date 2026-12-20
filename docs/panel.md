@@ -18,7 +18,8 @@ Top row, the sound in signal order (brick bands):
 
 Bottom row, in the order of the instrument's own panel: HOLD (blue band: one button, `hold`),
 ARPEGGIO (blue band: ON `arpOn`, MODE UP / U&D / DOWN `arpMode`, RANGE 1 / 2 / 3 `arpRange`,
-RATE `arpRate`), LFO (RATE `lfoRate`, DELAY TIME `lfoDelay`, TRIG MODE AUTO/MAN `lfoTrigMode`),
+RATE `arpRate`, CLOCK INT / 1/4 / 1/8 / 1/8T / 1/16 / 1/32 `arpClock`, which is ours and not
+the instrument's; RATE is dimmed while the steps come from the song), LFO (RATE `lfoRate`, DELAY TIME `lfoDelay`, TRIG MODE AUTO/MAN `lfoTrigMode`),
 then BENDER (blue band: sensitivity sliders DCO `bendDco` and VCF `bendVcf`, the LFO TRIG
 button, the lever), then the keyboard: three octaves and a C, scrolling over six. LFO sits in
 the bottom row because the top row with it would need about 1400 pixels, or columns too narrow

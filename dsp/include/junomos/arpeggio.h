@@ -5,6 +5,8 @@
 #include <array>
 #include <bitset>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 
 namespace junomos
 {
@@ -46,12 +48,29 @@ public:
         return arpeggio_spec::slowestHz * std::pow (arpeggio_spec::fastestHz / arpeggio_spec::slowestHz, slider / 10.0);
     }
 
+    /** The length of a step in quarter notes; 0 for the arpeggio's own RATE. */
+    static double stepBeats (ArpClock clock) noexcept
+    {
+        switch (clock)
+        {
+            case ArpClock::quarter:       return 1.0;
+            case ArpClock::eighth:        return 0.5;
+            case ArpClock::eighthTriplet: return 1.0 / 3.0;
+            case ArpClock::sixteenth:     return 0.25;
+            case ArpClock::thirtySecond:  return 0.125;
+            case ArpClock::internal:      break;
+        }
+
+        return 0.0;
+    }
+
     /** Back to the first note, which then starts on the next advance. */
     void reset() noexcept
     {
         phase = 1.0;
         index = -1;
         sounding = -1;
+        playedStep = noStep;
     }
 
     /** Ends the note that is sounding and starts over. Returns that note. */
@@ -91,7 +110,48 @@ public:
         return step;
     }
 
+    /** The same on the grid of a song: a note for every `stepLength` beats,
+        starting on the step's line. `beats` is where the song is now. A key
+        that comes down in the sounding half of a step still gets that step,
+        so that a chord played a little late is not a whole step late; in
+        the silent half it waits for the next line. Our own rule: the
+        instrument's clock input simply waited for the next pulse. */
+    Step follow (double beats, double stepLength, const Keys& keys, ArpMode mode, int range) noexcept
+    {
+        Step step;
+
+        if (keys.none())
+        {
+            step.stop = stop();
+            return step;
+        }
+
+        // A hair past the line counts as on it, so that rounding in the
+        // song's position cannot move a step by one stretch.
+        const double position = beats / stepLength + 1.0e-9;
+        const double line = std::floor (position);
+        const double within = position - line;
+        const auto number = static_cast<std::int64_t> (line);
+
+        if (number != playedStep && within < arpeggio_spec::gate)
+        {
+            playedStep = number;
+            step.stop = sounding;
+            ++index;
+            step.start = sounding = noteAt (keys, mode, range);
+        }
+        else if (sounding >= 0 && (number != playedStep || within >= arpeggio_spec::gate))
+        {
+            step.stop = sounding;
+            sounding = -1;
+        }
+
+        return step;
+    }
+
 private:
+    static constexpr std::int64_t noStep = std::numeric_limits<std::int64_t>::min();
+
     int noteAt (const Keys& keys, ArpMode mode, int range) noexcept
     {
         std::array<int, keyCount> held {};
@@ -129,6 +189,9 @@ private:
     double phase = 1.0;
     int index = -1;
     int sounding = -1;
+
+    /** The step of the song that has had its note. */
+    std::int64_t playedStep = noStep;
 };
 
 } // namespace junomos

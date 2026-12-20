@@ -68,6 +68,7 @@ private:
 
     /** Shows the preset in use, which the host may have changed. */
     void timerCallback() override;
+    void showArpeggioClock();
     void showPreset();
 
     void paintCaption (juce::Graphics&, const Caption&) const;
@@ -82,6 +83,7 @@ private:
 
     // The controls, then what binds them to the parameters.
     std::vector<std::unique_ptr<juce::Component>> controls;
+    panel::Fader* arpRate = nullptr;
     juce::MidiKeyboardComponent keys;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> sliderAttachments;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> buttonAttachments;
