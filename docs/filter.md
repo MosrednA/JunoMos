@@ -1,0 +1,110 @@
+# The filter
+
+Status: current
+Last verified: 2026-12-20
+Verified against: `dsp/tests/vcf_tests.cpp`, `dsp/tests/engine_tests.cpp`, `dsp/tools/calibrate.cpp`
+
+The filter is the centre of this instrument's sound, so it is built from the circuit in the
+JUNO-60 Service Notes (first edition, 10 April 1983) and not from another synth's filter. This
+page records what was read from the notes, how it became a model, how the model was trimmed and
+what is still a guess. The code is `dsp/include/junomos/vcf.h`; the levels around it are in
+`voice.h`.
+
+The scan of the notes is not in the repository (`*.pdf` is ignored). Page numbers below are the
+printed ones.
+
+## What the circuit is (p. 9, block "VCF")
+
+- Four transconductance stages in one chip (IR3109), each charging 240 pF.
+- Every stage input is a summing node with 560 ohm to ground. It receives the previous stage
+  through 68k and the stage's own output through 68k. A stage inverts, so the node carries the
+  difference between what goes in and what comes out.
+- The mixer reaches the first node through 10k (R14), behind a 10 uF coupling capacitor (C5).
+- Resonance is a second transconductance amplifier (BA662). Its inverting input takes the filter
+  output through 100k (R3), its other input takes the filter input through 47k (R5); both sit on
+  1.5k to ground. Its output current goes into the first summing node.
+- The output goes through 1 uF (C8) and 56k + a 20k trimmer into the VCA, another BA662.
+
+## What that does to the sound
+
+1. **The stages bend the difference, not the signal.** A stage's differential pair is a tanh of
+   its node voltage, and the node carries input minus output. A signal the filter follows stays
+   clean; one that is fast for the cutoff, or large, is rounded. That is why this filter is
+   smoother than a transistor ladder, which bends every signal that passes.
+2. **Resonance adds input.** Through R5 the resonance amplifier sees the input as well as the
+   output, so turning resonance up also feeds more input in. The passband falls 7 dB at
+   self-oscillation; a plain four-pole loop loses 14 dB. This is the low end the instrument
+   keeps with the resonance up.
+3. **Input and resonance share one limiter.** Both pass the same tanh in the resonance amplifier,
+   so a loud input pushes the resonance down, and that tanh sets the level of self-oscillation.
+4. **The first stage is a little different.** Its node is also loaded by the 10k input resistor,
+   so its pole sits 4.5 % below the other three.
+
+## The model
+
+Signals are in units of the differential pair's scale (twice the thermal voltage, about 52 mV)
+at a stage input. With `g` the integrator gain and `r` the current gain of the resonance
+amplifier into the first node:
+
+```
+n1 = x + rho * y1 + r * tanh (gamma * x - beta * y4)
+n2 = y1 + y2        n3 = y2 + y3        n4 = y3 + y4
+dy_i/dt = -w * tanh (n_i)
+```
+
+`rho` 0.955, `beta` 1.824 and `gamma` 0.588 follow from the resistors (computed in
+`vcf_circuit`, no hand-typed numbers). The small-signal loop resonates at 0.9886 of the
+integrator rate and oscillates from `r` = 2.095 (`analyseVcfLoop`).
+
+The four stages and the resonance amplifier are solved together per sample with the trapezoidal
+rule and Newton's method, so there is no delay in the loop. The Jacobian is a bidiagonal chain
+plus one feedback term and is solved in closed form. The bilinear warp is taken at the resonant
+frequency, so the resonance is in tune at every sample rate.
+
+The voices run at four times the host rate (twice from 88.2 kHz, once from 176.4 kHz), are
+summed, and are brought down once by a 90 dB linear-phase low-pass (`decimator.cpp`).
+
+## Trimming it like the instrument
+
+The adjustment procedure (pp. 23-25) with the test patches of table 6 (p. 22) gives numbers to
+aim for. `junomos_calibrate` prints what the scope and counter would read.
+
+| Item | The notes | The model |
+| --- | --- | --- |
+| 5-1 VCA gain | 50 % pulse, filter open: 4 V p-p | pulse swing 0.628 units, the reference for 8-1 |
+| 8-1 Resonance | RESO 10, oscillators off: 4 V p-p | `resonanceAtTen` = 2.278 gives 0.629 units |
+| 8-2 Frequency | FREQ 3: 248 Hz | 247.94 Hz (-0.4 cents) |
+| 8-3 Kybd offset | C4 unchanged by KYBD | pivot is MIDI note 60 |
+| 8-4 Kybd gain | KYBD 10, C6: 992 Hz | 4.00 times the C4 pitch |
+| 8-9 Env gain | FREQ 0, ENV 10: about 30 kHz | 30.3 kHz |
+
+Because the cutoff is tuned by counting the oscillation at RESO 10, a set frequency means that
+pitch. The stages round the oscillation, which slows it: at RESO 10 it sits at 0.9228 of the
+small-signal resonance (`selfOscillationPitch`). With the resonance down the peak is therefore
+about 1.4 semitones above the tuned pitch.
+
+Measured on the model: the resonance stays within 0.4 cents from 31 Hz to 4 kHz, +5 cents at
+16 kHz and +15 cents at 30 kHz. Self-oscillation starts at RESO 9.2.
+
+## Still a guess
+
+- **Oscillator level into the filter** (`levels::sawPeak` 0.30). Worked out from the mixer
+  resistors, but the loading of the mixer node could not be read exactly from the scan: about
+  20 % uncertain. It sets how hard the stages are driven, so it is the first thing to move if
+  the filter sounds too clean or too rough.
+- **The cutoff slider's scale** (1.4 octaves per unit). The notes fix FREQ 3 at 248 Hz and say
+  FREQ 3.5 centres a sweep of "40-50 Hz to 4-5 kHz", which allows 1.4 to 2.0.
+- **Resonance slider law.** Taken as linear in the amplifier's current.
+- **Noise level** and the noise at the filter input that starts self-oscillation.
+- **Pulse and sub oscillator levels** relative to the sawtooth.
+- Not modelled: the chip's own bandwidth, temperature drift, and component spread beyond the
+  fixed per-voice trims in `voice.cpp`.
+
+## Cost
+
+Six voices at 48 kHz take about 8 % of one core (1.6 s for 20 s, measured with
+`junomos_render` on 2026-12-20). The filter's Newton solve is most of that; it stops at a step
+of 1e-6, which leaves an error near 1e-12. It has not been optimised further.
+
+Aliasing, measured on C7 with sawtooth and a narrow pulse through the open filter: nothing
+between the harmonics above -95 dBFS.

@@ -1,0 +1,238 @@
+// Offline render: a patch and some notes to a 32-bit float WAV file.
+//
+//   junomos_render --out saw.wav --notes 48,55,60 --seconds 4 --hold 3
+//                  --set freq=4 --set res=7 --sweep freq:0:10
+//
+// --set takes panel names (see `names` below) with slider values 0 to 10;
+// switches take 0 or 1, range takes 16, 8 or 4. --sweep moves one slider in a
+// straight line over the whole file. --stagger <seconds> starts the notes one
+// after another instead of together.
+
+#include "junomos/engine.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <string>
+#include <vector>
+
+namespace
+{
+    struct Sweep
+    {
+        std::string name;
+        double from = 0.0;
+        double to = 0.0;
+    };
+
+    struct Job
+    {
+        std::string out = "render.wav";
+        double sampleRate = 48000.0;
+        double seconds = 4.0;
+        double hold = 3.0;
+        double stagger = 0.0;
+        std::vector<int> notes { 60 };
+        junomos::Patch patch;
+        std::vector<Sweep> sweeps;
+    };
+
+    const char* const names = "range pwm pulse saw sub noise freq res polarity env kybd gate level a d s r";
+
+    bool setSlider (junomos::Patch& patch, const std::string& name, double value)
+    {
+        using namespace junomos;
+
+        if (name == "range")
+            patch.range = value >= 16.0 ? Range::sixteenFoot : (value >= 8.0 ? Range::eightFoot : Range::fourFoot);
+        else if (name == "pwm") patch.pwm = value;
+        else if (name == "pulse") patch.pulse = value != 0.0;
+        else if (name == "saw") patch.saw = value != 0.0;
+        else if (name == "sub") patch.sub = value;
+        else if (name == "noise") patch.noise = value;
+        else if (name == "freq") patch.vcfFreq = value;
+        else if (name == "res") patch.vcfRes = value;
+        else if (name == "polarity") patch.vcfPolarity = value != 0.0 ? EnvelopePolarity::inverted : EnvelopePolarity::normal;
+        else if (name == "env") patch.vcfEnv = value;
+        else if (name == "kybd") patch.vcfKybd = value;
+        else if (name == "gate") patch.vcaMode = value != 0.0 ? VcaMode::gate : VcaMode::envelope;
+        else if (name == "level") patch.vcaLevel = value;
+        else if (name == "a") patch.attack = value;
+        else if (name == "d") patch.decay = value;
+        else if (name == "s") patch.sustain = value;
+        else if (name == "r") patch.release = value;
+        else return false;
+
+        return true;
+    }
+
+    std::vector<std::string> split (const std::string& text, char separator)
+    {
+        std::vector<std::string> parts;
+        std::size_t start = 0;
+
+        while (true)
+        {
+            const auto end = text.find (separator, start);
+            parts.push_back (text.substr (start, end == std::string::npos ? end : end - start));
+
+            if (end == std::string::npos)
+                return parts;
+
+            start = end + 1;
+        }
+    }
+
+    bool parse (int argc, char** argv, Job& job)
+    {
+        for (int i = 1; i < argc; ++i)
+        {
+            const std::string option = argv[i];
+
+            if (i + 1 >= argc)
+            {
+                std::fprintf (stderr, "%s needs a value\n", option.c_str());
+                return false;
+            }
+
+            const std::string value = argv[++i];
+
+            if (option == "--out") job.out = value;
+            else if (option == "--rate") job.sampleRate = std::atof (value.c_str());
+            else if (option == "--seconds") job.seconds = std::atof (value.c_str());
+            else if (option == "--hold") job.hold = std::atof (value.c_str());
+            else if (option == "--stagger") job.stagger = std::atof (value.c_str());
+            else if (option == "--notes")
+            {
+                job.notes.clear();
+
+                for (const auto& part : split (value, ','))
+                    job.notes.push_back (std::atoi (part.c_str()));
+            }
+            else if (option == "--set")
+            {
+                const auto parts = split (value, '=');
+
+                if (parts.size() != 2 || ! setSlider (job.patch, parts[0], std::atof (parts[1].c_str())))
+                {
+                    std::fprintf (stderr, "--set %s: use name=value with one of: %s\n", value.c_str(), names);
+                    return false;
+                }
+            }
+            else if (option == "--sweep")
+            {
+                const auto parts = split (value, ':');
+                junomos::Patch scratch;
+
+                if (parts.size() != 3 || ! setSlider (scratch, parts[0], 0.0))
+                {
+                    std::fprintf (stderr, "--sweep %s: use name:from:to with one of: %s\n", value.c_str(), names);
+                    return false;
+                }
+
+                job.sweeps.push_back ({ parts[0], std::atof (parts[1].c_str()), std::atof (parts[2].c_str()) });
+            }
+            else
+            {
+                std::fprintf (stderr, "unknown option %s\n", option.c_str());
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    void put32 (std::ofstream& file, std::uint32_t value) { file.write (reinterpret_cast<const char*> (&value), 4); }
+    void put16 (std::ofstream& file, std::uint16_t value) { file.write (reinterpret_cast<const char*> (&value), 2); }
+
+    bool writeWav (const std::string& path, const std::vector<float>& stereo, double sampleRate)
+    {
+        std::ofstream file (path, std::ios::binary);
+
+        if (! file)
+            return false;
+
+        const auto dataBytes = static_cast<std::uint32_t> (stereo.size() * sizeof (float));
+        const auto rate = static_cast<std::uint32_t> (sampleRate);
+
+        file.write ("RIFF", 4);
+        put32 (file, 36 + dataBytes);
+        file.write ("WAVEfmt ", 8);
+        put32 (file, 16);
+        put16 (file, 3); // IEEE float
+        put16 (file, 2);
+        put32 (file, rate);
+        put32 (file, rate * 8);
+        put16 (file, 8);
+        put16 (file, 32);
+        file.write ("data", 4);
+        put32 (file, dataBytes);
+        file.write (reinterpret_cast<const char*> (stereo.data()), dataBytes);
+        return static_cast<bool> (file);
+    }
+}
+
+int main (int argc, char** argv)
+{
+    Job job;
+
+    if (! parse (argc, argv, job))
+        return 1;
+
+    junomos::Engine engine;
+    engine.prepare (job.sampleRate);
+    engine.setPatch (job.patch);
+
+    constexpr int block = 32;
+    const int total = static_cast<int> (job.seconds * job.sampleRate);
+    std::vector<float> left (block), right (block), stereo;
+    stereo.reserve (static_cast<size_t> (total) * 2);
+    float peak = 0.0f;
+
+    for (int start = 0; start < total; start += block)
+    {
+        const int count = std::min (block, total - start);
+        const double now = start / job.sampleRate;
+        const double next = (start + count) / job.sampleRate;
+
+        for (std::size_t n = 0; n < job.notes.size(); ++n)
+        {
+            const double on = job.stagger * static_cast<double> (n);
+            const double off = on + job.hold;
+
+            if (on >= now && on < next)
+                engine.noteOn (job.notes[n]);
+
+            if (off >= now && off < next)
+                engine.noteOff (job.notes[n]);
+        }
+
+        if (! job.sweeps.empty())
+        {
+            for (const auto& sweep : job.sweeps)
+                setSlider (job.patch, sweep.name, sweep.from + (sweep.to - sweep.from) * now / job.seconds);
+
+            engine.setPatch (job.patch);
+        }
+
+        engine.process (left.data(), right.data(), count);
+
+        for (int i = 0; i < count; ++i)
+        {
+            stereo.push_back (left[static_cast<size_t> (i)]);
+            stereo.push_back (right[static_cast<size_t> (i)]);
+            peak = std::max (peak, std::abs (left[static_cast<size_t> (i)]));
+        }
+    }
+
+    if (! writeWav (job.out, stereo, job.sampleRate))
+    {
+        std::fprintf (stderr, "could not write %s\n", job.out.c_str());
+        return 1;
+    }
+
+    std::printf ("%s  %.1f s  peak %.3f\n", job.out.c_str(), job.seconds, static_cast<double> (peak));
+    return 0;
+}

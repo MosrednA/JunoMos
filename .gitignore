@@ -1,0 +1,12 @@
+# Build trees and their logs
+build*/
+build-*.log
+
+# Renders and other output of the tools
+out/
+renders/
+
+# The scanned service notes stay on this machine (copyright, 24 MB)
+*.pdf
+
+.claude/settings.local.json
