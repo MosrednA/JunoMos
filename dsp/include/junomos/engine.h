@@ -54,6 +54,10 @@ public:
     /** Channel aftertouch, 0 to 1. */
     void setPressure (double pressure) noexcept;
 
+    /** The modulation wheel, 0 to 1: vibrato from the LFO, deeper the
+        further it is turned. Not on the instrument. */
+    void setModWheel (double position) noexcept;
+
     /** Lets every note go, held and arpeggiated ones too. */
     void allNotesOff() noexcept;
 
@@ -138,6 +142,7 @@ private:
     std::array<std::uint64_t, Arpeggiator::keyCount> monoOrder {};
     int monoNote = -1;
     double pressure = 0.0;
+    double modWheel = 0.0;
 
     /** The keys that are down, and the keys that count: those and the ones
         HOLD keeps. */
@@ -170,7 +175,7 @@ private:
     Smoothed cutoffOctaves, envelopeOctaves, keyFollow, resonance, sustain;
     Smoothed lfoCents, lfoOctaves, bendCents, bendOctaves;
     Smoothed hpfCorner, outputGain;
-    Smoothed unisonCents, velocityToLevel, velocityToEnvelope, pressureOctaves;
+    Smoothed unisonCents, velocityToLevel, velocityToEnvelope, pressureOctaves, wheelCents;
 
     Lfo lfo;
     LfoDelay lfoDelay;

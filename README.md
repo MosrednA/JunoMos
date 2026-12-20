@@ -25,8 +25,8 @@ describe; where the notes are silent, the docs say what was assumed.
 - **HOLD**, by button or sustain pedal, and an **arpeggio** (up, down, up and down, one to three
   octaves) at its own rate or on the song's tempo, with a gate length.
 - A few extras the original did not have, kept to one corner: **mono, unison** with detune,
-  **legato and portamento**, and **velocity and aftertouch** (all off until you turn them up;
-  [docs/extras.md](docs/extras.md)).
+  **legato and portamento**, **velocity and aftertouch** (all off until you turn them up), and
+  vibrato on the modulation wheel ([docs/extras.md](docs/extras.md)).
 - **Sixty-four factory presets** with tags, and your own presets: save, rename, delete, filter by
   tag. They are stored in `Documents/JunoMos/Presets`.
 

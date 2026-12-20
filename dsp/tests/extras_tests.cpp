@@ -404,3 +404,32 @@ TEST_CASE ("a full chord in UNISON stays under full scale at LEVEL 7", "[extras]
 
     CHECK (peak < 1.0);
 }
+
+TEST_CASE ("the modulation wheel gives a vibrato as deep as it is turned", "[extras]")
+{
+    auto swing = [] (double wheel)
+    {
+        Engine engine;
+        engine.prepare (rate);
+        engine.setPatch (tone());
+        engine.setModWheel (wheel);
+        engine.noteOn (57, 1.0);
+        render (engine, 0.5);
+
+        double low = 1.0e9, high = 0.0;
+
+        for (int i = 0; i < 40; ++i)
+        {
+            const double hz = measure (render (engine, 0.02), rate).hz;
+            low = std::min (low, hz);
+            high = std::max (high, hz);
+        }
+
+        return high / low;
+    };
+
+    CHECK (swing (0.0) < 1.005);
+    CHECK (swing (0.5) > 1.01);
+    CHECK (swing (1.0) > 1.04);
+    CHECK (swing (1.0) < 1.07);
+}

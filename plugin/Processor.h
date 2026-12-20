@@ -96,7 +96,6 @@ private:
     /** HOLD, then the arpeggio's six parameters. */
     std::array<const std::atomic<float>*, 7> playingValues {};
 
-    /** Pitch wheel (-1 to 1) and modulation wheel as they last arrived. */
+    /** The pitch wheel as it last arrived, -1 to 1. */
     float wheelBend = 0.0f;
-    bool wheelLfoTrigger = false;
 };

@@ -42,5 +42,15 @@ a preset, unlike HOLD and the arpeggio. Code: `Engine::startVoice` and the funct
 | VEL ENV | `velocityVcf` | The same for the filter envelope's amount (ENV), not for the cutoff: a soft key sweeps less far, but over the same time. |
 | AFTER VCF | `aftertouchVcf` | Channel aftertouch opens the cutoff: at 10, pressed all the way, by three octaves. |
 
+## The modulation wheel
+
+Vibrato, as deep as the wheel is turned: all the way is 50 cents each way, a quarter tone. It
+takes the LFO's wave and RATE, from before the LFO's delay, so it does not wait for DELAY TIME
+or LFO TRIG: the hand decides. With the wheel at rest it adds nothing. The user picked this on
+2026-12-20 over the earlier meaning, where the wheel past half way held LFO TRIG; LFO TRIG is
+now the button beside the bender only.
+
+## Where the ideas came from
+
 The ideas research (see `docs/ideas.md`) asked for velocity to level and to the envelope amount,
 off by default; aftertouch came along with it. Polyphonic aftertouch is not read.

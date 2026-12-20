@@ -163,7 +163,7 @@ plugins for those.
   the voice stays on the key's own divisor and PORTAMENTO and DETUNE only multiply the pitch
   from there. Keep that when adding the next extra.
 - `Engine::noteOn` takes the velocity, 0 to 1. The arpeggio's notes play as hard as the last
-  key struck.
+  key struck. The modulation wheel is vibrato (`Engine::setModWheel`), no longer LFO TRIG.
 - `Engine::process` needs two different buffers; the plugin mixes them for a mono output.
 - In the panel, add a fader to the editor before giving it bounds, or its cap drifts off the
   printed scale.

@@ -55,6 +55,10 @@ namespace
         power, so this keeps one key in UNISON about as loud as one voice. */
     constexpr double unisonGain = 0.408; // 1 / sqrt (6)
 
+    /** The modulation wheel turned all the way gives a vibrato of 50 cents
+        each way, a quarter tone. */
+    constexpr double wheelCentsAtFull = 50.0;
+
     /** Aftertouch at 10, pressed all the way, opens the cutoff three octaves. */
     constexpr double pressureOctavesPerUnit = 0.3;
 
@@ -89,6 +93,7 @@ void Engine::prepare (double sampleRate)
     monoOrder.fill (0);
     monoNote = -1;
     pressure = 0.0;
+    modWheel = 0.0;
 
     keysDown.reset();
     keysKept.reset();
@@ -166,6 +171,11 @@ void Engine::setPressure (double newPressure) noexcept
     pressure = std::clamp (newPressure, 0.0, 1.0);
 }
 
+void Engine::setModWheel (double position) noexcept
+{
+    modWheel = std::clamp (position, 0.0, 1.0);
+}
+
 double Engine::envelopeCoefficient (double seconds, double timeConstants) const noexcept
 {
     return 1.0 - std::exp (-timeConstants / (seconds * voiceRate));
@@ -201,6 +211,7 @@ void Engine::readPatch() noexcept
     velocityToLevel.target = std::clamp (patch.velocityVca / 10.0, 0.0, 1.0);
     velocityToEnvelope.target = std::clamp (patch.velocityVcf / 10.0, 0.0, 1.0);
     pressureOctaves.target = pressureOctavesPerUnit * patch.aftertouchVcf * pressure;
+    wheelCents.target = wheelCentsAtFull * modWheel;
 
     control.glideCoefficient = patch.portamento > 0.0
                                    ? 1.0 - std::exp (-decayTimeConstants * pieceLength / (glideSeconds (patch.portamento) * hostRate))
@@ -575,11 +586,11 @@ void Engine::renderPiece() noexcept
     followPerformance();
     readPatch();
 
-    const std::array<Smoothed*, 20> smoothed { &sawLevel, &pulseLevel, &subLevel, &noiseLevel, &pwmDepth,
+    const std::array<Smoothed*, 21> smoothed { &sawLevel, &pulseLevel, &subLevel, &noiseLevel, &pwmDepth,
                                                 &cutoffOctaves, &envelopeOctaves, &keyFollow, &resonance,
                                                 &sustain, &lfoCents, &lfoOctaves, &bendCents, &bendOctaves,
                                                 &hpfCorner, &outputGain, &unisonCents, &velocityToLevel,
-                                                &velocityToEnvelope, &pressureOctaves };
+                                                &velocityToEnvelope, &pressureOctaves, &wheelCents };
 
     for (auto* value : smoothed)
     {
@@ -594,7 +605,10 @@ void Engine::renderPiece() noexcept
     const double open = lfoDelay.advance (seconds, patch.lfoDelay, patch.lfoTrigger == LfoTrigger::manual, lfoButton);
     const double modulation = wave.rounded * open;
 
-    const double newPitchRatio = std::exp2 ((lfoCents.value * modulation + bendCents.value) / 1200.0);
+    // The wheel's vibrato is the hand's: it takes the LFO from before its
+    // delay, so it does not wait for DELAY TIME or LFO TRIG.
+    const double newPitchRatio = std::exp2 ((lfoCents.value * modulation + bendCents.value
+                                             + wheelCents.value * wave.rounded) / 1200.0);
 
     // The PWM switch takes the triangle from before the delay VCA, lifted to
     // one polarity (R109, R110, R113 on panel board A; the schematic draws a

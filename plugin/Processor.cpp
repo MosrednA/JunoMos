@@ -121,7 +121,6 @@ void JunoMosProcessor::prepareToPlay (double sampleRate, int)
     engine.setPerformance (readPerformance());
     setLatencySamples (engine.latency());
     wheelBend = 0.0f;
-    wheelLfoTrigger = false;
 }
 
 double JunoMosProcessor::getTailLengthSeconds() const
@@ -267,7 +266,7 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     const float panelLever = panelBend.load (std::memory_order_relaxed);
     const bool panelButton = panelLfoTrigger.load (std::memory_order_relaxed);
     engine.setBend (static_cast<double> (wheelBend + panelLever));
-    engine.setLfoTrigger (wheelLfoTrigger || panelButton);
+    engine.setLfoTrigger (panelButton);
 
     int position = 0;
 
@@ -308,10 +307,9 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             // buttons on the panel are the user's hand and stay as they are.
             engine.setHoldPedal (false);
             engine.setPressure (0.0);
+            engine.setModWheel (0.0);
             wheelBend = 0.0f;
-            wheelLfoTrigger = false;
             engine.setBend (static_cast<double> (panelLever));
-            engine.setLfoTrigger (panelButton);
         }
         else if (message.isPitchWheel())
         {
@@ -325,9 +323,8 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         }
         else if (message.isControllerOfType (1))
         {
-            // The modulation wheel, past half way, holds the LFO TRIG button.
-            wheelLfoTrigger = message.getControllerValue() >= 64;
-            engine.setLfoTrigger (wheelLfoTrigger || panelButton);
+            // The modulation wheel: vibrato, as deep as it is turned.
+            engine.setModWheel (message.getControllerValue() / 127.0);
         }
     }
 
