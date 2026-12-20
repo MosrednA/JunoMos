@@ -20,12 +20,14 @@ CMake with the Visual Studio generator, Catch2. Formats: VST3 and Standalone. Pe
 
 | Path | What |
 | --- | --- |
-| `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `engine.*` six voices and key assignment, `decimator.*`, `patch.h` the panel, `measure.h` scope and counter for tests. |
+| `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `lfo.h` LFO and its delay, `output.h` HPF and level VCA, `chorus.*`, `engine.*` six voices, key assignment and the wiring, `decimator.*`, `patch.h` the panel, `measure.h` scope and counter for tests. |
 | `dsp/tests` | Catch2 tests, many of them the service procedure's own checks. |
 | `dsp/tools/render.cpp` | Offline render to WAV. |
 | `dsp/tools/calibrate.cpp` | Prints what the service procedure would read from the filter. |
-| `plugin` | Processor and a temporary editor (generic parameter list plus keyboard). |
+| `plugin` | Processor (parameters, MIDI, state) and the editor; the panel's controls are in `plugin/ui`. |
 | `docs/filter.md` | How the filter was read from the notes, modelled and trimmed, and what is still a guess. |
+| `docs/chorus-and-lfo.md` | The same for the HPF, level VCA, chorus, LFO and bender. |
+| `docs/panel.md` | The panel: arrangement, how it is built, how to take a snapshot of it. |
 | `Juno-60_service_notes.pdf` | The scan. Not in git. Read it with `pdfcraft-cli render <pdf> --page N --dpi 300 --out x.png`; it has no text layer. PDF page 3 is printed page 9 (CPU board), 5 is the chorus board, 8-9 the circuit descriptions, 16-19 the adjustment procedure, 21 the block diagram, 23 and 25 the panel boards. |
 
 ## Build, verify, run
@@ -62,6 +64,16 @@ build-dsp\dsp\Release\junomos_render.exe --out renders\sweep.wav --notes 48 --se
 After touching the filter or the levels around it, run `junomos_calibrate.exe` and keep the
 table in `docs/filter.md` true.
 
+Look at the panel without a host (scale and `id=value` pairs are optional):
+
+```powershell
+build\plugin\Release\JunoMos_snapshot.exe renders\panel.png 2 dcoPulse=1 chorusII=1
+```
+
+The user asked for a second opinion on the engine now and then: ask Codex for a read-only
+review with the `agent-messaging` skill (thread "JunoMos engine review"), say what changed, and
+check each finding against the code before acting on it.
+
 ## Rules
 
 - **The DSP never mentions the plugin framework.** `ctest` fails if its name appears anywhere
@@ -76,11 +88,12 @@ table in `docs/filter.md` true.
 ## Where it stands (2026-12-20)
 
 Done: DSP core with the filter, DCO, envelope, VCA, six voices with cyclic key assignment,
-oversampling; tests; render and calibration tools; a playable plugin with a temporary editor.
+oversampling; HPF, level VCA and chorus; LFO with delay, PWM modes and bender; tests; render and
+calibration tools; the plugin with its panel.
 
-Next, in order: HPF, the level VCA and the BBD chorus (chorus board, PDF page 5); LFO with delay,
-bender and PWM modes (panel boards, PDF pages 23 and 25); the real panel; presets, arpeggiator
-and hold; then modern extras.
+Next, in order: trim by ear with the user (filter drive, chorus delay times, levels); presets;
+arpeggiator and hold; then modern extras. No delay or reverb: the user has other plugins for
+those.
 
 ## Gotchas
 
@@ -93,7 +106,15 @@ and hold; then modern extras.
   never land on the peak.
 - Files here have LF line endings. A PowerShell `.Replace()` with `` `r`n `` in the pattern
   silently matches nothing; use the Edit tool for multi-line edits.
-- The engine renders in pieces of at most 8 host samples. Block sizes that are multiples of 8
-  give bit-identical output; others differ in the last bits.
-- VCA LEVEL uses a placeholder law (7 is unity) until the level VCA on the chorus board is
-  modelled.
+- The engine renders in pieces of 8 host samples on a fixed grid, whatever the host's block
+  size; a key or a parameter change takes effect at the next piece (0.17 ms at 48 kHz). The
+  output is bit-identical for every block size, and a test holds it to that.
+- A voice that cannot be heard is not rendered. When it wakes it must start as if it had kept
+  running (`Voice::render`, the `dormant` branch); state left over from the last note is what
+  caused a thump once.
+- Newton on the filter needs its step control. Compare against `Vcf::solveByBisection` when
+  changing the solver; plain Newton lost the note with FREQ and RES both at 10.
+- VCA LEVEL never closes (0.19 at 0): that is the circuit as read, not a bug.
+- `Engine::process` needs two different buffers; the plugin mixes them for a mono output.
+- In the panel, add a fader to the editor before giving it bounds, or its cap drifts off the
+  printed scale.

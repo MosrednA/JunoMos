@@ -21,11 +21,14 @@ namespace levels
 {
     inline constexpr double sawPeak = 0.30;
 
-    /** Item 5-1 trims a 50 % pulse to the same 4 V p-p as the other checks. */
+    /** An estimate: as loud as the sawtooth. Item 5-1 trims the VCA until a
+        50 % pulse reads 4 V p-p behind it, which says nothing about how hard
+        the pulse drives the filter. */
     inline constexpr double pulsePeak = 0.30;
 
-    /** 39k from the sub oscillator's switch against 83k for the sawtooth,
-        from a 5 V swing against 12 V. */
+    /** Read as 39k (R21) from the sub oscillator's transistor against 83k
+        for the sawtooth, from a 5 V swing against 12 V. The scan is hard to
+        follow there, so this is uncertain too. */
     inline constexpr double subPeakAtTen = 0.25;
 
     /** Standard deviation of the noise at 10 over the oversampled band.

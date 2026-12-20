@@ -61,6 +61,15 @@ rule and Newton's method, so there is no delay in the loop. The Jacobian is a bi
 plus one feedback term and is solved in closed form. The bilinear warp is taken at the resonant
 frequency, so the resonance is in tune at every sample rate.
 
+The equations have exactly one solution per sample: each stage's own equation rises with its
+output, and the chain's answer falls as the guess for the last stage rises. Plain Newton does
+not always find it. With the cutoff far above hearing and RES at 10 a full step throws a stage
+across its curve and back, and the note was lost (found in review, 2026-12-20). A step that
+makes the equations fit worse is therefore halved until it helps, and a sample that is still
+not solved after 40 evaluations is solved by bisection (`solveByBisection`, also the reference
+in the tests). In ordinary playing a sample takes two to three evaluations; with FREQ and RES
+both at 10 about six.
+
 The voices run at four times the host rate (twice from 88.2 kHz, once from 176.4 kHz), are
 summed, and are brought down once by a 90 dB linear-phase low-pass (`decimator.cpp`).
 
@@ -86,6 +95,11 @@ about 1.4 semitones above the tuned pitch.
 Measured on the model: the resonance stays within 0.4 cents from 31 Hz to 4 kHz, +5 cents at
 16 kHz and +15 cents at 30 kHz. Self-oscillation starts at RESO 9.2.
 
+The six channels differ by fixed trims in `voice.cpp`, as far as the procedure leaves them
+apart: with patch 84 they read 247.4 to 248.6 Hz (4 cents either way) and the same swing within
+3 %. The resonance trim is the same for all six, because item 8-1 sets each channel to the same
+swing and a different resonance moves the pitch as well.
+
 ## Still a guess
 
 - **Oscillator level into the filter** (`levels::sawPeak` 0.30). Worked out from the mixer
@@ -96,15 +110,20 @@ Measured on the model: the resonance stays within 0.4 cents from 31 Hz to 4 kHz,
   FREQ 3.5 centres a sweep of "40-50 Hz to 4-5 kHz", which allows 1.4 to 2.0.
 - **Resonance slider law.** Taken as linear in the amplifier's current.
 - **Noise level** and the noise at the filter input that starts self-oscillation.
-- **Pulse and sub oscillator levels** relative to the sawtooth.
+- **Pulse and sub oscillator levels** relative to the sawtooth. Item 5-1 trims the VCA so that
+  a pulse reads 4 V p-p; it does not say how hard the pulse drives the filter, so the pulse is
+  taken as loud as the sawtooth. The sub oscillator is read as reaching the mixer through R21
+  (39k) from TR4; a second reading of the scan puts that resistor elsewhere, so this stays open.
 - Not modelled: the chip's own bandwidth, temperature drift, and component spread beyond the
   fixed per-voice trims in `voice.cpp`.
 
 ## Cost
 
-Six voices at 48 kHz take about 8 % of one core (1.6 s for 20 s, measured with
-`junomos_render` on 2026-12-20). The filter's Newton solve is most of that; it stops at a step
-of 1e-6, which leaves an error near 1e-12. It has not been optimised further.
+Six voices at 48 kHz with the chorus take about 7 % of one core (1.4 s for 20 s, measured with
+`junomos_render` on 2026-12-20), and about 19 % with FREQ and RES both at 10, where the filter
+oscillates above hearing and each sample needs more steps. The filter's solve is most of that.
+It stops at a step of 1e-6; near the answer what is left is of the order of that step squared.
+It has not been optimised further.
 
 Aliasing, measured on C7 with sawtooth and a narrow pulse through the open filter: nothing
 between the harmonics above -95 dBFS.
