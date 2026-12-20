@@ -43,9 +43,9 @@ last, since it adds destinations to a matrix that then exists.
 ## What players ask for and complain about
 
 From online research on 2026-12-20; the full report with a source per claim is
-`reports/Wensen en klachten Juno 60.md` (Dutch). The counts are lower bounds: Gearspace and
-ModWiggler could only be seen as search extracts, and most opinions about emulations come from
-KVR.
+`reports/Wensen en klachten Juno 60.md` (Dutch). The counts are lower bounds: Reddit could
+not be read at all (the user chose to leave it out), Gearspace and ModWiggler could only be
+seen as search extracts, and most opinions about emulations come from KVR.
 
 Players complain about what the instrument cannot play or modulate, and defend its sound: the
 filter, the fast envelope, the chorus, and a panel with everything under a slider. The three
