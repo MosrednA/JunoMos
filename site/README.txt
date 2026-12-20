@@ -13,5 +13,5 @@ Good to know
 - Click the name in the title bar for the presets. Your own presets are saved in
   Documents\JunoMos\Presets.
 - ARPEGGIO: switch it ON and hold a chord. CLOCK at INT uses RATE; the other
-  positions follow the tempo of your song.
+  positions follow the tempo of your song. GATE sets how long each note lasts.
 - This is a work in progress: levels and presets will still change.

@@ -49,7 +49,7 @@ namespace
 
     const char* const names = "range pwm pwmmode pulse saw sub noise dcolfo hpf freq res polarity env vcflfo kybd "
                               "gate level a d s r lfo delay trig chorus benddco bendvcf; "
-                              "and for playing: hold arp arpmode (0 up, 1 up and down, 2 down) arprange (1 to 3) arprate "
+                              "and for playing: hold arp arpmode (0 up, 1 up and down, 2 down) arprange (1 to 3) arprate arpgate "
                               "arpclock (0 own rate, 1 1/4, 2 1/8, 3 1/8T, 4 1/16, 5 1/32; give --tempo too)";
 
     bool setPlaying (junomos::Performance& performance, const std::string& name, double value)
@@ -62,6 +62,7 @@ namespace
             performance.arpMode = value <= 0.0 ? ArpMode::up : (value <= 1.0 ? ArpMode::upAndDown : ArpMode::down);
         else if (name == "arprange") performance.arpRange = static_cast<int> (value);
         else if (name == "arprate") performance.arpRate = value;
+        else if (name == "arpgate") performance.arpGate = value;
         else if (name == "arpclock")
         {
             constexpr ArpClock clocks[] { ArpClock::internal, ArpClock::quarter, ArpClock::eighth,

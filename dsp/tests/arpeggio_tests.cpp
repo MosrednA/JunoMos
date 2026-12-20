@@ -28,7 +28,7 @@ namespace
         std::vector<int> started;
 
         while (static_cast<int> (started.size()) < count)
-            if (const auto step = arpeggiator.advance (0.001, 10.0, held, mode, range); step.start >= 0)
+            if (const auto step = arpeggiator.advance (0.001, 10.0, 0.5, held, mode, range); step.start >= 0)
                 started.push_back (step.start);
 
         return started;
@@ -119,14 +119,14 @@ TEST_CASE ("an arpeggio note lasts half a step and the first one starts at once"
     const auto chord = keys ({ 60, 64 });
 
     // 10 steps a second, looked at every millisecond.
-    auto step = arpeggiator.advance (0.001, 10.0, chord, ArpMode::up, 1);
+    auto step = arpeggiator.advance (0.001, 10.0, 0.5, chord, ArpMode::up, 1);
     CHECK (step.start == 60);
 
     int stoppedAt = -1, nextAt = -1;
 
     for (int ms = 1; ms <= 120 && nextAt < 0; ++ms)
     {
-        step = arpeggiator.advance (0.001, 10.0, chord, ArpMode::up, 1);
+        step = arpeggiator.advance (0.001, 10.0, 0.5, chord, ArpMode::up, 1);
 
         if (step.stop == 60 && stoppedAt < 0)
             stoppedAt = ms;
@@ -139,9 +139,9 @@ TEST_CASE ("an arpeggio note lasts half a step and the first one starts at once"
     CHECK (std::abs (nextAt - 100) <= 1);
 
     // With no key left the note ends and the next key starts from the first.
-    arpeggiator.advance (0.001, 10.0, chord, ArpMode::up, 1);
-    CHECK (arpeggiator.advance (0.001, 10.0, {}, ArpMode::up, 1).stop == 64);
-    CHECK (arpeggiator.advance (0.001, 10.0, chord, ArpMode::up, 1).start == 60);
+    arpeggiator.advance (0.001, 10.0, 0.5, chord, ArpMode::up, 1);
+    CHECK (arpeggiator.advance (0.001, 10.0, 0.5, {}, ArpMode::up, 1).stop == 64);
+    CHECK (arpeggiator.advance (0.001, 10.0, 0.5, chord, ArpMode::up, 1).start == 60);
 }
 
 TEST_CASE ("the arpeggio plays one key at a time through the instrument", "[arpeggio][engine]")
@@ -326,7 +326,7 @@ TEST_CASE ("on the song's clock a step starts on its line and lasts half of it",
     for (int n = -200; n <= 1000; ++n)
     {
         const double beats = n * 0.001;
-        const auto step = arpeggiator.follow (beats, 0.25, chord, ArpMode::up, 1);
+        const auto step = arpeggiator.follow (beats, 0.25, 0.5, chord, ArpMode::up, 1);
 
         if (step.start >= 0)
         {
@@ -358,19 +358,20 @@ TEST_CASE ("a key that is a little late still gets its step; later it waits for 
     const auto chord = keys ({ 60, 64 });
 
     Arpeggiator early;
-    CHECK (early.follow (0.30, 0.25, {}, ArpMode::up, 1).start == -1);
-    CHECK (early.follow (0.31, 0.25, chord, ArpMode::up, 1).start == 60);  // 0.06 into the step
-    CHECK (early.follow (0.36, 0.25, chord, ArpMode::up, 1).start == -1);
-    CHECK (early.follow (0.38, 0.25, chord, ArpMode::up, 1).stop == 60);
-    CHECK (early.follow (0.50, 0.25, chord, ArpMode::up, 1).start == 64);
+    CHECK (early.follow (0.30, 0.25, 0.5, {}, ArpMode::up, 1).start == -1);
+    CHECK (early.follow (0.31, 0.25, 0.5, chord, ArpMode::up, 1).start == 60);  // 0.06 into the step
+    CHECK (early.follow (0.36, 0.25, 0.5, chord, ArpMode::up, 1).start == -1);
+    CHECK (early.follow (0.43, 0.25, 0.5, chord, ArpMode::up, 1).stop == -1);  // half a step from its start
+    CHECK (early.follow (0.44, 0.25, 0.5, chord, ArpMode::up, 1).stop == 60);
+    CHECK (early.follow (0.50, 0.25, 0.5, chord, ArpMode::up, 1).start == 64);
 
     Arpeggiator late;
-    CHECK (late.follow (0.40, 0.25, chord, ArpMode::up, 1).start == -1);   // the silent half
-    CHECK (late.follow (0.49, 0.25, chord, ArpMode::up, 1).start == -1);
-    CHECK (late.follow (0.50, 0.25, chord, ArpMode::up, 1).start == 60);
+    CHECK (late.follow (0.40, 0.25, 0.5, chord, ArpMode::up, 1).start == -1);   // the second half
+    CHECK (late.follow (0.49, 0.25, 0.5, chord, ArpMode::up, 1).start == -1);
+    CHECK (late.follow (0.50, 0.25, 0.5, chord, ArpMode::up, 1).start == 60);
 
     // The song jumps back: the step it lands on is played again.
-    CHECK (late.follow (0.01, 0.25, chord, ArpMode::up, 1).start == 64);
+    CHECK (late.follow (0.01, 0.25, 0.5, chord, ArpMode::up, 1).start == 64);
 }
 
 TEST_CASE ("the arpeggio follows the song's tempo through the instrument", "[arpeggio][clock][engine]")
@@ -457,4 +458,94 @@ TEST_CASE ("the song's clock does not make the output depend on the block size",
         CHECK (play (37) == reference);
         CHECK (loudest (std::vector<double> (reference.begin(), reference.end())) > 0.01);
     }
+}
+
+TEST_CASE ("GATE sets how long an arpeggio note lasts", "[arpeggio][gate]")
+{
+    CHECK (Arpeggiator::gateLength (5.0) == 0.5);
+    CHECK (Arpeggiator::gateLength (10.0) == 1.0);
+    CHECK (Arpeggiator::gateLength (0.0) == 0.05);
+
+    const auto chord = keys ({ 60, 64 });
+
+    // On its own rate, 10 steps a second: when the first note ends, in ms.
+    auto endOfFirst = [&] (double gate)
+    {
+        Arpeggiator arpeggiator;
+        arpeggiator.advance (0.001, 10.0, gate, chord, ArpMode::up, 1);
+
+        for (int ms = 1; ms <= 150; ++ms)
+        {
+            const auto step = arpeggiator.advance (0.001, 10.0, gate, chord, ArpMode::up, 1);
+
+            if (step.stop == 60)
+                return std::pair { ms, step.start };
+        }
+
+        return std::pair { -1, -1 };
+    };
+
+    CHECK (std::abs (endOfFirst (0.2).first - 20) <= 1);
+    CHECK (endOfFirst (0.2).second == -1);
+    CHECK (std::abs (endOfFirst (0.8).first - 80) <= 1);
+
+    // The whole step: the note ends as the next one starts.
+    CHECK (std::abs (endOfFirst (1.0).first - 100) <= 1);
+    CHECK (endOfFirst (1.0).second == 64);
+
+    // On the song's clock, sixteenths.
+    Arpeggiator onClock;
+    CHECK (onClock.follow (0.0, 0.25, 0.2, chord, ArpMode::up, 1).start == 60);
+    CHECK (onClock.follow (0.04, 0.25, 0.2, chord, ArpMode::up, 1).stop == -1);
+    CHECK (onClock.follow (0.051, 0.25, 0.2, chord, ArpMode::up, 1).stop == 60);
+
+    const auto tied = onClock.follow (0.25, 0.25, 1.0, chord, ArpMode::up, 1);
+    CHECK (tied.start == 64);
+    CHECK (onClock.follow (0.49, 0.25, 1.0, chord, ArpMode::up, 1).stop == -1);
+
+    const auto next = onClock.follow (0.50, 0.25, 1.0, chord, ArpMode::up, 1);
+    CHECK (next.stop == 64);
+    CHECK (next.start == 60);
+
+    // A late key gets a note of the same length, here a fifth of a step.
+    Arpeggiator late;
+    CHECK (late.follow (0.35, 0.25, 0.2, chord, ArpMode::up, 1).start == 60); // 0.4 into the step
+    CHECK (late.follow (0.39, 0.25, 0.2, chord, ArpMode::up, 1).stop == -1);
+    CHECK (late.follow (0.401, 0.25, 0.2, chord, ArpMode::up, 1).stop == 60);
+
+    // But never beyond its step.
+    Arpeggiator longLate;
+    CHECK (longLate.follow (0.35, 0.25, 0.9, chord, ArpMode::up, 1).start == 60);
+    CHECK (longLate.follow (0.499, 0.25, 0.9, chord, ArpMode::up, 1).stop == -1);
+    const auto after = longLate.follow (0.50, 0.25, 0.9, chord, ArpMode::up, 1);
+    CHECK (after.stop == 60);
+    CHECK (after.start == 64);
+}
+
+TEST_CASE ("GATE at 10 leaves no silence between arpeggio notes", "[arpeggio][gate][engine]")
+{
+    Performance playing;
+    playing.arpeggio = true;
+    playing.arpRate = 2.8; // four steps a second
+    playing.arpGate = 10.0;
+
+    Engine engine;
+    engine.prepare (48000.0);
+    engine.setPatch (organPatch());
+    engine.setPerformance (playing);
+    engine.noteOn (60);
+    engine.noteOn (67);
+
+    const double step = 1.0 / Arpeggiator::rateHz (playing.arpRate);
+    std::vector<int> heard;
+
+    for (int n = 0; n < 4; ++n)
+    {
+        // Both halves of the step sound, at the step's own pitch.
+        const auto sound = render (engine, step);
+        heard.push_back (noteOf (measure (std::vector<double> (sound.begin() + 1200, sound.begin() + 5400), 48000.0).hz));
+        heard.push_back (noteOf (measure (std::vector<double> (sound.begin() + 6600, sound.begin() + 10800), 48000.0).hz));
+    }
+
+    CHECK (heard == std::vector<int> { 60, 60, 67, 67, 60, 60, 67, 67 });
 }

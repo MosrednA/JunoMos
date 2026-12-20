@@ -19,7 +19,7 @@ the instrument's known behaviour or an estimate, and is marked as such in the co
 | What | Taken as | Why |
 | --- | --- | --- |
 | The slider's scale | Even steps in pitch from 1.5 to 50 Hz: 8.7 Hz at 5 | Only the two ends are given |
-| Gate length | Half a step | Not given; the clock's own high time |
+| Gate length | Set by GATE, a slider of ours: a twentieth of a step at 0, half a step at 5, the whole step at 10 (each note lasts until the next starts) | Not given, and the user asked to set it by ear (2026-12-20). Half, the clock's own high time, was the first estimate and is the default |
 | Order | UP: low to high. DOWN: high to low. UP & DOWN: both, the top and bottom note once per turn | The switch names; the ends once is an assumption |
 | RANGE | The held keys, then the same keys one and two octaves up | The switch positions 1, 2, 3 |
 | Above the highest note | Notes over 127 fall back an octave | Nothing to play there |
@@ -37,8 +37,8 @@ the instrument's known behaviour or an estimate, and is marked as such in the co
   lets the keys that count sound together again.
 - The sustain pedal (controller 64) is the pedal in the HOLD jack: the same as the button.
 - Every step is a new key for the envelope, and for the LFO's delay in AUTO: the delay starts
-  again on each step, because no key is down in the second half of a step. Whether the
-  instrument does the same could not be read from the notes.
+  again on each step, because no key is down between two notes. Whether the instrument does the
+  same could not be read from the notes. With GATE at 10 there is no gap, and the delay runs on.
 
 ## Following the song
 
@@ -50,10 +50,11 @@ song (1/4, 1/8, 1/8 triplet, 1/16, 1/32). RATE does nothing then and is dimmed.
 - The plugin gives the engine the song's position and tempo before every block
   (`Engine::setSongClock`); the engine works out where each piece of 8 samples is from there, so
   a step still lands within 0.17 ms and the block size still does not matter.
-- A step starts on its line in the song and lasts half of it, as with the own RATE.
-- A key that comes down in the sounding half of a step still gets that step, shortened. In the
-  silent half it waits for the next line. Our own rule, so that a chord played or recorded a
-  little late is not a whole step late; the clock input simply waited for the next pulse.
+- A step starts on its line in the song and lasts as GATE says, as with the own RATE.
+- A key that comes down in the first half of a step still gets that step: a note of the usual
+  length, cut off at the end of the step. In the second half it waits for the next line. Our
+  own rule, so that a chord played or recorded a little late is not a whole step late; the
+  clock input simply waited for the next pulse.
 - While the song stands still the beat runs on at the song's tempo, so the arpeggio can be
   tried without starting the song. Without a host (the standalone) the tempo is 120.
 - When the song jumps or loops, the step it lands on is played.

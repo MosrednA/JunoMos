@@ -77,6 +77,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout JunoMosProcessor::createLayo
     layout.add (choice (id::arpRange, "Arpeggio Range", { "1", "2", "3" }, playing.arpRange - 1));
     layout.add (slider (id::arpRate, "Arpeggio Rate", static_cast<float> (playing.arpRate)));
     layout.add (choice (id::arpClock, "Arpeggio Clock", { "Internal", "1/4", "1/8", "1/8 Triplet", "1/16", "1/32" }, 0));
+    layout.add (slider (id::arpGate, "Arpeggio Gate", static_cast<float> (playing.arpGate)));
 
     return layout;
 }
@@ -91,7 +92,8 @@ JunoMosProcessor::JunoMosProcessor()
 
     playingValues = { state.getRawParameterValue (id::hold), state.getRawParameterValue (id::arpOn),
                       state.getRawParameterValue (id::arpMode), state.getRawParameterValue (id::arpRange),
-                      state.getRawParameterValue (id::arpRate), state.getRawParameterValue (id::arpClock) };
+                      state.getRawParameterValue (id::arpRate), state.getRawParameterValue (id::arpClock),
+                      state.getRawParameterValue (id::arpGate) };
 
     rememberPreset (junomos::factoryPresets().front().name, true);
 }
@@ -142,6 +144,7 @@ junomos::Performance JunoMosProcessor::readPerformance() const noexcept
                                 : (mode == 1 ? junomos::ArpMode::upAndDown : junomos::ArpMode::down);
     playing.arpRange = juce::roundToInt (value (3)) + 1;
     playing.arpRate = static_cast<double> (value (4));
+    playing.arpGate = static_cast<double> (value (6));
 
     // In the order of the parameter's choices.
     constexpr std::array clocks { junomos::ArpClock::internal, junomos::ArpClock::quarter, junomos::ArpClock::eighth,

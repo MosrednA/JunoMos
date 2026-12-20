@@ -150,6 +150,7 @@ void JunoMosEditor::buildPlayRow (int left, int top, int right)
     addSwitch (arpeggio, "arpMode", "MODE", { { "UP" }, { "U&D" }, { "DOWN" } });
     addSwitch (arpeggio, "arpRange", "RANGE", { { "1" }, { "2" }, { "3" } });
     arpRate = &addFader (arpeggio, "arpRate", "RATE");
+    addFader (arpeggio, "arpGate", "GATE");
     addSwitch (arpeggio, "arpClock", "CLOCK", { { "INT" }, { "1/4" }, { "1/8" }, { "1/8T" }, { "1/16" }, { "1/32" } });
 
     auto lfo = open ("LFO", panel::colour::bandSound, close (arpeggio) + sectionGap, top);

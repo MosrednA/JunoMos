@@ -44,6 +44,7 @@ namespace parameterId
     inline constexpr auto arpRange = "arpRange";
     inline constexpr auto arpRate = "arpRate";
     inline constexpr auto arpClock = "arpClock";
+    inline constexpr auto arpGate = "arpGate";
 }
 
 /** One control of the panel: where its parameter sits in a patch. Values are

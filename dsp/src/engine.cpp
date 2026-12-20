@@ -290,11 +290,12 @@ void Engine::followPerformance() noexcept
 
     if (arpeggiating)
     {
+        const double gate = Arpeggiator::gateLength (performance.arpGate);
         const auto step = performance.arpClock == ArpClock::internal
                               ? arpeggiator.advance (pieceLength / hostRate, Arpeggiator::rateHz (performance.arpRate),
-                                                     keysKept, performance.arpMode, performance.arpRange)
+                                                     gate, keysKept, performance.arpMode, performance.arpRange)
                               : arpeggiator.follow (songBeat, Arpeggiator::stepBeats (performance.arpClock),
-                                                    keysKept, performance.arpMode, performance.arpRange);
+                                                    gate, keysKept, performance.arpMode, performance.arpRange);
 
         if (step.stop >= 0)
             releaseVoice (step.stop);

@@ -83,6 +83,9 @@ struct Performance
     int arpRange = 1;
     double arpRate = 5.0;
     ArpClock arpClock = ArpClock::internal;
+
+    /** The length of each note: half a step at 5, the whole step at 10. */
+    double arpGate = 5.0;
 };
 
 /** The front panel and the bender panel. Sliders run from 0 to 10 as they

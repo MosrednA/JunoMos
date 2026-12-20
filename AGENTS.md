@@ -115,7 +115,7 @@ calibration tools; the plugin with its panel; fourteen factory presets with tags
 and a browser for them; HOLD and the arpeggio, which can follow the host's tempo.
 
 Next, in order: trim by ear with the user (filter drive, chorus delay times, levels, the
-presets, the arpeggio's rate scale and gate); then modern extras. No delay or reverb: the user has other
+presets, the arpeggio's rate scale); then modern extras. No delay or reverb: the user has other
 plugins for those.
 
 ## Gotchas

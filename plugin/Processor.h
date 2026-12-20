@@ -96,8 +96,8 @@ private:
     /** The parameters' values, in the order of panelParameters(). */
     std::vector<const std::atomic<float>*> panelValues;
 
-    /** HOLD, then the arpeggio's five parameters. */
-    std::array<const std::atomic<float>*, 6> playingValues {};
+    /** HOLD, then the arpeggio's six parameters. */
+    std::array<const std::atomic<float>*, 7> playingValues {};
 
     /** Pitch wheel (-1 to 1) and modulation wheel as they last arrived. */
     float wheelBend = 0.0f;
