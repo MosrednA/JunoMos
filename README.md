@@ -24,7 +24,7 @@ describe; where the notes are silent, the docs say what was assumed.
 - **LFO** with delay and auto or manual trigger, and a **bender** for pitch and filter.
 - **HOLD**, by button or sustain pedal, and an **arpeggio** (up, down, up and down, one to three
   octaves) at its own rate or on the song's tempo, with a gate length.
-- **Fourteen factory presets** with tags, and your own presets: save, rename, delete, filter by
+- **Sixty-four factory presets** with tags, and your own presets: save, rename, delete, filter by
   tag. They are stored in `Documents/JunoMos/Presets`.
 
 ## Build

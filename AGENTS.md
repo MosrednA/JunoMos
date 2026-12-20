@@ -114,7 +114,7 @@ Codex was right, Gemini was not).
 
 Done: DSP core with the filter, DCO, envelope, VCA, six voices with cyclic key assignment,
 oversampling; HPF, level VCA and chorus; LFO with delay, PWM modes and bender; tests; render and
-calibration tools; the plugin with its panel; fourteen factory presets with tags, user presets
+calibration tools; the plugin with its panel; sixty-four factory presets with tags, user presets
 and a browser for them; HOLD and the arpeggio, which can follow the host's tempo.
 
 Next, in order: trim by ear with the user (filter drive, chorus delay times, levels, the
