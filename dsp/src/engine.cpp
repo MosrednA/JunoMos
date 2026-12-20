@@ -13,9 +13,10 @@ namespace
         the panel does at LEVEL 7 stays under full scale: six low notes with
         sawtooth, pulse and sub oscillator through the open filter and chorus
         I, which peak at 0.97 (a test holds it to that). One voice with a
-        sawtooth then peaks near -26 dBFS. Above LEVEL 7 such a chord goes
-        over, as it overdrives what follows the instrument. */
-    constexpr double outputScale = 0.17;
+        sawtooth then peaks near -27 dBFS. Above LEVEL 7 such a chord goes
+        over, as it overdrives what follows the instrument. Was 0.17 until
+        the chorus's delayed copy was measured 1.6 dB louder (2026-12-20). */
+    constexpr double outputScale = 0.155;
 
     /** Service Notes p. 14: the bender moves the master oscillator 700 cents
         each way and the LFO 300, with their sliders at 10 (item 3 trims the

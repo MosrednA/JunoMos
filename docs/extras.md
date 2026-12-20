@@ -80,8 +80,8 @@ Scaled in a straight line below 10. A six-note chord at 10 is within 1 dB of the
 
 | Control | Parameter | What it does |
 | --- | --- | --- |
-| DEPTH | `chorusDepth` | How far the delay lines are swept, in all three modes: 10 is the circuit, 0 holds both at the middle delay (a plain doubling, mono). Changes glide over 30 ms, so it does not click. |
-| NOISE | `chorusNoise` | The lines' hiss, only while a chorus button is in. 0 none (default), 5 the estimate of the instrument's (about -75 dBFS RMS), 10 four times that. |
+| DEPTH | `chorusDepth` | How far the delay lines are swept, in all three modes: 10 is the circuit, 0 holds each line at its middle delay (a plain doubling). Changes glide over 30 ms, so it does not click. |
+| NOISE | `chorusNoise` | The lines' hiss, only while a chorus button is in. 0 none (default), 5 the instrument's as measured on recordings (about -90 dBFS RMS; 61 dB under a sawtooth on A2 at LEVEL 7), 10 four times that. |
 
 Both are dimmed while neither chorus button is in. The rest of the chorus, its rates and the
 lines' clipping, is the instrument as read: `docs/chorus-and-lfo.md`.

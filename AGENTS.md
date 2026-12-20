@@ -30,6 +30,7 @@ the permanent ids below. `README.md` is the front page for whoever finds the rep
 | `dsp/tests` | Catch2 tests, many of them the service procedure's own checks. |
 | `dsp/tools/render.cpp` | Offline render to WAV. `--preset N` starts from a factory preset. |
 | `dsp/tools/calibrate.cpp` | Prints what the service procedure would read from the filter. |
+| `tools/chorus_fit.py` | Reads the chorus (delay over time, the delayed copy's gain per harmonic) out of a recording of one sustained note; how it was used is in `docs/chorus-and-lfo.md`. Needs numpy and scipy. |
 | `plugin` | Processor (parameters, MIDI, state, presets) and the editor; the panel's controls are in `plugin/ui`. `PanelParameters.*` is the one table that says where each parameter sits in a patch; `PresetLibrary.*` reads and writes the user's presets (`Documents/JunoMos/Presets/*.junomospreset`). |
 | `site` | The download page for friends, https://mosredna.eu/scratch/junomos/ (unlisted, no login): `index.html` (with the tags for link previews), the icon, the install note that goes into the zip, the display font for the preview picture, and `build.ps1`. |
 | `docs/filter.md` | How the filter was read from the notes, modelled and trimmed, and what is still a guess. |
@@ -119,14 +120,13 @@ calibration tools; the plugin with its panel; sixty-four factory presets with ta
 and a browser for them; HOLD and the arpeggio, which can follow the host's tempo; the extras
 in a grey bottom row, where the on-screen keyboard was until the user had it taken out (VOICE:
 mono, unison, legato, portamento, drift; TOUCH: velocity and aftertouch; VCF: drive and ENV 2,
-an envelope of the filter's own; CHORUS: depth and hiss). The chorus runs at the rates measured
-on an instrument, and its delay lines clip when driven hard.
+an envelope of the filter's own; CHORUS: depth and hiss). The chorus is fitted to recordings
+of an instrument (rates, delays per line, level and tone of the delayed copy, hiss) and its
+delay lines clip when driven hard.
 
-Next, in order: trim by ear with the user (chorus delay times, where its lines clip and how
-loud they hiss, levels, the presets, the arpeggio's rate scale, the extras); compare the chorus
-with the recordings of an instrument in pendragon-andyh/Juno60 (`docs/chorus-and-lfo.md`); then more extras from `docs/ideas.md` once the
-user has played it and picked. No delay or reverb: the user has other
-plugins for those.
+Next, in order: trim by ear with the user (where the chorus's lines clip, levels, the
+presets, the arpeggio's rate scale, the extras); then more extras from `docs/ideas.md` once the
+user has played it and picked. No delay or reverb: the user has other plugins for those.
 
 ## Gotchas
 

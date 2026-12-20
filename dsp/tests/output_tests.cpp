@@ -43,11 +43,13 @@ namespace
         std::vector<double> left, right;
     };
 
-    Echoes echoes (bool one, bool two, double seconds)
+    Echoes echoes (bool one, bool two, double depth, double seconds)
     {
         Chorus chorus;
         chorus.prepare (rate);
         chorus.setButtons (one, two);
+        chorus.setDepth (depth);
+        chorus.reset();
 
         // Let the lines be switched in first.
         double l = 0.0, r = 0.0;
@@ -277,23 +279,6 @@ TEST_CASE ("the chorus runs at the rates measured on an instrument, near its par
     CHECK (std::abs (periodBoth / partsPeriodBoth - 1.0) < 0.1);
 }
 
-TEST_CASE ("chorus DEPTH at 0 holds both lines at the same delay", "[chorus]")
-{
-    Chorus chorus;
-    chorus.prepare (rate);
-    chorus.setButtons (true, false);
-    chorus.setDepth (0.0);
-    chorus.reset();
-    Random random (9);
-
-    for (int n = 0; n < 48000; ++n)
-    {
-        double left = 0.0, right = 0.0;
-        chorus.process (0.2 * random.bipolar(), left, right);
-        REQUIRE (left == right);
-    }
-}
-
 TEST_CASE ("the chorus hisses only when asked, and only with a line in", "[chorus]")
 {
     auto hissOf = [] (bool on, double noise)
@@ -319,12 +304,13 @@ TEST_CASE ("the chorus hisses only when asked, and only with a line in", "[choru
     CHECK (hissOf (true, 0.0) == 0.0);
     CHECK (hissOf (false, 1.0) == 0.0);
 
-    // The estimate at 0.5: about 75 dB under full scale, through the
-    // lines' filters and the output mix.
+    // The instrument's at 0.5: about 90 dB under full scale, through the
+    // lines' filters and the output mix (a sawtooth on A2 at LEVEL 7 is
+    // 61 dB above it between 2 and 8 kHz, see docs/chorus-and-lfo.md).
     const double estimate = 20.0 * std::log10 (hissOf (true, 0.5));
     INFO (estimate << " dB");
-    CHECK (estimate > -80.0);
-    CHECK (estimate < -70.0);
+    CHECK (estimate > -93.0);
+    CHECK (estimate < -87.0);
     CHECK (20.0 * std::log10 (hissOf (true, 1.0)) - estimate == Catch::Approx (12.0).margin (0.5));
 }
 
@@ -372,31 +358,66 @@ TEST_CASE ("with the chorus off both outputs are the input", "[chorus]")
 
 TEST_CASE ("mode I sweeps the two delay lines against each other", "[chorus]")
 {
-    const auto measured = echoes (true, false, 4.5);
+    using namespace chorus_circuit;
+
+    const auto measured = echoes (true, false, 1.0, 4.5);
     const Span left = spanOf (measured.left), right = spanOf (measured.right);
 
-    // 1.65 to 5.35 ms, plus about 0.15 ms in the filters around the line.
-    INFO (left.shortest << " to " << left.longest << " ms");
-    CHECK (std::abs (left.shortest - 1.8) < 0.25);
-    CHECK (std::abs (left.longest - 5.5) < 0.25);
-    CHECK (std::abs (right.shortest - left.shortest) < 0.1);
-    CHECK (std::abs (right.longest - left.longest) < 0.1);
+    // The lines' spans, plus about 0.2 ms in the filters around them.
+    INFO ("left " << left.shortest << " to " << left.longest << " ms, right " << right.shortest << " to " << right.longest);
+    CHECK (std::abs (left.shortest - 1000.0 * (centreSeconds[0] - depthSeconds[0]) - 0.2) < 0.15);
+    CHECK (std::abs (left.longest - 1000.0 * (centreSeconds[0] + depthSeconds[0]) - 0.2) < 0.15);
+    CHECK (std::abs (right.shortest - 1000.0 * (centreSeconds[1] - depthSeconds[1]) - 0.2) < 0.15);
+    CHECK (std::abs (right.longest - 1000.0 * (centreSeconds[1] + depthSeconds[1]) - 0.2) < 0.15);
 
-    // Always the same distance from the middle, on opposite sides.
+    // On opposite sides of their middles, each in proportion to its depth.
+    const double steady = depthSeconds[1] * (left.shortest + left.longest) + depthSeconds[0] * (right.shortest + right.longest);
+
     for (size_t n = 0; n < measured.left.size(); ++n)
-        REQUIRE (std::abs (measured.left[n] + measured.right[n] - (left.shortest + left.longest)) < 0.15);
+        REQUIRE (std::abs (2.0 * (depthSeconds[1] * measured.left[n] + depthSeconds[0] * measured.right[n]) - steady)
+                 / (depthSeconds[0] + depthSeconds[1]) < 0.3);
+}
+
+TEST_CASE ("chorus DEPTH at 0 holds the lines still", "[chorus]")
+{
+    const auto measured = echoes (true, false, 0.0, 3.0);
+    const Span left = spanOf (measured.left), right = spanOf (measured.right);
+
+    CHECK (left.longest - left.shortest < 0.05);
+    CHECK (right.longest - right.shortest < 0.05);
 }
 
 TEST_CASE ("with both buttons in the sweep is fast and shallow", "[chorus]")
 {
-    const auto measured = echoes (true, true, 3.0);
+    const auto measured = echoes (true, true, 1.0, 3.0);
 
     // Skip the second it takes the smoothing capacitor to settle.
     const std::vector<double> settled (measured.left.begin() + 50, measured.left.end());
+    const std::vector<double> settledRight (measured.right.begin() + 50, measured.right.end());
     const Span span = spanOf (settled);
 
+    // The recordings: 3.3 to 3.6 ms on the left, the right 0.08 ms later.
     INFO (span.shortest << " to " << span.longest << " ms");
     CHECK (span.longest - span.shortest > 0.2);
     CHECK (span.longest - span.shortest < 0.5);
-    CHECK (std::abs (0.5 * (span.longest + span.shortest) - 3.65) < 0.25);
+    CHECK (std::abs (0.5 * (span.longest + span.shortest) - 3.5) < 0.2);
+
+    // Both lines move together.
+    double meanLeft = 0.0, meanRight = 0.0;
+
+    for (size_t n = 0; n < settled.size(); ++n)
+    {
+        meanLeft += settled[n] / static_cast<double> (settled.size());
+        meanRight += settledRight[n] / static_cast<double> (settled.size());
+    }
+
+    double together = 0.0, apart = 0.0;
+
+    for (size_t n = 0; n < settled.size(); ++n)
+    {
+        const double product = (settled[n] - meanLeft) * (settledRight[n] - meanRight);
+        (product > 0.0 ? together : apart) += std::abs (product);
+    }
+
+    CHECK (together > 4.0 * apart);
 }

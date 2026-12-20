@@ -61,7 +61,7 @@ void Chorus::prepare (double sampleRate)
 
     rate = sampleRate;
 
-    const double longest = (centreSeconds + depthSeconds) * sampleRate + 8.0;
+    const double longest = (std::max (centreSeconds[0] + depthSeconds[0], centreSeconds[1] + depthSeconds[1])) * sampleRate + 8.0;
     int size = 1;
 
     while (size < static_cast<int> (longest))
@@ -84,6 +84,7 @@ void Chorus::prepare (double sampleRate)
     switching = 1.0 - std::exp (-1.0 / (switchSeconds * sampleRate));
     inputCoefficient = 1.0 - std::exp (-2.0 * pi * inputCornerHz / sampleRate);
     couplingCoefficient = 1.0 - std::exp (-2.0 * pi * couplingCornerHz / sampleRate);
+    lineCoefficient = 1.0 - std::exp (-2.0 * pi * lineCornerHz / sampleRate);
 
     reset();
     setButtons (false, false);
@@ -108,6 +109,7 @@ void Chorus::silence() noexcept
 
     for (auto& line : lines)
     {
+        line.loss = 0.0;
         line.first.s1 = line.first.s2 = 0.0;
         line.second.s1 = line.second.s2 = 0.0;
     }
@@ -179,23 +181,34 @@ void Chorus::process (double input, double& left, double& right) noexcept
     // What the line holds, clipped evenly at top and bottom.
     history[static_cast<size_t> (writeIndex)] = clipLevel * tanhFast (inputState / clipLevel);
 
-    // The second line gets the oscillator upside down.
-    const double swing = depthSeconds * depth * sweep;
-    double first = read ((centreSeconds + swing) * rate);
-    double second = read ((centreSeconds - swing) * rate);
+    // The second line gets the oscillator upside down in I and in II, so
+    // one delay grows while the other shrinks. With both buttons in the two
+    // move together: the recordings of an instrument show it (left and
+    // right delay correlate at +0.999, where I and II give -1), which is
+    // why that mode is heard as mono. How the board does it could not be
+    // read from the scan.
+    const double first = read ((centreSeconds[0] + depthSeconds[0] * depth * sweep) * rate);
+    const double second = read ((centreSeconds[1] + (both ? 1.0 : -1.0) * depthSeconds[1] * depth * sweep) * rate);
+    const std::array<double, 2> delayed { first, second };
+    std::array<double, 2> out {};
 
-    if (hiss > 0.0)
+    for (size_t i = 0; i < lines.size(); ++i)
     {
-        first += hiss * hissSources[0].gaussian();
-        second += hiss * hissSources[1].gaussian();
+        auto& line = lines[i];
+        line.loss += lineCoefficient * (delayed[i] - line.loss);
+
+        if (std::abs (line.loss) < tiny)
+            line.loss = 0.0;
+
+        // The hiss is as bright as the filters after the line let it be: on
+        // the recordings it does not lose its top as the signal does.
+        const double noise = hiss > 0.0 ? hiss * hissSources[i].gaussian() : 0.0;
+        out[i] = line.second.process (line.first.process (line.loss + noise));
     }
 
-    const double out0 = lines[0].second.process (lines[0].first.process (first));
-    const double out1 = lines[1].second.process (lines[1].first.process (second));
-
     writeIndex = (writeIndex + 1) & mask;
-    left = input + wet * out0;
-    right = input + wet * out1;
+    left = input + wet * out[0];
+    right = input + wet * out[1];
 }
 
 } // namespace junomos

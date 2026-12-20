@@ -53,7 +53,9 @@ runs from 0 to 5 V, and the chip's inner circuit.
   (its third figure is not readable). The model runs at what recordings of an instrument
   measure (below): 0.513, 0.863 and 9.75 Hz, within the capacitors' tolerance of the parts.
 - **Both buttons.** A FET then makes the triangle pass 150k into 1 uF, which leaves 1.7 V of
-  the 20 V p-p (legend: 1.6 V) and rounds it: a fast, shallow wobble.
+  the 20 V p-p (legend: 1.6 V) and rounds it: a fast, shallow wobble. Both lines then move
+  together, not against each other: the recordings show it (below), which is why this mode is
+  heard as mono. How the board does that could not be read from the scan.
 - **Filters.** Before and after each line the same two emitter-follower stages: 9.7 kHz with a
   Q of 0.55, then 10.4 kHz with a Q of 1.29. The direct signal does not pass them, so the
   delayed copy is duller than the direct sound. Into each line: C6 (0.1 uF) onto R14 (100k) to
@@ -68,8 +70,8 @@ runs from 0 to 5 V, and the chip's inner circuit.
   analysis of the recordings below also sees the delayed sawtooth come out rounder.
 - **Off** takes the lines out; both outputs are then the direct signal.
 
-Measured on the model, six-note pad, chorus I against off: 3.3 LU louder, correlation between
-left and right 0.48 (off: 1.0).
+Measured on the model before the comparison with the recordings, six-note pad, chorus I
+against off: 3.3 LU louder, correlation between left and right 0.48 (off: 1.0).
 
 Against the instrument: an analysis of a recording of a JUNO-60
 ([pendragon-andyh](https://github.com/pendragon-andyh/Juno60/blob/master/Chorus/README.md),
@@ -81,30 +83,65 @@ measured rates. Its sweep with both buttons, 1.7/20 of the full one, is 3.34 to 
 Measured on the model before that change, one note of Warm Pad with both buttons: 9.56 Hz,
 21 cents of pitch p-p, correlation between left and right 0.90 (I: 0.37). The same analysis
 found no compander in the schematic and a rounder delayed sawtooth, which agrees with the
-clipping above. Its folder holds recordings of the instrument (pulse and sawtooth through off,
-I, II and I + II), not yet compared with the model.
+clipping above.
 
-The extras DEPTH and NOISE (`docs/extras.md`) scale the sweep and add the hiss below.
+### Compared with recordings of the instrument (2026-12-20)
+
+The same folder holds recordings of a JUNO-60: one A2 (110 Hz) through an open filter, sawtooth
+and pulse, chorus off, I, II and I + II, 44.1 kHz. They were downloaded to `renders/juno60`
+(not in git: not ours) and the model rendered the same note. `tools/chorus_fit.py` reads the
+chorus out of such a take: per harmonic, the direct signal and the delayed copy as two
+phasors, the delay per millisecond as the one that lines up the copies of all harmonics, and
+the copy's gain per harmonic. It explains the takes to 98-100 % of their variation, the
+instrument's as well as the model's. Delays below include the filters around the lines
+(about 0.12 ms); model and instrument are read the same way.
+
+| | Instrument | Model before | Model now |
+| --- | --- | --- | --- |
+| Rate I / II / I+II | 0.518 / 0.861 / 9.73 Hz | 0.514 / 0.860 / 9.73 Hz | same |
+| Delay I and II, left | 1.63 to 5.21 ms | 1.77 to 5.40 ms | 1.65 to 5.23 ms |
+| Delay I and II, right | 1.63 to 5.45 ms | 1.77 to 5.40 ms | 1.65 to 5.46 ms |
+| Delay I+II, left / right | 3.29-3.61 / 3.37-3.69 ms | 3.42-3.75 ms both | 3.27-3.60 / 3.38-3.73 ms |
+| Left against right delay, I and II / I+II | -1.0 / +0.999 | -1.0 / -1.0 | -1.0 / +0.999 |
+| Delayed copy against direct, below 1 kHz | +2.7 dB | +1.1 dB | +2.6 dB |
+| Delayed copy, 5-6 kHz | -2.7 dB | -1.1 dB | -2.6 dB |
+| Shape of the sweep, I (RMS / half p-p; triangle 0.58, sine 0.71) | 0.60 | 0.60 | 0.59 |
+| Shape, I+II | 0.63-0.66 | 0.68 | 0.65-0.67 |
+| Hiss, 2-8 kHz, against the note | -61 dB with a button in, none off | none | -61 dB at NOISE 5 |
+
+What changed, from these numbers: each line has its own delay span (`centreSeconds`,
+`depthSeconds`), the delayed copy is 1.6 dB louder (`wetLevel`, the line giving 1.14 rather than
+the estimated 0.95), it loses its top as a first-order low-pass at 5.2 kHz would
+(`lineCornerHz`, which matched the difference to 0.1 dB at every 500 Hz up to 6 kHz), the lines
+move together with both buttons in, and NOISE at 5 is the measured hiss. Loudness-matched, the
+model's chorus I and I+II then differ from the instrument's by 0.3 dB or less in every band up
+to 6 kHz, and the correlation of left and right is 0.21 against 0.21 (I) and 0.95 against
+0.97 (I+II). Above 6 kHz the model is 1.2 dB brighter, rising to 3 dB at 20 kHz; it is
+that with the chorus off as well, so it is the direct sound or the recording chain, not the
+chorus.
+
+Since the delayed copy is louder, `outputScale` came down from 0.17 to 0.155 to keep the
+loudest chord under full scale (see below).
+
+The extras DEPTH and NOISE (`docs/extras.md`) scale the sweep and set the hiss.
 
 Guesses and gaps:
 
-- **How long the lines delay.** The clock oscillator could not be worked out from the scan.
-  The model uses 1.65 to 5.35 ms, moving in a straight line with the oscillator, in line with
-  what is commonly reported for the instrument. First thing to trim against a recording.
-- **Level of the delayed copy**: 47k/39k times an estimated 0.95 through the line.
-- **Where the lines clip** (`clipLevel`) and **how loud they hiss** (`hissAtFive`, 70 dB under
-  the clipping level): estimates. The hiss is off unless NOISE is turned up, so that the plugin
-  is silent when nothing plays.
+- **How long the lines delay, how loud and dull the copy is, and the hiss**: fitted to one
+  instrument's recordings, above. Another instrument will differ within its parts' tolerance.
+- **The hiss's level** assumes the recording was made with VCA LEVEL near 7. The hiss is off
+  unless NOISE is turned up, so that the plugin is silent when nothing plays.
+- **Where the lines clip** (`clipLevel`): an estimate. The recordings are too quiet to show it.
 - Not modelled: the sampling at the clock rate (the analysis above puts the chips near 70 kHz
   and calls it minor). The delay is an interpolated delay line at the host's rate.
 
 ## Output level
 
-`outputScale` in `engine.cpp` (0.17) is set so that the loudest thing the panel does at LEVEL 7
+`outputScale` in `engine.cpp` (0.155) is set so that the loudest thing the panel does at LEVEL 7
 stays under full scale: six low notes with sawtooth, square and sub oscillator through the open
-filter and chorus I peak at 0.97. A review found that chord 3.4 dB over with the earlier 0.26.
-The price is that everything is 3.7 dB quieter than before: one sawtooth voice peaks near
--26 dBFS, a six-note pad sits around -16 LUFS. If it should be louder and an occasional
+filter and chorus I peak at 0.97. A review found that chord 3.4 dB over with the earlier 0.26;
+it went from 0.17 to 0.155 when the chorus's delayed copy was measured 1.6 dB louder. One
+sawtooth voice peaks near -27 dBFS, a six-note pad sits around -17 LUFS. If it should be louder and an occasional
 overshoot on huge chords is acceptable, this is the one number to change.
 
 ## LFO (p. 23, items 7-1 to 7-4)

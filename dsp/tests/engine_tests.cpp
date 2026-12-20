@@ -272,7 +272,7 @@ TEST_CASE ("item 10: attack at 10 takes three seconds", "[engine][calibration]")
     const auto signal = render (engine, 4.0, 48000.0);
 
     const double full = peak (signal, 3.5, 3.9, 48000.0);
-    CHECK (full > 0.05);
+    CHECK (full > 0.04);
 
     // Bowed like a charging capacitor: well past half way at half time.
     const double half = peak (signal, 1.45, 1.55, 48000.0) / full;

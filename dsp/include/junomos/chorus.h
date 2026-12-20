@@ -80,22 +80,38 @@ namespace chorus_circuit
         peaks in the delayed copy; ordinary playing stays clean. */
     inline constexpr double clipLevel = 0.8;
 
-    /** The hiss of a line, as RMS at its output with NOISE at 5: 70 dB
-        under where it clips. An estimate; the notes give no figure. At 10
-        it is four times that. */
-    inline constexpr double hissAtFive = clipLevel * 3.16e-4;
+    /** The hiss of a line, as RMS where it leaves the line, with NOISE at
+        5. Measured on the recordings: with a chorus button in, the hiss
+        between the notes is 61 dB under a sawtooth on A2 with the filter
+        open (2 to 8 kHz), and as bright as the filters after the line
+        leave it; with the chorus off there is none. This level gives the
+        same against the same note at LEVEL 7, which assumes the recording
+        was made near that setting. At 10 it is four times as loud. */
+    inline constexpr double hissAtFive = 3.2e-5;
 
-    /** How long the lines delay. This could not be worked out from the clock
-        oscillator in the scan: an estimate, chosen as a delay that moves in a
-        straight line with the oscillator's voltage between 1.65 and 5.35 ms,
-        in line with what is commonly reported for the instrument. */
-    inline constexpr double centreSeconds = 3.5e-3;
-    inline constexpr double depthSeconds = 1.85e-3;
+    /** How long the lines delay, per line: the middle and how far either
+        way. The clock oscillator could not be worked out from the scan;
+        these are fitted to recordings of an instrument (pendragon-andyh,
+        Juno60/Chorus, a sawtooth on A2 through I and II; see
+        docs/chorus-and-lfo.md). The first line (left) runs from 1.51 to
+        5.16 ms, the second (right) from 1.51 to 5.40 ms: its clock spans a
+        little more, as two clock oscillators within tolerance may. The
+        delay moves in a straight line with the oscillator's voltage. */
+    inline constexpr std::array<double, 2> centreSeconds { 3.335e-3, 3.455e-3 };
+    inline constexpr std::array<double, 2> depthSeconds { 1.825e-3, 1.945e-3 };
 
     /** The output amplifiers mix the direct signal through 47k and a delay
-        line through 39k (R86, R89). The loss through the line itself, 0.95,
-        is an estimate. */
-    inline constexpr double wetLevel = (47.0 / 39.0) * 0.95;
+        line through 39k (R86, R89). What the line itself gives, 1.14, is
+        measured on the same recordings: the delayed copy is 2.7 dB above
+        the direct signal at low frequencies. */
+    inline constexpr double wetLevel = (47.0 / 39.0) * 1.14;
+
+    /** Each delayed copy loses its top as a first-order low-pass at 5.2 kHz
+        would, beyond the filters above: measured on the recordings, where
+        it fits to 0.1 dB up to 6 kHz. The schematic shows no such part; the
+        lines themselves (their transfer losses and sampling) are the likely
+        cause. */
+    inline constexpr double lineCornerHz = 5200.0;
 
     /** The lines are switched in by FETs behind 150k and 1 uF (R57, C26);
         the time is taken from those two parts and is approximate. */
@@ -139,6 +155,7 @@ private:
     /** What comes after one delay line: its two filter stages. */
     struct LineOutput
     {
+        double loss = 0.0; // the line's own roll-off, see lineCornerHz
         LowPass first, second;
     };
 
@@ -169,6 +186,7 @@ private:
     double switching = 0.0;
     double inputCoefficient = 0.0;
     double couplingCoefficient = 0.0;
+    double lineCoefficient = 0.0;
 
     LowPass preFirst, preSecond;
     std::array<LineOutput, 2> lines;
