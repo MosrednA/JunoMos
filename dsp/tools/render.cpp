@@ -39,11 +39,28 @@ namespace
         double stagger = 0.0;
         std::vector<int> notes { 60 };
         junomos::Patch patch;
+        junomos::Performance performance;
         std::vector<Sweep> sweeps;
     };
 
     const char* const names = "range pwm pwmmode pulse saw sub noise dcolfo hpf freq res polarity env vcflfo kybd "
-                              "gate level a d s r lfo delay trig chorus benddco bendvcf";
+                              "gate level a d s r lfo delay trig chorus benddco bendvcf; "
+                              "and for playing: hold arp arpmode (0 up, 1 up and down, 2 down) arprange (1 to 3) arprate";
+
+    bool setPlaying (junomos::Performance& performance, const std::string& name, double value)
+    {
+        using namespace junomos;
+
+        if (name == "hold") performance.hold = value != 0.0;
+        else if (name == "arp") performance.arpeggio = value != 0.0;
+        else if (name == "arpmode")
+            performance.arpMode = value <= 0.0 ? ArpMode::up : (value <= 1.0 ? ArpMode::upAndDown : ArpMode::down);
+        else if (name == "arprange") performance.arpRange = static_cast<int> (value);
+        else if (name == "arprate") performance.arpRate = value;
+        else return false;
+
+        return true;
+    }
 
     bool setSlider (junomos::Patch& patch, const std::string& name, double value)
     {
@@ -149,7 +166,9 @@ namespace
             {
                 const auto parts = split (value, '=');
 
-                if (parts.size() != 2 || ! setSlider (job.patch, parts[0], std::atof (parts[1].c_str())))
+                if (parts.size() != 2
+                    || ! (setPlaying (job.performance, parts[0], std::atof (parts[1].c_str()))
+                          || setSlider (job.patch, parts[0], std::atof (parts[1].c_str()))))
                 {
                     std::fprintf (stderr, "--set %s: use name=value with one of: %s\n", value.c_str(), names);
                     return false;
@@ -218,6 +237,7 @@ int main (int argc, char** argv)
     junomos::Engine engine;
     engine.prepare (job.sampleRate);
     engine.setPatch (job.patch);
+    engine.setPerformance (job.performance);
 
     constexpr int block = 32;
     const int total = static_cast<int> (job.seconds * job.sampleRate);

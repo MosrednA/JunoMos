@@ -21,6 +21,7 @@ junomos_set_warnings(junomos_calibrate)
 
 if (BUILD_TESTING)
     add_executable(junomos_dsp_tests
+        tests/arpeggio_tests.cpp
         tests/dco_tests.cpp
         tests/engine_tests.cpp
         tests/math_tests.cpp

@@ -20,7 +20,7 @@ CMake with the Visual Studio generator, Catch2. Formats: VST3 and Standalone. Pe
 
 | Path | What |
 | --- | --- |
-| `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `lfo.h` LFO and its delay, `output.h` HPF and level VCA, `chorus.*`, `engine.*` six voices, key assignment and the wiring, `decimator.*`, `patch.h` the panel, `measure.h` scope and counter for tests. |
+| `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `lfo.h` LFO and its delay, `output.h` HPF and level VCA, `chorus.*`, `engine.*` six voices, key assignment, hold and the wiring, `arpeggio.h` the arpeggiator, `decimator.*`, `patch.h` the panel and what the hands set while playing, `measure.h` scope and counter for tests. |
 | `dsp/include/junomos/presets.h`, `dsp/src/presets.cpp` | The factory presets and the tags. Our own settings of the panel, not the instrument's factory memory. |
 | `dsp/tests` | Catch2 tests, many of them the service procedure's own checks. |
 | `dsp/tools/render.cpp` | Offline render to WAV. `--preset N` starts from a factory preset. |
@@ -28,6 +28,7 @@ CMake with the Visual Studio generator, Catch2. Formats: VST3 and Standalone. Pe
 | `plugin` | Processor (parameters, MIDI, state, presets) and the editor; the panel's controls are in `plugin/ui`. `PanelParameters.*` is the one table that says where each parameter sits in a patch; `PresetLibrary.*` reads and writes the user's presets (`Documents/JunoMos/Presets/*.junomospreset`). |
 | `docs/filter.md` | How the filter was read from the notes, modelled and trimmed, and what is still a guess. |
 | `docs/chorus-and-lfo.md` | The same for the HPF, level VCA, chorus, LFO and bender. |
+| `docs/arpeggio-and-hold.md` | What the notes say about the arpeggio and HOLD, what is assumed, how they run. |
 | `docs/panel.md` | The panel: arrangement, how it is built, how to take a snapshot of it. |
 | `Juno-60_service_notes.pdf` | The scan. Not in git. Read it with `pdfcraft-cli render <pdf> --page N --dpi 300 --out x.png`; it has no text layer. PDF page 3 is printed page 9 (CPU board), 5 is the chorus board, 8-9 the circuit descriptions, 16-19 the adjustment procedure, 21 the block diagram, 23 and 25 the panel boards. |
 
@@ -93,10 +94,11 @@ Codex was right, Gemini was not).
 Done: DSP core with the filter, DCO, envelope, VCA, six voices with cyclic key assignment,
 oversampling; HPF, level VCA and chorus; LFO with delay, PWM modes and bender; tests; render and
 calibration tools; the plugin with its panel; fourteen factory presets with tags, user presets
-and a browser for them.
+and a browser for them; HOLD and the arpeggio.
 
 Next, in order: trim by ear with the user (filter drive, chorus delay times, levels, the
-presets); arpeggiator and hold; then modern extras. No delay or reverb: the user has other
+presets, the arpeggio's rate scale and gate); then modern extras, of which the arpeggio
+following the host's tempo is the first candidate. No delay or reverb: the user has other
 plugins for those.
 
 ## Gotchas
@@ -123,8 +125,13 @@ plugins for those.
   TRIG MODE at MAN. That is the schematic, not a bug.
 - The host sees one program. Presets are the plugin's own, loaded on the message thread; a
   host program change can arrive on the audio thread, which is why they are not programs.
-- A new parameter needs a line in `createLayout` and one in `PanelParameters.cpp`, or it is not
-  read, saved in presets or compared.
+- A new parameter of the sound needs a line in `createLayout` and one in `PanelParameters.cpp`,
+  or it is not read, saved in presets or compared. HOLD and the arpeggio are left out of that
+  table on purpose: they are for playing, and a preset must not change them
+  (`JunoMosProcessor::readPerformance`).
+- The on-screen keyboard's key width must not be an exact fraction of its width: the framework
+  then looks for its scroll limit on the edge between two keys, misses both through rounding
+  and jumps to the lowest key. The editor adds half a pixel.
 - `Engine::process` needs two different buffers; the plugin mixes them for a mono output.
 - In the panel, add a fader to the editor before giving it bounds, or its cap drifts off the
   printed scale.

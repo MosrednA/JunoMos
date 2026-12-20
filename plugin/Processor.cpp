@@ -70,6 +70,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout JunoMosProcessor::createLayo
     layout.add (slider (id::bendDco, "Bender DCO", static_cast<float> (defaults.bendDco)));
     layout.add (slider (id::bendVcf, "Bender VCF", static_cast<float> (defaults.bendVcf)));
 
+    const junomos::Performance playing;
+    layout.add (toggle (id::hold, "Hold", playing.hold));
+    layout.add (toggle (id::arpOn, "Arpeggio", playing.arpeggio));
+    layout.add (choice (id::arpMode, "Arpeggio Mode", { "Up", "Up & Down", "Down" }, 0));
+    layout.add (choice (id::arpRange, "Arpeggio Range", { "1", "2", "3" }, playing.arpRange - 1));
+    layout.add (slider (id::arpRate, "Arpeggio Rate", static_cast<float> (playing.arpRate)));
+
     return layout;
 }
 
@@ -80,6 +87,10 @@ JunoMosProcessor::JunoMosProcessor()
 {
     for (const auto& parameter : panelParameters())
         panelValues.push_back (state.getRawParameterValue (parameter.id));
+
+    playingValues = { state.getRawParameterValue (id::hold), state.getRawParameterValue (id::arpOn),
+                      state.getRawParameterValue (id::arpMode), state.getRawParameterValue (id::arpRange),
+                      state.getRawParameterValue (id::arpRate) };
 
     rememberPreset (junomos::factoryPresets().front().name, true);
 }
@@ -94,6 +105,7 @@ void JunoMosProcessor::prepareToPlay (double sampleRate, int)
 {
     engine.prepare (sampleRate);
     engine.setPatch (readPatch());
+    engine.setPerformance (readPerformance());
     setLatencySamples (engine.latency());
     keyboard.reset();
     wheelBend = 0.0f;
@@ -114,6 +126,22 @@ junomos::Patch JunoMosProcessor::readPatch() const noexcept
         parameters[i].set (patch, panelValues[i]->load (std::memory_order_relaxed));
 
     return patch;
+}
+
+junomos::Performance JunoMosProcessor::readPerformance() const noexcept
+{
+    auto value = [this] (size_t index) { return playingValues[index]->load (std::memory_order_relaxed); };
+
+    junomos::Performance playing;
+    playing.hold = value (0) >= 0.5f;
+    playing.arpeggio = value (1) >= 0.5f;
+
+    const int mode = juce::roundToInt (value (2));
+    playing.arpMode = mode == 0 ? junomos::ArpMode::up
+                                : (mode == 1 ? junomos::ArpMode::upAndDown : junomos::ArpMode::down);
+    playing.arpRange = juce::roundToInt (value (3)) + 1;
+    playing.arpRate = static_cast<double> (value (4));
+    return playing;
 }
 
 void JunoMosProcessor::rememberPreset (const juce::String& name, bool factory)
@@ -192,6 +220,7 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     const int numSamples = buffer.getNumSamples();
     keyboard.processNextMidiBuffer (midi, 0, numSamples, true);
     engine.setPatch (readPatch());
+    engine.setPerformance (readPerformance());
 
     const float panelLever = panelBend.load (std::memory_order_relaxed);
     const bool panelButton = panelLfoTrigger.load (std::memory_order_relaxed);
@@ -226,10 +255,16 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         {
             engine.allNotesOff();
         }
+        else if (message.isSustainPedalOn() || message.isSustainPedalOff())
+        {
+            // The sustain pedal is the pedal in the instrument's HOLD jack.
+            engine.setHoldPedal (message.isSustainPedalOn());
+        }
         else if (message.isResetAllControllers())
         {
-            // The wheels go back to rest; the lever and button on the panel
-            // are the user's hand and stay as they are.
+            // The wheels and the pedal go back to rest; the lever and the
+            // buttons on the panel are the user's hand and stay as they are.
+            engine.setHoldPedal (false);
             wheelBend = 0.0f;
             wheelLfoTrigger = false;
             engine.setBend (static_cast<double> (panelLever));

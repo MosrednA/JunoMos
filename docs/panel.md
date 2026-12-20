@@ -16,10 +16,18 @@ Top row, the sound in signal order (brick bands):
 | ENV | A, D, S, R (`envAttack`, `envDecay`, `envSustain`, `envRelease`) |
 | CHORUS | buttons I and II (`chorusI`, `chorusII`); both lit is the third mode, both dark is off |
 
-Bottom row: LFO (RATE `lfoRate`, DELAY TIME `lfoDelay`, TRIG MODE AUTO/MAN `lfoTrigMode`), then
-BENDER (blue band: sensitivity sliders DCO `bendDco` and VCF `bendVcf`, the LFO TRIG button, the
-lever), then the keyboard. LFO sits in the bottom row because the top row with it would need
-about 1400 pixels, or columns too narrow for their lettering.
+Bottom row, in the order of the instrument's own panel: HOLD (blue band: one button, `hold`),
+ARPEGGIO (blue band: ON `arpOn`, MODE UP / U&D / DOWN `arpMode`, RANGE 1 / 2 / 3 `arpRange`,
+RATE `arpRate`), LFO (RATE `lfoRate`, DELAY TIME `lfoDelay`, TRIG MODE AUTO/MAN `lfoTrigMode`),
+then BENDER (blue band: sensitivity sliders DCO `bendDco` and VCF `bendVcf`, the LFO TRIG
+button, the lever), then the keyboard: three octaves and a C, scrolling over six. LFO sits in
+the bottom row because the top row with it would need about 1400 pixels, or columns too narrow
+for their lettering.
+
+The blue bands are for playing, the brick ones for the sound. HOLD and the arpeggio are
+parameters, so a host saves and automates them, but a preset does not touch them (see
+`docs/arpeggio-and-hold.md`). With HOLD on, a chord can be clicked together on the keyboard
+with the mouse.
 
 The lever and the LFO TRIG button are not parameters. The lever writes -1 to 1 to
 `JunoMosProcessor::panelBend` and springs back to 0; the button holds

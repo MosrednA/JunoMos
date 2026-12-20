@@ -37,7 +37,7 @@ namespace
 
     constexpr int feltHeight = 4;         // the strip above the keys
     constexpr int visibleWhiteKeys = 22;  // three octaves and a C
-    constexpr int lowestKey = 24;         // the keyboard scrolls over C1 to C7
+    constexpr int lowestKey = 24;         // the keyboard scrolls over six octaves
     constexpr int highestKey = 96;
     constexpr int firstVisibleKey = 36;
     constexpr float blackKeyLength = 0.62f; // of a white key
@@ -139,7 +139,17 @@ int JunoMosEditor::buildSoundRow (int left, int top)
 
 void JunoMosEditor::buildPlayRow (int left, int top, int right)
 {
-    auto lfo = open ("LFO", panel::colour::bandSound, left, top);
+    // In the order of the instrument's own panel: HOLD, ARPEGGIO, LFO.
+    auto hold = open ("HOLD", panel::colour::bandPlay, left, top);
+    addToggle (hold, "hold", {}, panel::Glyph::none, panel::colour::buttonIvory);
+
+    auto arpeggio = open ("ARPEGGIO", panel::colour::bandPlay, close (hold) + sectionGap, top);
+    addToggle (arpeggio, "arpOn", "ON", panel::Glyph::none, panel::colour::buttonAmber);
+    addSwitch (arpeggio, "arpMode", "MODE", { { "UP" }, { "U&D" }, { "DOWN" } });
+    addSwitch (arpeggio, "arpRange", "RANGE", { { "1" }, { "2" }, { "3" } });
+    addFader (arpeggio, "arpRate", "RATE");
+
+    auto lfo = open ("LFO", panel::colour::bandSound, close (arpeggio) + sectionGap, top);
     addFader (lfo, "lfoRate", "RATE");
     addFader (lfo, "lfoDelay", "DELAY\nTIME");
     addSwitch (lfo, "lfoTrigMode", "TRIG\nMODE", { { "AUTO" }, { "MAN" } });
@@ -162,13 +172,17 @@ void JunoMosEditor::buildPlayRow (int left, int top, int right)
     const int keysLeft = close (bender) + sectionGap;
     const juce::Rectangle<int> keyboard (keysLeft, top, right - keysLeft, rowHeight);
     keys.setAvailableRange (lowestKey, highestKey);
-    keys.setKeyWidth (static_cast<float> (keyboard.getWidth()) / static_cast<float> (visibleWhiteKeys));
+
+    // Half a pixel wider than an exact fit. With an exact fit the keyboard
+    // looks for the last key it may start on at the very edge between two
+    // keys, can miss both through rounding, and then jumps to its lowest key.
+    keys.setKeyWidth ((static_cast<float> (keyboard.getWidth()) + 0.5f) / static_cast<float> (visibleWhiteKeys));
     keys.setBlackNoteLengthProportion (blackKeyLength);
     keys.setColour (juce::KeyboardComponentBase::upDownButtonBackgroundColourId, panel::colour::section);
     keys.setColour (juce::KeyboardComponentBase::upDownButtonArrowColourId, panel::colour::lettering);
-    keys.setLowestVisibleKey (firstVisibleKey);
     keys.setBounds (keyboard.withTrimmedTop (feltHeight));
     addAndMakeVisible (keys);
+    keys.setLowestVisibleKey (firstVisibleKey);
 }
 
 JunoMosEditor::OpenSection JunoMosEditor::open (const juce::String& title, juce::Colour band, int left, int top) const

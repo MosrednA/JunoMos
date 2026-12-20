@@ -36,6 +36,13 @@ namespace parameterId
     inline constexpr auto chorusII = "chorusII";
     inline constexpr auto bendDco = "bendDco";
     inline constexpr auto bendVcf = "bendVcf";
+
+    // For playing; not part of a preset.
+    inline constexpr auto hold = "hold";
+    inline constexpr auto arpOn = "arpOn";
+    inline constexpr auto arpMode = "arpMode";
+    inline constexpr auto arpRange = "arpRange";
+    inline constexpr auto arpRate = "arpRate";
 }
 
 /** One control of the panel: where its parameter sits in a patch. Values are
@@ -50,5 +57,7 @@ struct PanelParameter
     void (*set) (junomos::Patch&, float) noexcept;
 };
 
-/** Every control of the panel, in the order the parameters were added. */
+/** Every control that belongs to a patch, in the order the parameters were
+    added. HOLD and the arpeggio are not among them: they are for playing,
+    and a preset leaves them alone. */
 std::span<const PanelParameter> panelParameters() noexcept;

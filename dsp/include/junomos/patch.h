@@ -35,6 +35,29 @@ enum class LfoTrigger
     manual
 };
 
+enum class ArpMode
+{
+    up,
+    upAndDown,
+    down
+};
+
+/** What the hands set while playing: HOLD and the arpeggio. They are not
+    part of a patch. The instrument's CPU reads these switches apart from the
+    programmable ones (Service Notes p. 14, table 1), and choosing another
+    patch should not stop an arpeggio. */
+struct Performance
+{
+    bool hold = false;
+
+    bool arpeggio = false;
+    ArpMode arpMode = ArpMode::up;
+
+    /** 1 to 3 octaves. */
+    int arpRange = 1;
+    double arpRate = 5.0;
+};
+
 /** The front panel and the bender panel. Sliders run from 0 to 10 as they
     are printed. */
 struct Patch

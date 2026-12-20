@@ -1,5 +1,6 @@
 #pragma once
 
+#include "junomos/arpeggio.h"
 #include "junomos/chorus.h"
 #include "junomos/decimator.h"
 #include "junomos/lfo.h"
@@ -33,8 +34,18 @@ public:
 
     void setPatch (const Patch&) noexcept;
 
+    /** HOLD and the arpeggio. */
+    void setPerformance (const Performance&) noexcept;
+
+    /** The pedal in the HOLD jack: the same as the HOLD button. */
+    void setHoldPedal (bool down) noexcept;
+
+    /** A key of the keyboard going down and up, 0 to 127. What sounds also
+        depends on HOLD and the arpeggio. */
     void noteOn (int note) noexcept;
     void noteOff (int note) noexcept;
+
+    /** Lets every note go, held and arpeggiated ones too. */
     void allNotesOff() noexcept;
 
     /** Silence at once: every voice stopped, releasing ones too, and nothing
@@ -85,6 +96,9 @@ private:
 
     void renderPiece() noexcept;
     void readPatch() noexcept;
+    void followPerformance() noexcept;
+    void startVoice (int note) noexcept;
+    void releaseVoice (int note) noexcept;
     double envelopeCoefficient (double seconds, double timeConstants) const noexcept;
 
     double hostRate = 48000.0;
@@ -95,6 +109,19 @@ private:
     std::array<Voice, voiceCount> voices;
     int nextChannel = 0;
     std::uint64_t noteCounter = 0;
+
+    /** The keys that are down, and the keys that count: those and the ones
+        HOLD keeps. */
+    Arpeggiator::Keys keysDown;
+    Arpeggiator::Keys keysKept;
+
+    Performance performance;
+    bool holdPedal = false;
+
+    /** HOLD and the arpeggio as the last piece had them. */
+    bool holding = false;
+    bool arpeggiating = false;
+    Arpeggiator arpeggiator;
 
     Patch patch;
     VoiceControl control;

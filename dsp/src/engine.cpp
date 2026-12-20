@@ -67,6 +67,13 @@ void Engine::prepare (double sampleRate)
     noteCounter = 0;
     noiseSource = Random (0xC0FFEEu);
 
+    keysDown.reset();
+    keysKept.reset();
+    holdPedal = false;
+    holding = false;
+    arpeggiating = false;
+    arpeggiator.reset();
+
     control = {};
     control.sampleRate = voiceRate;
     control.vcaCoefficient = 1.0 - std::exp (-1.0 / (12.0e3 * 0.22e-6 * voiceRate));
@@ -93,6 +100,16 @@ void Engine::prepare (double sampleRate)
 void Engine::setPatch (const Patch& newPatch) noexcept
 {
     patch = newPatch;
+}
+
+void Engine::setPerformance (const Performance& newPerformance) noexcept
+{
+    performance = newPerformance;
+}
+
+void Engine::setHoldPedal (bool down) noexcept
+{
+    holdPedal = down;
 }
 
 void Engine::setBend (double lever) noexcept
@@ -161,6 +178,103 @@ void Engine::readPatch() noexcept
 
 void Engine::noteOn (int note) noexcept
 {
+    if (note < 0 || note >= Arpeggiator::keyCount)
+        return;
+
+    // With HOLD on, a key played after all were let go starts a new
+    // arpeggio rather than joining the one that is kept. How the instrument
+    // does this is not in the notes; it is how a held arpeggio is expected
+    // to follow the hands.
+    if (holding && arpeggiating && keysDown.none())
+    {
+        keysKept.reset();
+
+        if (const int sounding = arpeggiator.stop(); sounding >= 0)
+            releaseVoice (sounding);
+    }
+
+    keysDown.set (static_cast<size_t> (note));
+    keysKept.set (static_cast<size_t> (note));
+
+    if (! arpeggiating)
+        startVoice (note);
+}
+
+void Engine::noteOff (int note) noexcept
+{
+    if (note < 0 || note >= Arpeggiator::keyCount)
+        return;
+
+    keysDown.reset (static_cast<size_t> (note));
+
+    if (holding)
+        return;
+
+    keysKept.reset (static_cast<size_t> (note));
+
+    if (! arpeggiating)
+        releaseVoice (note);
+}
+
+void Engine::followPerformance() noexcept
+{
+    const bool hold = performance.hold || holdPedal;
+
+    if (holding && ! hold)
+    {
+        // Let go of what only HOLD was keeping.
+        for (int note = 0; note < Arpeggiator::keyCount; ++note)
+        {
+            const auto key = static_cast<size_t> (note);
+
+            if (keysKept[key] && ! keysDown[key])
+            {
+                keysKept.reset (key);
+
+                if (! arpeggiating)
+                    releaseVoice (note);
+            }
+        }
+    }
+
+    holding = hold;
+
+    if (performance.arpeggio != arpeggiating)
+    {
+        arpeggiating = performance.arpeggio;
+
+        // Switched on, the chord makes way for the arpeggio; switched off,
+        // the keys that count sound together again.
+        if (const int sounding = arpeggiator.stop(); sounding >= 0)
+            releaseVoice (sounding);
+
+        for (int note = 0; note < Arpeggiator::keyCount; ++note)
+        {
+            if (keysKept[static_cast<size_t> (note)])
+            {
+                if (arpeggiating)
+                    releaseVoice (note);
+                else
+                    startVoice (note);
+            }
+        }
+    }
+
+    if (arpeggiating)
+    {
+        const auto step = arpeggiator.advance (pieceLength / hostRate, Arpeggiator::rateHz (performance.arpRate),
+                                               keysKept, performance.arpMode, performance.arpRange);
+
+        if (step.stop >= 0)
+            releaseVoice (step.stop);
+
+        if (step.start >= 0)
+            startVoice (step.start);
+    }
+}
+
+void Engine::startVoice (int note) noexcept
+{
     ++noteCounter;
 
     // The LFO delay starts over when a key goes down with none held: it
@@ -198,7 +312,7 @@ void Engine::noteOn (int note) noexcept
     oldest->noteOn (note, noteCounter);
 }
 
-void Engine::noteOff (int note) noexcept
+void Engine::releaseVoice (int note) noexcept
 {
     for (auto& voice : voices)
         if (voice.held() && voice.note() == note)
@@ -207,6 +321,10 @@ void Engine::noteOff (int note) noexcept
 
 void Engine::allNotesOff() noexcept
 {
+    keysDown.reset();
+    keysKept.reset();
+    arpeggiator.reset();
+
     for (auto& voice : voices)
         if (voice.held())
             voice.noteOff();
@@ -214,6 +332,10 @@ void Engine::allNotesOff() noexcept
 
 void Engine::allSoundOff() noexcept
 {
+    keysDown.reset();
+    keysKept.reset();
+    arpeggiator.reset();
+
     for (auto& voice : voices)
         voice.silence();
 
@@ -271,6 +393,7 @@ void Engine::process (float* left, float* right, int numSamples) noexcept
 
 void Engine::renderPiece() noexcept
 {
+    followPerformance();
     readPatch();
 
     const std::array<Smoothed*, 16> smoothed { &sawLevel, &pulseLevel, &subLevel, &noiseLevel, &pwmDepth,

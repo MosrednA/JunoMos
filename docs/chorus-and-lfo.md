@@ -106,10 +106,10 @@ overshoot on huge chords is acceptable, this is the one number to change.
 
 ## MIDI
 
-Besides notes: the pitch wheel is the bender lever and the modulation wheel past half way holds
-LFO TRIG. All Sound Off (controller 120) silences everything at once, releasing notes and the
+Besides notes: the pitch wheel is the bender lever, the modulation wheel past half way holds
+LFO TRIG, and the sustain pedal (controller 64) is the pedal in the HOLD jack. All Sound Off (controller 120) silences everything at once, releasing notes and the
 chorus lines included; All Notes Off (123) lets the notes go with their release. Reset All
-Controllers (121) puts both wheels back at rest. Velocity is ignored, as the instrument has
+Controllers (121) puts both wheels back at rest and lets the pedal go. Velocity is ignored, as the instrument has
 none. The plugin reports a tail that follows RELEASE: 31 s with the slider at 10.
 
 ## Bender
