@@ -5,18 +5,23 @@
 #include "ui/Fader.h"
 #include "ui/Glyphs.h"
 #include "ui/LedButton.h"
+#include "ui/PresetBrowser.h"
+#include "ui/PresetStrip.h"
 #include "ui/SlideSwitch.h"
 
 /** The front panel. The top row is the sound, in the order the signal takes:
     DCO, HPF, VCF, VCA, ENV, CHORUS. The bottom row is LFO, the bender and a
-    keyboard. It has one size; docs/panel.md describes the arrangement. */
-class JunoMosEditor : public juce::AudioProcessorEditor
+    keyboard. The title bar names the preset in use; its browser opens over
+    the top row. It has one size; docs/panel.md describes the arrangement. */
+class JunoMosEditor : public juce::AudioProcessorEditor,
+                      private juce::Timer
 {
 public:
     explicit JunoMosEditor (JunoMosProcessor&);
     ~JunoMosEditor() override;
 
     void paint (juce::Graphics&) override;
+    bool keyPressed (const juce::KeyPress&) override;
 
 private:
     /** A group of controls under a coloured band with its name. */
@@ -61,7 +66,10 @@ private:
     void addToggle (OpenSection&, const char* parameterId, const juce::String& caption, panel::Glyph, juce::Colour cap);
     void link (const panel::Fader&, const panel::SlideSwitch&, int rowTop);
 
-    void paintSection (juce::Graphics&, const Section&) const;
+    /** Shows the preset in use, which the host may have changed. */
+    void timerCallback() override;
+    void showPreset();
+
     void paintCaption (juce::Graphics&, const Caption&) const;
 
     JunoMosProcessor& synth;
@@ -77,4 +85,8 @@ private:
     juce::MidiKeyboardComponent keys;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> sliderAttachments;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> buttonAttachments;
+
+    // The presets: the strip in the title bar and the browser over the top row.
+    panel::PresetStrip strip;
+    panel::PresetBrowser browser;
 };

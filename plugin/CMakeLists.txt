@@ -33,6 +33,12 @@ target_sources(JunoMos PRIVATE
     ui/Glyphs.h
     ui/LedButton.cpp
     ui/LedButton.h
+    ui/PresetBrowser.cpp
+    ui/PresetBrowser.h
+    ui/PresetStrip.cpp
+    ui/PresetStrip.h
+    ui/PresetWidgets.cpp
+    ui/PresetWidgets.h
     ui/SlideSwitch.cpp
     ui/SlideSwitch.h
     ui/Style.h

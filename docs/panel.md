@@ -1,7 +1,7 @@
 # The panel
 
 The editor (`plugin/Editor.*`, controls in `plugin/ui/`) is a fixed 1228 x 536 window drawn with
-vectors only: no images, no extra fonts. It shows the parameters that exist and nothing else.
+vectors only: no images, no extra fonts. It shows the parameters that exist, and the presets.
 
 ## Arrangement
 
@@ -37,14 +37,87 @@ The lever and the LFO TRIG button are not parameters. The lever writes -1 to 1 t
 - A fader must be added to the editor before it gets its bounds, otherwise it is laid out with
   the default look and the cap no longer lines up with the printed scale.
 
+## Presets
+
+The title bar holds the preset strip (`ui/PresetStrip`): a display with the name of the preset in
+use, a key to either side that steps to the one before and after, and SAVE. The display shows
+EDITED once a control has moved away from the preset, and UNSAVED when no preset has that name
+(it was deleted, or the host restored a project made on another computer). Clicking the display
+opens and closes the browser.
+
+The browser (`ui/PresetBrowser`) lies over the top row and leaves the bottom row free, so the
+keyboard stays playable while trying presets. From left to right:
+
+- **Filter.** ALL, FACTORY or USER, and the twelve tags as chips. Several tags narrow the list to
+  the presets that have all of them. CLEAR FILTER appears as soon as anything is set; the count
+  below says how many are left.
+- **List.** Name, a USER plate on the user's own, the tags. One click loads; the preset in use
+  has the brick bar. The up and down arrow keys step through the list.
+- **The preset in use**, with SAVE (over the user's preset in use, no question asked), SAVE AS
+  (a name, proposed as the next free one, and tags; a name that is already one of the user's
+  presets is asked about first), EDIT (name and tags of a user preset; the sound is not touched)
+  and DELETE (asked about first; the file goes to the recycle bin). For a factory preset SAVE,
+  EDIT and DELETE are switched off and a line says to use SAVE AS. What the library refuses is
+  shown in red in its own words.
+
+Escape, CLOSE in the band and a second click on the display close it; Escape leaves a question
+first. While a name or a question is open the list and the filter are dimmed and do nothing: a
+click there would load another preset over the panel that is being saved.
+
+Choices that are easy to get wrong when changing this:
+
+- SAVE in the title bar saves over a user preset straight away. On a factory preset, or an
+  unsaved panel, it opens the browser at SAVE AS, because a name is needed.
+- The keys in the title bar step through the list as filtered while the browser is open, and
+  through all presets while it is closed. They go round at the ends.
+- After a delete the panel keeps its sound and counts as unsaved; nothing else is loaded.
+- After SAVE AS or EDIT the filter is cleared when it would hide the preset just saved.
+- The editor asks the processor ten times a second which preset is in use and whether the panel
+  still matches it (`JunoMosEditor::showPreset`), which is how a change by the host is followed.
+- `PresetBrowser` keeps copies of names and tags (`Entry`), never pointers into the library:
+  those are gone after every save, edit, delete and refresh. It reads the folder again each time
+  it opens.
+- The buttons do not take the keyboard focus (`leaveKeyboardFocusAlone`), so the keyboard below
+  or the name being typed keeps it. Keys nobody wanted reach `JunoMosEditor::keyPressed`, which
+  hands them to the open browser.
+- `ui/PresetWidgets` has the parts: `CapButton` (a key cap with a word or an arrow), `Chip` and
+  `TagChips`. `Style.h` has `drawSection`, which the editor's sections and the browser share.
+
 ## Look at it
 
-`JunoMos_snapshot` renders the panel to a PNG without a host. Values are in the parameter's own
-unit: 0 to 10 for a slider, 0 or 1 for a button, the index of the choice for a switch.
+`JunoMos_snapshot` renders the panel to a PNG without a host, after carrying out the steps it is
+given, in order and 150 ms apart:
+
+| Step | What it does |
+| --- | --- |
+| `id=value` | Sets a parameter, in its own unit: 0 to 10 for a slider, 0 or 1 for a button, the index of the choice for a switch. |
+| `--load <name>` | Loads a preset behind the editor's back, as a host restoring its state does. |
+| `--click <id>` | Clicks the button with that component id. It fails when the button is not shown or is switched off. |
+| `--type <text>` | Writes into the name field of SAVE AS or EDIT. |
+| `--key <name>` | Presses `up`, `down`, `return` or `escape`. |
+| `--ids` | Prints the preset in use and every id that can be clicked at that moment. |
+
+The optional number after the file is the scale (2 for a closer look). `--presets <folder>`
+keeps the user's presets in that folder; without it they are in a temporary folder that is
+thrown away afterwards, so the tool never touches Documents\JunoMos\Presets.
 
 ```powershell
 build\plugin\Release\JunoMos_snapshot.exe renders\panel.png
 build\plugin\Release\JunoMos_snapshot.exe renders\panel-changed.png 2 dcoPulse=1 chorusII=1 vcfFreq=8.2 vcaMode=1
+build\plugin\Release\JunoMos_snapshot.exe renders\browser.png 2 --click presetDisplay --click filterTag:Pad --click "preset:Warm Pad"
+build\plugin\Release\JunoMos_snapshot.exe renders\save-as.png 1 --presets renders\presets --click presetSave --type "My Saw" --click formTag:Lead --key return --ids
 ```
 
-The optional number is the scale (2 for a closer look).
+The ids: `presetPrevious`, `presetDisplay`, `presetNext`, `presetSave` in the title bar;
+`browserClose`, `showAll`, `showFactory`, `showUser`, `filterTag:<Tag>`, `filterClear`,
+`preset:<name>` for a line of the list that is in view, `actionSave`, `actionSaveAs`,
+`actionEdit`, `actionDelete`; and while a name or a question is open `presetName`,
+`formTag:<Tag>`, `questionCancel`, `questionConfirm`. A tag is written as the library names it
+(`Pad`, `FX`, `Motion`).
+
+A preset file needs no more than a name to be listed, which makes a folder of test presets
+quick to write:
+
+```xml
+<JunoMosPreset version="1" name="Tape Bass" tags="Bass,Warm"/>
+```
