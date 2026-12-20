@@ -1,26 +1,298 @@
 #include "Editor.h"
 
+#include "ui/Style.h"
+
 namespace
 {
-    constexpr int keyboardHeight = 80;
+    // The window, in pixels. Everything is placed once: the panel has one size.
+    constexpr int cheekWidth = 8;    // wood at both ends
+    constexpr int sideMargin = 18;   // from the window's side to the sections, cheek included
+    constexpr int edge = 12;         // above the title and below the bottom row
+    constexpr int titleHeight = 40;
+    constexpr int sectionGap = 6;
+    constexpr int rowGap = 10;
+
+    // One row of sections, measured from its top.
+    constexpr int bandHeight = 20;
+    constexpr int captionTop = bandHeight + 6;
+    constexpr int captionHeight = 28; // two lines of lettering
+    constexpr int controlTop = captionTop + captionHeight + 4;
+    constexpr int controlHeight = 160;
+    constexpr int footHeight = 3;
+    constexpr int rowHeight = controlTop + controlHeight + 10 + footHeight;
+
+    constexpr int sectionPadding = 8;
+    constexpr int faderWidth = 46;
+    constexpr int switchWidth = 54;
+    constexpr int buttonWidth = 40;
+    constexpr int buttonHeight = 56;
+    constexpr int buttonCaptionHeight = 14;
+    constexpr int leverWidth = 120;
+    constexpr int leverHeight = 46;
+
+    constexpr int captionLine = 11;
+    constexpr float captionSize = 10.5f;
+    constexpr float glyphWidth = 18.0f;
+    constexpr float glyphHeight = 10.0f;
+
+    constexpr int feltHeight = 4;         // the strip above the keys
+    constexpr int visibleWhiteKeys = 22;  // three octaves and a C
+    constexpr int lowestKey = 24;         // the keyboard scrolls over C1 to C7
+    constexpr int highestKey = 96;
+    constexpr int firstVisibleKey = 36;
+    constexpr float blackKeyLength = 0.62f; // of a white key
 }
 
-JunoMosEditor::JunoMosEditor (JunoMosProcessor& processor)
-    : juce::AudioProcessorEditor (processor),
-      parameters (processor),
-      keys (processor.keyboard, juce::MidiKeyboardComponent::horizontalKeyboard)
+JunoMosEditor::JunoMosEditor (JunoMosProcessor& owner)
+    : juce::AudioProcessorEditor (owner),
+      synth (owner),
+      keys (owner.keyboard, juce::MidiKeyboardComponent::horizontalKeyboard)
 {
-    keys.setAvailableRange (24, 96);
-    keys.setLowestVisibleKey (36);
+    setLookAndFeel (&look);
 
-    addAndMakeVisible (parameters);
+    const int soundTop = edge + titleHeight;
+    const int playTop = soundTop + rowHeight + rowGap;
+    const int right = buildSoundRow (sideMargin, soundTop);
+    buildPlayRow (sideMargin, playTop, right);
+
+    setSize (right + sideMargin, playTop + rowHeight + edge);
+}
+
+JunoMosEditor::~JunoMosEditor()
+{
+    synth.panelLfoTrigger.store (false);
+    setLookAndFeel (nullptr);
+}
+
+int JunoMosEditor::buildSoundRow (int left, int top)
+{
+    using panel::Glyph;
+    const auto band = panel::colour::bandSound;
+
+    auto dco = open ("DCO", band, left, top);
+    addSwitch (dco, "dcoRange", "RANGE", { { "16'" }, { "8'" }, { "4'" } });
+    addFader (dco, "dcoLfo", "LFO");
+    const auto& pwm = addFader (dco, "dcoPwm", "PWM");
+    link (pwm, addSwitch (dco, "dcoPwmMode", {}, { { "LFO" }, { "MAN" }, { "ENV" } }), top);
+    addToggle (dco, "dcoPulse", {}, Glyph::pulse, panel::colour::buttonIvory);
+    addToggle (dco, "dcoSaw", {}, Glyph::sawtooth, panel::colour::buttonIvory);
+    addFader (dco, "dcoSub", "SUB\nOSC");
+    addFader (dco, "dcoNoise", "NOISE");
+
+    auto hpf = open ("HPF", band, close (dco) + sectionGap, top);
+    addFader (hpf, "hpfFreq", "FREQ", panel::Fader::zeroToThree);
+
+    auto vcf = open ("VCF", band, close (hpf) + sectionGap, top);
+    addFader (vcf, "vcfFreq", "FREQ");
+    addFader (vcf, "vcfRes", "RES");
+    const auto& polarity = addSwitch (vcf, "vcfPolarity", {}, { { {}, Glyph::envelopeNormal }, { {}, Glyph::envelopeInverted } });
+    link (addFader (vcf, "vcfEnv", "ENV"), polarity, top);
+    addFader (vcf, "vcfLfo", "LFO");
+    addFader (vcf, "vcfKybd", "KYBD");
+
+    auto vca = open ("VCA", band, close (vcf) + sectionGap, top);
+    addSwitch (vca, "vcaMode", {}, { { "ENV" }, { "GATE" } });
+    addFader (vca, "vcaLevel", "LEVEL");
+
+    auto env = open ("ENV", band, close (vca) + sectionGap, top);
+    addFader (env, "envAttack", "A");
+    addFader (env, "envDecay", "D");
+    addFader (env, "envSustain", "S");
+    addFader (env, "envRelease", "R");
+
+    auto chorus = open ("CHORUS", band, close (env) + sectionGap, top);
+    addToggle (chorus, "chorusI", "I", Glyph::none, panel::colour::buttonAmber);
+    addToggle (chorus, "chorusII", "II", Glyph::none, panel::colour::buttonOrange);
+
+    return close (chorus);
+}
+
+void JunoMosEditor::buildPlayRow (int left, int top, int right)
+{
+    auto lfo = open ("LFO", panel::colour::bandSound, left, top);
+    addFader (lfo, "lfoRate", "RATE");
+    addFader (lfo, "lfoDelay", "DELAY\nTIME");
+    addSwitch (lfo, "lfoTrigMode", "TRIG\nMODE", { { "AUTO" }, { "MAN" } });
+
+    auto bender = open ("BENDER", panel::colour::bandPlay, close (lfo) + sectionGap, top);
+    addFader (bender, "bendDco", "DCO");
+    addFader (bender, "bendVcf", "VCF");
+
+    // The lever at the bottom of its column, the LFO TRIG button above it.
+    auto hand = takeColumn (bender, leverWidth, {});
+    auto lever = std::make_unique<panel::BendLever> (synth.panelBend);
+    lever->setBounds (hand.removeFromBottom (leverHeight + 4).withTrimmedBottom (4));
+    addAndMakeVisible (*lever);
+    controls.push_back (std::move (lever));
+
+    auto& trigger = addButton (hand, "LFO TRIG", panel::Glyph::none, panel::colour::buttonIvory);
+    trigger.setTitle ("LFO Trig");
+    trigger.onStateChange = [this, &trigger] { synth.panelLfoTrigger.store (trigger.isDown()); };
+
+    const int keysLeft = close (bender) + sectionGap;
+    const juce::Rectangle<int> keyboard (keysLeft, top, right - keysLeft, rowHeight);
+    keys.setAvailableRange (lowestKey, highestKey);
+    keys.setKeyWidth (static_cast<float> (keyboard.getWidth()) / static_cast<float> (visibleWhiteKeys));
+    keys.setBlackNoteLengthProportion (blackKeyLength);
+    keys.setColour (juce::KeyboardComponentBase::upDownButtonBackgroundColourId, panel::colour::section);
+    keys.setColour (juce::KeyboardComponentBase::upDownButtonArrowColourId, panel::colour::lettering);
+    keys.setLowestVisibleKey (firstVisibleKey);
+    keys.setBounds (keyboard.withTrimmedTop (feltHeight));
     addAndMakeVisible (keys);
-    setSize (560, 620 + keyboardHeight);
 }
 
-void JunoMosEditor::resized()
+JunoMosEditor::OpenSection JunoMosEditor::open (const juce::String& title, juce::Colour band, int left, int top) const
 {
-    auto area = getLocalBounds();
-    keys.setBounds (area.removeFromBottom (keyboardHeight));
-    parameters.setBounds (area);
+    return { title, band, left, top, left + sectionPadding };
+}
+
+int JunoMosEditor::close (const OpenSection& section)
+{
+    const int right = section.x + sectionPadding;
+    sections.push_back ({ section.title, section.band, { section.left, section.top, right - section.left, rowHeight } });
+    return right;
+}
+
+juce::Rectangle<int> JunoMosEditor::takeColumn (OpenSection& section, int width, const juce::String& caption)
+{
+    if (caption.isNotEmpty())
+        captions.push_back ({ caption, panel::Glyph::none, { section.x, section.top + captionTop, width, captionHeight } });
+
+    const juce::Rectangle<int> controlZone (section.x, section.top + controlTop, width, controlHeight);
+    section.x += width;
+    return controlZone;
+}
+
+panel::Fader& JunoMosEditor::addFader (OpenSection& section, const char* parameterId, const juce::String& caption,
+                                       panel::Fader::Scale scale)
+{
+    auto fader = std::make_unique<panel::Fader> (scale);
+    auto& added = *fader;
+    addAndMakeVisible (added); // first, so that it is laid out with the panel's look
+    added.setBounds (takeColumn (section, faderWidth, caption));
+    added.setPopupDisplayEnabled (true, false, this);
+    controls.push_back (std::move (fader));
+    sliderAttachments.push_back (std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (synth.state, parameterId, added));
+    return added;
+}
+
+panel::SlideSwitch& JunoMosEditor::addSwitch (OpenSection& section, const char* parameterId, const juce::String& caption,
+                                              std::vector<panel::SlideSwitch::Position> positions)
+{
+    auto* parameter = synth.state.getParameter (parameterId);
+    jassert (parameter != nullptr);
+
+    auto slideSwitch = std::make_unique<panel::SlideSwitch> (*parameter, std::move (positions));
+    auto& added = *slideSwitch;
+    added.setBounds (takeColumn (section, switchWidth, caption));
+    addAndMakeVisible (added);
+    controls.push_back (std::move (slideSwitch));
+    return added;
+}
+
+panel::LedButton& JunoMosEditor::addButton (juce::Rectangle<int> zone, const juce::String& caption, panel::Glyph glyph, juce::Colour cap)
+{
+    auto button = std::make_unique<panel::LedButton> (cap);
+    auto& added = *button;
+    added.setBounds (zone.withSizeKeepingCentre (buttonWidth, buttonHeight));
+    addAndMakeVisible (added);
+    controls.push_back (std::move (button));
+
+    captions.push_back ({ caption, glyph, added.getBounds().translated (0, -buttonCaptionHeight - 3).withHeight (buttonCaptionHeight) });
+    return added;
+}
+
+void JunoMosEditor::addToggle (OpenSection& section, const char* parameterId, const juce::String& caption, panel::Glyph glyph, juce::Colour cap)
+{
+    auto& button = addButton (takeColumn (section, buttonWidth, {}), caption, glyph, cap);
+    button.setClickingTogglesState (true);
+    buttonAttachments.push_back (std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (synth.state, parameterId, button));
+    button.setTitle (synth.state.getParameter (parameterId)->getName (64));
+}
+
+void JunoMosEditor::link (const panel::Fader& fader, const panel::SlideSwitch& slideSwitch, int rowTop)
+{
+    // From just above the slider's caption, along the top of the caption
+    // strip, down to the switch.
+    const float rail = static_cast<float> (rowTop + captionTop) + 2.5f;
+    const float captionTip = static_cast<float> (rowTop + captionTop + captionHeight - captionLine) - 3.0f;
+    const float faderX = static_cast<float> (fader.getBounds().getCentreX()) + 0.5f;
+    const auto slot = slideSwitch.slotTop().toFloat();
+
+    links.startNewSubPath (faderX, captionTip);
+    links.lineTo (faderX, rail);
+    links.lineTo (slot.x + 0.5f, rail);
+    links.lineTo (slot.x + 0.5f, slot.y - 4.0f);
+}
+
+void JunoMosEditor::paintSection (juce::Graphics& g, const Section& section) const
+{
+    const auto band = section.bounds.withHeight (bandHeight);
+    const auto foot = section.bounds.withTop (section.bounds.getBottom() - footHeight);
+
+    g.setColour (panel::colour::section);
+    g.fillRect (section.bounds);
+    g.setColour (section.band);
+    g.fillRect (band);
+    g.fillRect (foot);
+
+    g.setColour (panel::colour::frame);
+    g.fillRect (section.bounds.getX(), band.getBottom(), 1, foot.getY() - band.getBottom());
+    g.fillRect (section.bounds.getRight() - 1, band.getBottom(), 1, foot.getY() - band.getBottom());
+
+    g.setColour (panel::colour::lettering);
+    g.setFont (panel::lettering (13.0f).withExtraKerningFactor (0.08f));
+    g.drawText (section.title, band, juce::Justification::centred, false);
+}
+
+void JunoMosEditor::paintCaption (juce::Graphics& g, const Caption& caption) const
+{
+    const auto area = caption.area.toFloat();
+    panel::drawGlyph (g, caption.glyph, { area.getCentreX() - glyphWidth * 0.5f, area.getBottom() - glyphHeight - 1.0f, glyphWidth, glyphHeight });
+
+    const auto lines = juce::StringArray::fromLines (caption.text);
+    auto remaining = caption.area;
+
+    for (int line = lines.size() - 1; line >= 0; --line)
+        g.drawText (lines[line], remaining.removeFromBottom (captionLine).expanded (4, 0), juce::Justification::centred, false);
+}
+
+void JunoMosEditor::paint (juce::Graphics& g)
+{
+    const auto bounds = getLocalBounds();
+
+    g.setGradientFill (juce::ColourGradient::vertical (panel::colour::body.brighter (0.06f), 0.0f,
+                                                       panel::colour::body.darker (0.25f), static_cast<float> (bounds.getHeight())));
+    g.fillRect (bounds);
+
+    for (const auto cheek : { bounds.withWidth (cheekWidth), bounds.withLeft (bounds.getRight() - cheekWidth) })
+    {
+        g.setGradientFill (juce::ColourGradient::vertical (panel::colour::wood, 0.0f,
+                                                           panel::colour::woodDark, static_cast<float> (bounds.getHeight())));
+        g.fillRect (cheek);
+    }
+
+    const auto title = bounds.withHeight (edge + titleHeight).withTrimmedTop (edge - 4).reduced (sideMargin + 2, 0);
+    g.setColour (panel::colour::lettering);
+    g.setFont (panel::lettering (25.0f).withExtraKerningFactor (0.14f));
+    g.drawText ("JunoMos", title, juce::Justification::centredLeft, false);
+    g.setColour (panel::colour::letteringSoft);
+    g.setFont (panel::lettering (10.5f).withExtraKerningFactor (0.2f));
+    g.drawText ("SIX-VOICE POLYPHONIC SYNTHESIZER", title, juce::Justification::centredRight, false);
+
+    for (const auto& section : sections)
+        paintSection (g, section);
+
+    g.setColour (panel::colour::letteringSoft);
+    g.strokePath (links, juce::PathStrokeType (1.0f));
+
+    g.setColour (panel::colour::lettering);
+    g.setFont (panel::lettering (captionSize));
+
+    for (const auto& caption : captions)
+        paintCaption (g, caption);
+
+    // The felt above the keys.
+    g.setColour (panel::colour::bandSound.darker (0.5f));
+    g.fillRect (keys.getBounds().withY (keys.getY() - feltHeight).withHeight (feltHeight));
 }

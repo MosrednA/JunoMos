@@ -21,6 +21,17 @@ target_sources(JunoMos PRIVATE
     Editor.h
     Processor.cpp
     Processor.h
+    ui/BendLever.cpp
+    ui/BendLever.h
+    ui/Fader.cpp
+    ui/Fader.h
+    ui/Glyphs.cpp
+    ui/Glyphs.h
+    ui/LedButton.cpp
+    ui/LedButton.h
+    ui/SlideSwitch.cpp
+    ui/SlideSwitch.h
+    ui/Style.h
 )
 
 target_link_libraries(JunoMos
@@ -37,6 +48,16 @@ target_compile_definitions(JunoMos
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
 )
+
+# Renders the panel to a PNG without a host, so its look can be checked from
+# the command line (docs/panel.md).
+add_executable(JunoMos_snapshot ui/tools/snapshot.cpp)
+target_link_libraries(JunoMos_snapshot PRIVATE JunoMos junomos_dsp)
+target_include_directories(JunoMos_snapshot
+    PRIVATE $<TARGET_PROPERTY:JunoMos,INCLUDE_DIRECTORIES>)
+target_compile_definitions(JunoMos_snapshot
+    PRIVATE $<TARGET_PROPERTY:JunoMos,COMPILE_DEFINITIONS>)
+target_compile_features(JunoMos_snapshot PRIVATE cxx_std_20)
 
 if (BUILD_TESTING AND PLUGINVAL_EXECUTABLE)
     add_test(
