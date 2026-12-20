@@ -6,8 +6,11 @@ is to come close in sound and to keep the panel as simple as the original; moder
 later and stay off the main panel.
 
 Stack: C++20, JUCE 9.0.6 (pinned by commit and hash, the same pin as `C:\Projects\Mos-vst`),
-CMake with the Visual Studio generator, Catch2. Formats: VST3 and Standalone. Personal project;
-"Juno" is Roland's trademark, so it needs another name before it is ever shared.
+CMake with the Visual Studio generator, Catch2. Formats: VST3 and Standalone. Personal project,
+shared with a few friends only (the user's decision, 2026-12-20: "hooguit een paar vrienden,
+verder geen grote doelen of plannen ermee"). "Juno" is Roland's trademark, and the framework is
+licensed under AGPLv3 or its own licence: before it goes further than friends it needs another
+name, which changes the permanent ids below, and a look at that licence.
 
 ## What the user asked for
 
@@ -26,6 +29,7 @@ CMake with the Visual Studio generator, Catch2. Formats: VST3 and Standalone. Pe
 | `dsp/tools/render.cpp` | Offline render to WAV. `--preset N` starts from a factory preset. |
 | `dsp/tools/calibrate.cpp` | Prints what the service procedure would read from the filter. |
 | `plugin` | Processor (parameters, MIDI, state, presets) and the editor; the panel's controls are in `plugin/ui`. `PanelParameters.*` is the one table that says where each parameter sits in a patch; `PresetLibrary.*` reads and writes the user's presets (`Documents/JunoMos/Presets/*.junomospreset`). |
+| `site` | The download page for friends, https://mosredna.eu/scratch/junomos/ (unlisted, no login): `index.html`, the install note that goes into the zip, and `build.ps1`. |
 | `docs/filter.md` | How the filter was read from the notes, modelled and trimmed, and what is still a guess. |
 | `docs/chorus-and-lfo.md` | The same for the HPF, level VCA, chorus, LFO and bender. |
 | `docs/arpeggio-and-hold.md` | What the notes say about the arpeggio and HOLD, what is assumed, how they run. |
@@ -65,6 +69,17 @@ build-dsp\dsp\Release\junomos_render.exe --out renders\sweep.wav --notes 48 --se
 
 An arpeggio on a song's clock: `--tempo 120 --set arp=1 --set arpclock=4` (the names for
 `--set` are listed when one is wrong).
+
+The download page is not updated by a build. After a change friends should get, build both
+trees, then put the page together (panel snapshot, six demos rendered by the engine, the zip)
+and publish it with the `mos-scratch` skill's script:
+
+```powershell
+pwsh -NoProfile -File site\build.ps1
+node C:/Projects/MosDeploy/scripts/scratch-publish.mjs update junomos C:/Projects/JunoMos/build/site
+```
+
+Preview it first with the `download-page` entry of `.claude/launch.json` (port 8765).
 
 After touching the filter or the levels around it, run `junomos_calibrate.exe` and keep the
 table in `docs/filter.md` true.
