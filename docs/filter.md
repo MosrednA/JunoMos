@@ -1,7 +1,7 @@
 # The filter
 
 Status: current
-Last verified: 2026-12-20
+Last verified: 2026-12-21
 Verified against: `dsp/tests/vcf_tests.cpp`, `dsp/tests/engine_tests.cpp`, `dsp/tools/calibrate.cpp`
 
 The filter is the centre of this instrument's sound, so it is built from the circuit in the
@@ -106,20 +106,33 @@ swing and a different resonance moves the pitch as well.
   resistors, but the loading of the mixer node could not be read exactly from the scan: about
   20 % uncertain. It sets how hard the stages are driven, so it is the first thing to move if
   the filter sounds too clean or too rough.
-- **The cutoff slider's scale** (1.4 octaves per unit). The notes fix FREQ 3 at 248 Hz and say
-  FREQ 3.5 centres a sweep of "40-50 Hz to 4-5 kHz", which allows 1.4 to 2.0.
-- **Resonance slider law.** Taken as linear in the amplifier's current.
-- **Noise level** and the noise at the filter input that starts self-oscillation.
+- **The cutoff slider's scale** (1.6 octaves per unit). The notes fix FREQ 3 at 248 Hz and say
+  FREQ 3.5 centres a sweep of "40-50 Hz to 4-5 kHz", which allows 1.4 to 2.0. It was 1.4 until
+  recordings of an instrument read 1.64 (2026-12-21,
+  [against-the-instrument.md](against-the-instrument.md)); that instrument's sliders were set
+  by hand, so 0.1 either way. ENV followed, from 1.112 to 1.172 octaves a unit, to keep item
+  8-9.
+- **Resonance slider law.** The amplifier's current was taken as straight in the slider. The
+  same recordings show the slider starting slowly: its 2.5 and 5 are the straight law's 0.9
+  and 4.05, and from 7.5 up it is straight (`panel_laws::resonance`). The least certain of the
+  measured laws: the peak's height also depends on where the cutoff sat, which had to be found
+  from the same takes.
+- **The noise at the filter input that starts self-oscillation.** (The level and colour of
+  NOISE are measured now: `levels::noiseAtTen`, `noiseLowPassHz`.)
 - **Pulse and sub oscillator levels** relative to the sawtooth. Item 5-1 trims the VCA so that
   a pulse reads 4 V p-p; it does not say how hard the pulse drives the filter, so the pulse is
-  taken as loud as the sawtooth. The paths are read (CPU board, checked on an enlarged crop on
+  taken as loud as the sawtooth. The recordings agree to 0.4 dB, and gave SUB at 10 its level
+  (0.4 dB under the pulse). The paths are read (CPU board, checked on an enlarged crop on
   2026-12-20 after two reviews disagreed): sawtooth through R37 + R24 (15k + 68k); pulse
   through R28 (39k), a diode (D2) and R25 (56k); sub oscillator from TR4, which chops the SUB
   slider's voltage arriving through R30 (33k), through a diode (D1) and R22 (47k); noise through
   R21 (39k); all into R23 (10k) to ground. The diodes make the pulse and sub levels depend on
   control voltages the scan does not give, so both stay estimates.
-- Not modelled: the chip's own bandwidth, temperature drift, and component spread beyond the
-  fixed per-voice trims in `voice.cpp`.
+- **The top.** The recorded instrument loses 3 dB at 18 kHz against the model's filter wide
+  open. That is one low-pass behind the voices now (`output_circuit::topCornerHz`); whether it
+  is the chip's own bandwidth or the amplifiers behind it is not known.
+- Not modelled: temperature drift, and component spread beyond the fixed per-voice trims in
+  `voice.cpp`.
 
 ## Cost
 

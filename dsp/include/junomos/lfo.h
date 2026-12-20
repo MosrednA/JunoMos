@@ -12,12 +12,14 @@ namespace junomos
     figures of adjustment items 7-1 to 7-4 (printed p. 23-24). */
 namespace lfo_circuit
 {
-    /** Slowest rate of the specification (p. 1); RATE at 10 is trimmed to a
-        45 ms period (item 7-1). The rate voltage reaches the oscillator's
-        amplifier through a plain resistor (R52, 12k), so the rate is taken as
-        linear in the slider. */
-    inline constexpr double slowestHz = 0.3;
-    inline constexpr double fastestHz = 22.0;
+    /** RATE at 10 is trimmed to a 45 ms period (item 7-1); the recorded
+        instrument (see panel_laws.h) reads 22.1 Hz there. Lower down the
+        slider is far from straight: its takes read 0.84 Hz, 3.42 Hz and
+        11.6 Hz at 2.5, 5 and 7.5. At 0 the take shows the pitch creeping
+        towards the top of one cycle by 4 cents a second, which is a cycle
+        in something like half a minute: far below the 0.3 Hz of the
+        specification (p. 1). The 0.03 Hz is an estimate from that creep. */
+    inline constexpr SliderLaw rate { { 0.03, 0.84, 3.42, 11.6, 22.0 } };
 
     /** The oscillator makes a 20 V p-p triangle. It enters the delay VCA (a
         BA662) through 100k across 1k: 99 mV peak on a differential pair with
@@ -38,11 +40,16 @@ namespace lfo_circuit
     inline constexpr double manualStart = -1.0 / 6.0;
     inline constexpr double manualRateAtTen = (7.0 / 3.5) / 6.0;
 
-    /** The slider's voltage is divided by 15k over a 560 ohm posistor (R67,
-        R65) onto a transistor pair: 5 V becomes 180 mV, a current ratio of
-        about a thousand between the ends of the slider. Assumes the slider
-        voltage runs from 0 to 5 V. */
-    inline constexpr double delayRange = 1000.0;
+    /** How many times faster than at 10 the ramp runs lower down the
+        slider. On the recorded instrument (see panel_laws.h) the vibrato is
+        half way in after 0.08 s, 0.51 s, 1.31 s and 3.16 s at 2.5, 5, 7.5
+        and 10: 40, 6.2 and 2.4 times faster than at 10. (That instrument
+        opens after 2.7 s at 10; the 2 s item 7-4 trims is kept.) At 0 no
+        delay can be heard. The thousand there is what the circuit gives:
+        the slider's voltage is divided by 15k over a 560 ohm posistor (R67,
+        R65) onto a transistor pair, where 5 V becomes 180 mV, a current
+        ratio of about a thousand. */
+    inline constexpr SliderLaw delaySpeed { { 1000.0, 40.0, 6.2, 2.4, 1.0 } };
 }
 
 /** The LFO at its two taps, both -1 to 1. The triangle leaves the
@@ -63,7 +70,7 @@ public:
 
     static double rateHz (double slider) noexcept
     {
-        return lfo_circuit::slowestHz + (lfo_circuit::fastestHz - lfo_circuit::slowestHz) * slider / 10.0;
+        return lfo_circuit::rate.geometric (slider);
     }
 
     /** Moves on by `seconds`. */
@@ -103,7 +110,7 @@ public:
         told from the schematic; it is taken not to. */
     double advance (double seconds, double delaySlider, bool manual, bool buttonHeld) noexcept
     {
-        const double speed = std::pow (lfo_circuit::delayRange, (10.0 - delaySlider) / 10.0);
+        const double speed = lfo_circuit::delaySpeed.geometric (delaySlider);
         const bool key = keyWentDown;
         const bool pressed = buttonHeld && ! buttonWasHeld;
         keyWentDown = false;

@@ -163,7 +163,7 @@ TEST_CASE ("item 8-7: LFO at 10 sweeps the cutoff from 40-50 Hz to 4-5 kHz", "[e
     Patch patch = testPatch84();
     patch.vcfFreq = 3.5;
     patch.vcfLfo = 10.0;
-    patch.lfoRate = 0.0;
+    patch.lfoRate = 1.7; // a turn in three seconds: two of them in what is read
 
     Engine engine;
     engine.prepare (48000.0);
@@ -254,7 +254,7 @@ TEST_CASE ("channels are handed out in turn and the seventh key takes the first"
     CHECK (engine.channelOf (73) == 4);
 }
 
-TEST_CASE ("item 10: attack at 10 takes three seconds", "[engine][calibration]")
+TEST_CASE ("item 10: attack at 10 takes about three seconds", "[engine][calibration]")
 {
     Patch patch;
     patch.saw = false;
@@ -269,18 +269,31 @@ TEST_CASE ("item 10: attack at 10 takes three seconds", "[engine][calibration]")
     engine.prepare (48000.0);
     engine.setPatch (patch);
     engine.noteOn (60, 1.0);
-    const auto signal = render (engine, 4.0, 48000.0);
+    const auto signal = render (engine, 4.5, 48000.0);
 
-    const double full = peak (signal, 3.5, 3.9, 48000.0);
+    const double full = peak (signal, 3.9, 4.3, 48000.0);
     CHECK (full > 0.04);
 
-    // Bowed like a charging capacitor: well past half way at half time.
-    const double half = peak (signal, 1.45, 1.55, 48000.0) / full;
+    // The recorded instrument goes from 10 % to 90 % in 2.5 s, which puts
+    // the top at 3.4 s. Bowed like a charging capacitor: well past half way
+    // at half time.
+    const double half = peak (signal, 1.63, 1.73, 48000.0) / full;
     CHECK (half > 0.62);
     CHECK (half < 0.76);
 
-    CHECK (peak (signal, 2.7, 2.8, 48000.0) / full < 0.985);
-    CHECK (peak (signal, 3.1, 3.2, 48000.0) / full > 0.995);
+    CHECK (peak (signal, 3.05, 3.15, 48000.0) / full < 0.985);
+    CHECK (peak (signal, 3.45, 3.55, 48000.0) / full > 0.995);
+
+    const auto reaches = [&signal, full] (double part)
+    {
+        for (double at = 0.0; at < 4.0; at += 0.01)
+            if (peak (signal, at, at + 0.01, 48000.0) >= part * full)
+                return at;
+
+        return 4.0;
+    };
+
+    CHECK (std::abs (reaches (0.9) - reaches (0.1) - 2.49) < 0.06);
 }
 
 TEST_CASE ("it is silent before the first note and after the last has died away", "[engine]")
@@ -495,7 +508,7 @@ TEST_CASE ("PWM by the LFO does not wait for the delay or for LFO TRIG", "[engin
     patch.pulse = true;
     patch.pwm = 10.0;
     patch.pwmMode = PwmMode::lfo;
-    patch.lfoRate = 1.0;
+    patch.lfoRate = 4.4; // 2.5 Hz
     patch.dcoLfo = 10.0;
     patch.vcfFreq = 10.0;
     patch.vcfRes = 0.0;
@@ -572,8 +585,8 @@ TEST_CASE ("all sound off is silence at once, also for notes that were dying awa
 
 TEST_CASE ("a released note is gone within the tail the instrument reports", "[engine]")
 {
-    CHECK (Engine::tailSeconds (10.0) > 30.0);
-    CHECK (Engine::tailSeconds (10.0) < 32.0);
+    CHECK (Engine::tailSeconds (10.0) > 56.0);
+    CHECK (Engine::tailSeconds (10.0) < 58.0);
 
     for (const double release : { 0.0, 5.0, 7.0 })
     {

@@ -107,7 +107,7 @@ struct Performance
     are printed. */
 struct Patch
 {
-    double lfoRate = 5.0;
+    double lfoRate = 7.4;
     double lfoDelay = 0.0;
     LfoTrigger lfoTrigger = LfoTrigger::automatic;
 
@@ -123,10 +123,10 @@ struct Patch
     /** 0 to 3, the four positions of the switch. */
     int hpf = 0;
 
-    double vcfFreq = 5.5;
-    double vcfRes = 2.0;
+    double vcfFreq = 5.19;
+    double vcfRes = 3.4;
     EnvelopePolarity vcfPolarity = EnvelopePolarity::normal;
-    double vcfEnv = 4.0;
+    double vcfEnv = 3.8;
     double vcfLfo = 0.0;
     double vcfKybd = 5.0;
 
@@ -134,16 +134,16 @@ struct Patch
     double vcaLevel = 7.0;
 
     double attack = 0.0;
-    double decay = 5.0;
+    double decay = 2.7;
     double sustain = 5.0;
-    double release = 3.0;
+    double release = 1.6;
 
     bool chorusI = false;
     bool chorusII = false;
 
     /** Bender panel: how far the lever moves the pitch (10 is a fifth each
-        way) and the cutoff. */
-    double bendDco = 2.86;
+        way, 6 a whole tone) and the cutoff. */
+    double bendDco = 6.0;
     double bendVcf = 0.0;
 
     // The extras: not on the instrument. With these as they are here the
@@ -175,9 +175,9 @@ struct Patch
         VCA; off, the filter follows ENV as on the instrument. */
     bool filterEnvelope = false;
     double filterAttack = 0.0;
-    double filterDecay = 5.0;
+    double filterDecay = 2.7;
     double filterSustain = 5.0;
-    double filterRelease = 3.0;
+    double filterRelease = 1.6;
 
     /** How hard the mixer drives the filter: 5 is the circuit as read, each
         step up or down 2.4 dB. */

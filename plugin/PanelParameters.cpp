@@ -1,5 +1,7 @@
 #include "PanelParameters.h"
 
+#include "junomos/earlier_laws.h"
+
 #include <array>
 #include <cmath>
 #include <type_traits>
@@ -89,4 +91,12 @@ namespace
 std::span<const PanelParameter> panelParameters() noexcept
 {
     return parameters;
+}
+
+float movedFromFirstLaws (const PanelParameter& parameter, float saved) noexcept
+{
+    // Every control is moved on its own, so one at a time is the whole patch.
+    junomos::Patch first;
+    parameter.set (first, saved);
+    return parameter.get (junomos::fromFirstLaws (first));
 }

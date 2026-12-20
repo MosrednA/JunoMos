@@ -19,7 +19,7 @@ in `Voice::render`, DEPTH and NOISE in `chorus.cpp`.
 | --- | --- | --- |
 | ASSIGN POLY / MONO / UNI | `voiceAssign` | POLY is the instrument: each key its own voice, handed out in turn. MONO plays one voice (channel 0). UNI plays all six on one key. |
 | LEGATO | `legato` | MONO and UNI: a key played while another sounds moves the pitch without starting the envelope again. Off, every key starts it from where it is. Dimmed in POLY. |
-| PORTA | `portamento` | How long the pitch takes to glide to a new key: 0 jumps, 0.1 is 3 ms, 10 is 3 s, exponential like the envelope's sliders and counted to 1 % of the way left. Works in all three modes. |
+| PORTA | `portamento` | How long the pitch takes to glide to a new key: 0 jumps, 0.1 is 3 ms, 10 is 3 s, the same factor for every step of the slider, and counted to 1 % of the way left. Works in all three modes. |
 | DETUNE | `unisonDetune` | UNI: the six voices are spread evenly, the outer two 2.5 cents per step either way (25 cents at 10). Dimmed outside UNI. Default 3. |
 | DRIFT | `drift` | How far the six voices differ, 0 (as the instrument) to 10. See below. |
 

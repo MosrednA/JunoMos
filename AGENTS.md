@@ -25,16 +25,18 @@ the permanent ids below. `README.md` is the front page for whoever finds the rep
 
 | Path | What |
 | --- | --- |
-| `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `lfo.h` LFO and its delay, `output.h` HPF and level VCA, `chorus.*`, `engine.*` six voices, key assignment, hold and the wiring, `arpeggio.h` the arpeggiator, `decimator.*`, `patch.h` the panel and what the hands set while playing, `measure.h` scope and counter for tests. |
+| `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `lfo.h` LFO and its delay, `output.h` HPF and level VCA, `chorus.*`, `engine.*` six voices, key assignment, hold and the wiring, `arpeggio.h` the arpeggiator, `decimator.*`, `patch.h` the panel and what the hands set while playing, `panel_laws.h` what the sliders do along their travel where that was measured on an instrument (`SliderLaw` in `math.h` joins the five measured places), `earlier_laws.*` moves a patch saved with the laws before that to where it sounds the same, `measure.h` scope and counter for tests. |
 | `dsp/include/junomos/presets.h`, `dsp/src/presets.cpp` | The factory presets and the tags. Our own settings of the panel, not the instrument's factory memory. |
 | `dsp/tests` | Catch2 tests, many of them the service procedure's own checks. |
 | `dsp/tools/render.cpp` | Offline render to WAV. `--preset N` starts from a factory preset. |
 | `dsp/tools/calibrate.cpp` | Prints what the service procedure would read from the filter. |
+| `tools/against_instrument.py` | Measures the model against recordings of a JUNO-60, slider by slider (levels, PWM, top and low end, HPF, VCA LEVEL, FREQ, RES, noise, envelope, LFO rate and delay, bender); `docs/against-the-instrument.md` has its output and how to get the recordings. Needs numpy, scipy and soundfile. |
 | `tools/chorus_fit.py` | Reads the chorus (delay over time, the delayed copy's gain per harmonic) out of a recording of one sustained note; how it was used is in `docs/chorus-and-lfo.md`. Needs numpy and scipy. |
 | `plugin` | Processor (parameters, MIDI, state, presets) and the editor; the panel's controls are in `plugin/ui`. `PanelParameters.*` is the one table that says where each parameter sits in a patch; `PresetLibrary.*` reads and writes the user's presets (`Documents/JunoMos/Presets/*.junomospreset`). |
 | `site` | The download page for friends, https://mosredna.eu/scratch/junomos/ (unlisted, no login): `index.html` (with the tags for link previews), the icon, the install note that goes into the zip, the display font for the preview picture, and `build.ps1`. |
 | `docs/filter.md` | How the filter was read from the notes, modelled and trimmed, and what is still a guess. |
 | `docs/chorus-and-lfo.md` | The same for the HPF, level VCA, chorus, LFO and bender. |
+| `docs/against-the-instrument.md` | The model beside recordings of an instrument: what each slider reads on both, what was changed for it (2026-12-21), how earlier patches are moved, and what was measured and left alone. |
 | `docs/arpeggio-and-hold.md` | What the notes say about the arpeggio and HOLD, what is assumed, how they run. |
 | `docs/extras.md` | What the instrument does not have: MONO, UNISON, LEGATO, PORTAMENTO, velocity and aftertouch, and the numbers chosen for them. |
 | `docs/panel.md` | The panel: arrangement, how it is built, how to take a snapshot of it. |
@@ -73,7 +75,15 @@ build-dsp\dsp\Release\junomos_render.exe --out renders\sweep.wav --notes 48 --se
 ```
 
 An arpeggio on a song's clock: `--tempo 120 --set arp=1 --set arpclock=4` (the names for
-`--set` are listed when one is wrong).
+`--set` are listed when one is wrong). `--bend -1` to `1` holds the bender lever.
+
+After a change to a slider's law, a level or the tone, measure against the instrument again
+(the recordings are not in git; `docs/against-the-instrument.md` says where they come from)
+and keep that page's tables true:
+
+```powershell
+python tools/against_instrument.py renders/ref/juno60-recordings
+```
 
 The download page is not updated by a build. After a change friends should get, build both
 trees, then put the page together (panel snapshot, six demos rendered by the engine, the zip)
@@ -112,7 +122,7 @@ Codex was right, Gemini was not).
   from, or says that it is an estimate. Algorithms name their paper or book.
 - Text in the UI is English.
 
-## Where it stands (2026-12-20)
+## Where it stands (2026-12-21)
 
 Done: DSP core with the filter, DCO, envelope, VCA, six voices with cyclic key assignment,
 oversampling; HPF, level VCA and chorus; LFO with delay, PWM modes and bender; tests; render and
@@ -122,10 +132,15 @@ in a grey bottom row, where the on-screen keyboard was until the user had it tak
 mono, unison, legato, portamento, drift; TOUCH: velocity and aftertouch; VCF: drive and ENV 2,
 an envelope of the filter's own; CHORUS: depth and hiss). The chorus is fitted to recordings
 of an instrument (rates, delays per line, level and tone of the delayed copy, hiss) and its
-delay lines clip when driven hard.
+delay lines clip when driven hard. The sliders' courses follow recordings of the same
+instrument since 2026-12-21 (envelope times, LFO rate and delay, VCA LEVEL, FREQ, RES, PWM, DCO
+BEND, the HPF's corners, the noise's colour, the top and the low end); factory presets, preset
+files and sessions from before are moved so they sound the same. The user has not heard that
+change yet, and the move of a session (a preset file was tried) was not tried in a host.
 
-Next, in order: trim by ear with the user (where the chorus's lines clip, levels, the
-presets, the arpeggio's rate scale, the extras); then more extras from `docs/ideas.md` once the
+Next, in order: trim by ear with the user (the new slider laws, where the chorus's lines clip,
+levels, the presets, the arpeggio's rate scale, the extras); what was measured and left alone
+is listed at the end of `docs/against-the-instrument.md`; then more extras from `docs/ideas.md` once the
 user has played it and picked. No delay or reverb: the user has other plugins for those.
 
 ## Gotchas
@@ -147,7 +162,14 @@ user has played it and picked. No delay or reverb: the user has other plugins fo
   caused a thump once.
 - Newton on the filter needs its step control. Compare against `Vcf::solveByBisection` when
   changing the solver; plain Newton lost the note with FREQ and RES both at 10.
-- VCA LEVEL never closes (0.19 at 0): that is the circuit as read, not a bug.
+- VCA LEVEL never closes (0.18 at 0) and goes 5.9 dB above LEVEL 7 at 10, where a large chord
+  is over full scale: that is the instrument as measured, not a bug.
+- A slider's position is saved in presets and sessions, so changing a slider's law changes
+  every saved sound. Do it as on 2026-12-21: raise `panelLaws` (`plugin/PanelParameters.h`),
+  give `earlier_laws.*` the step from the law before, rewrite the factory presets and the
+  defaults in `patch.h` with it, and render all 64 before and after to compare.
+- LFO RATE at 0 is a cycle in half a minute, as on the instrument. A test or render that wants
+  a slow LFO it can see needs about 1.7 (0.3 Hz).
 - PWM by the LFO is fed from before the LFO's delay, so it moves during the delay and with
   TRIG MODE at MAN. That is the schematic, not a bug.
 - CHORUS with I and II both in is a fast, shallow wobble (9.6 Hz, about 21 cents, nearly

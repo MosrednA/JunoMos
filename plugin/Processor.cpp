@@ -8,6 +8,31 @@ namespace
     namespace id = parameterId;
 
     constexpr auto presetNameProperty = "presetName";
+
+    /** Says which laws of the sliders the saved positions belong to (panelLaws). */
+    constexpr auto lawsProperty = "laws";
+
+    /** A session saved by a build with the first laws: every control of the
+        panel is moved to where it gives the same now. The tree is the one
+        the parameters write: a child for each, with its id and its value.
+        What a host has drawn as automation is the host's and stays as it is. */
+    void moveFromFirstLaws (juce::ValueTree& saved)
+    {
+        for (auto child : saved)
+        {
+            if (! child.hasProperty ("id") || ! child.hasProperty ("value"))
+                continue;
+
+            const auto id = child.getProperty ("id").toString();
+
+            for (const auto& parameter : panelParameters())
+                if (id == parameter.id)
+                    child.setProperty ("value",
+                                       movedFromFirstLaws (parameter, std::clamp (static_cast<float> (child.getProperty ("value")),
+                                                                                  parameter.minimum, parameter.maximum)),
+                                       nullptr);
+        }
+    }
     constexpr auto presetFactoryProperty = "presetFactory";
 
     std::unique_ptr<juce::RangedAudioParameter> slider (const char* parameterId, const char* name, float defaultValue)
@@ -379,7 +404,10 @@ juce::AudioProcessorEditor* JunoMosProcessor::createEditor()
 
 void JunoMosProcessor::getStateInformation (juce::MemoryBlock& destination)
 {
-    if (const auto xml = state.copyState().createXml())
+    auto saved = state.copyState();
+    saved.setProperty (lawsProperty, panelLaws, nullptr);
+
+    if (const auto xml = saved.createXml())
         copyXmlToBinary (*xml, destination);
 }
 
@@ -387,8 +415,16 @@ void JunoMosProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     const auto xml = getXmlFromBinary (data, sizeInBytes);
 
-    if (xml != nullptr && xml->hasTagName (state.state.getType()))
-        state.replaceState (juce::ValueTree::fromXml (*xml));
+    if (xml == nullptr || ! xml->hasTagName (state.state.getType()))
+        return;
+
+    auto saved = juce::ValueTree::fromXml (*xml);
+
+    if (static_cast<int> (saved.getProperty (lawsProperty, 1)) < panelLaws)
+        moveFromFirstLaws (saved);
+
+    saved.setProperty (lawsProperty, panelLaws, nullptr);
+    state.replaceState (saved);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

@@ -26,17 +26,27 @@ namespace levels
         the pulse drives the filter. */
     inline constexpr double pulsePeak = 0.30;
 
-    /** An estimate. The sub oscillator's transistor (TR4) chops the voltage
-        of the SUB slider, which arrives through R30 (33k), and the result
-        reaches the mixer through a diode (D1) and R22 (47k). How large that
-        swing is at the mixer could not be worked out from the scan. */
-    inline constexpr double subPeakAtTen = 0.25;
+    /** The sub oscillator's transistor (TR4) chops the voltage of the SUB
+        slider, which arrives through R30 (33k), and the result reaches the
+        mixer through a diode (D1) and R22 (47k). How large that swing is at
+        the mixer could not be worked out from the scan. On the recorded
+        instrument (see panel_laws.h) SUB at 10 on its own is 0.4 dB under
+        the pulse on its own, which is this. */
+    inline constexpr double subPeakAtTen = 0.286;
 
-    /** Standard deviation of the noise at 10 over the oversampled band. The
-        noise reaches the mixer through R21 (39k). Item 6 trims it to
-        4 V p-p on a scope; how wide that noise is cannot be read from the
-        notes, so this is set by ear and may move. */
-    inline constexpr double noiseAtTen = 0.20;
+    /** Standard deviation of the noise at 10 as it reaches the mixer, where
+        it arrives through R21 (39k). Item 6 trims it to 4 V p-p on a scope,
+        which does not say how wide it is. On the recorded instrument NOISE
+        at 10 on its own is 7.8 dB under the pulse on its own (RMS up to
+        22 kHz); this gives that. */
+    inline constexpr double noiseAtTen = 0.137;
+
+    /** The noise is not white. Third-octave levels of the recorded takes
+        fall away from white as one low-pass at 4 kHz does (0.7 dB at 2 kHz,
+        2.7 dB at 4 kHz, 6.9 dB at 8 kHz); below 1 kHz they are level down
+        to 40 Hz. Fitted to those takes; the noise source's own circuit was
+        not read from the notes. */
+    inline constexpr double noiseLowPassHz = 4000.0;
 
     /** The VCA is the same kind of amplifier as the resonance one, behind
         56k + 10k (trimmer at its middle) across 470 ohm. */
@@ -56,12 +66,18 @@ namespace vcf_panel
     inline constexpr double referenceSlider = 3.0;
 
     /** FREQ at 3.5 centres an LFO sweep of 40-50 Hz to 4-5 kHz (patch 87),
-        about 450 Hz: between 1.4 and 2.0 octaves per unit. The lower figure
-        is used; the upper end of the slider is far above hearing either way. */
-    inline constexpr double octavesPerUnit = 1.4;
+        about 450 Hz: between 1.4 and 2.0 octaves per unit. On the recorded
+        instrument (see panel_laws.h) the cutoff reads 63 Hz, 1.30 kHz and
+        18.1 kHz at 2.5, 5 and 7.5: 1.63 octaves per unit, give or take 0.1
+        for sliders set by hand. That instrument sits about an octave under
+        the 248 Hz of the adjustment as a whole, which is its trim and is
+        not followed. With 1.6, FREQ 3.5 is 432 Hz and patch 87 sweeps from
+        43 Hz to 4.3 kHz. */
+    inline constexpr double octavesPerUnit = 1.6;
 
-    /** ENV at 10 with full sustain takes FREQ 0 to 30 kHz (patch 93). */
-    inline constexpr double envelopeOctavesPerUnit = 1.112;
+    /** ENV at 10 with full sustain takes FREQ 0 to 30 kHz (patch 93). FREQ
+        at 0 is 8.9 Hz, 11.72 octaves below that. */
+    inline constexpr double envelopeOctavesPerUnit = 1.172;
 
     /** KYBD at 10 moves the cutoff one octave per octave around C4: 248 Hz
         on C4, 992 Hz on C6 (patch 84 with KYBD at 10). */

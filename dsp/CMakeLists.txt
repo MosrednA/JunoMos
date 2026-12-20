@@ -1,6 +1,7 @@
 add_library(junomos_dsp STATIC
     src/chorus.cpp
     src/decimator.cpp
+    src/earlier_laws.cpp
     src/engine.cpp
     src/presets.cpp
     src/voice.cpp
@@ -27,6 +28,7 @@ if (BUILD_TESTING)
         tests/extras_tests.cpp
         tests/math_tests.cpp
         tests/output_tests.cpp
+        tests/panel_laws_tests.cpp
         tests/preset_tests.cpp
         tests/vcf_tests.cpp
     )

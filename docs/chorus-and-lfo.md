@@ -20,15 +20,19 @@ six voices, summed -> HPF -> level VCA -> +-> left  = direct + delay line 1
 The switch puts one of three capacitors in series, in front of 470k to ground and 33k into the
 VCA: one capacitor, 6 dB per octave.
 
-| Position | Capacitor | Corner |
-| --- | --- | --- |
-| 0 | none (only the 10 uF coupling) | 0.5 Hz |
-| 1 | 0.022 uF | 235 Hz |
-| 2 | 0.01 uF | 516 Hz |
-| 3 | 0.0047 uF | 1098 Hz |
+| Position | Capacitor | Corner from the parts | In the model |
+| --- | --- | --- | --- |
+| 0 | none (only the 10 uF coupling) | 0.5 Hz | 10 Hz |
+| 1 | 0.022 uF | 235 Hz | 250 Hz |
+| 2 | 0.01 uF | 516 Hz | 551 Hz |
+| 3 | 0.0047 uF | 1098 Hz | 1172 Hz |
 
-Assumes the VCA's input is a virtual ground. If it is not, the corners are lower. The 0.5 Hz of
-position 0 is approximate: a second 10 uF (C31) sits in series behind the 33k.
+The parts' corners assume the VCA's input is a virtual ground. Recordings of an instrument
+([against-the-instrument.md](against-the-instrument.md)) read 250, 555 and 1173 Hz: all three
+6.7 % higher, so the model takes the capacitors' ratios at that height. The same recordings
+lose their low end sooner than the coupling capacitors of the notes add up to: a 55 Hz pulse
+sags as one corner at 13.7 Hz would make it. Which part does that is not known; the model puts
+the missing 10 Hz at position 0.
 
 Which position of the switch is the one without a capacitor is taken as 0, the bottom. A
 literal reading of the address legend beside IC5 would swap positions 0 and 1, but the CPU sits
@@ -38,10 +42,14 @@ is how the instrument is known to behave.
 ## Level VCA (p. 5)
 
 VCA LEVEL reaches the uPC1252 as a voltage between +39 mV and -90 mV. Read as a differential
-pair that steers the signal current, that gives a gain of 0.97 at 10, 0.73 at 5 and 0.19 at 0:
-the slider trims the level over 14 dB and never closes. The chorus adjustment agrees in that it
-sends its test signal through with VCA LEVEL at "approx. 0". Guesses: that the slider's voltage
-runs from 0 to 5 V, and the chip's inner circuit.
+pair that steers the signal current, that gave a gain of 0.97 at 10, 0.73 at 5 and 0.19 at 0:
+14 dB, most of it in the lower half. Both that the slider's voltage runs from 0 to 5 V and the
+chip's inner circuit were guesses, and recordings of an instrument
+([against-the-instrument.md](against-the-instrument.md)) say otherwise: 9.2 dB down at 0 and
+10.3 dB up at 10 against the middle, as good as the same number of dB for every unit. The
+model follows that since 2026-12-21: 1.95 dB a unit, with the gain at 7 left where it was
+(0.88), so 0.18 at 0 and 1.73 at 10. The slider still never closes, as the chorus adjustment
+wants when it sends its test signal through with VCA LEVEL at "approx. 0".
 
 ## Chorus (p. 5, oscillator on p. 25)
 
@@ -137,17 +145,22 @@ Guesses and gaps:
 
 ## Output level
 
-`outputScale` in `engine.cpp` (0.155) is set so that the loudest thing the panel does at LEVEL 7
+`outputScale` in `engine.cpp` (0.142) is set so that the loudest thing the panel does at LEVEL 7
 stays under full scale: six low notes with sawtooth, square and sub oscillator through the open
 filter and chorus I peak at 0.97. A review found that chord 3.4 dB over with the earlier 0.26;
-it went from 0.17 to 0.155 when the chorus's delayed copy was measured 1.6 dB louder. One
-sawtooth voice peaks near -27 dBFS, a six-note pad sits around -17 LUFS. If it should be louder and an occasional
-overshoot on huge chords is acceptable, this is the one number to change.
+it went from 0.17 to 0.155 when the chorus's delayed copy was measured 1.6 dB louder, and to
+0.142 when the sub oscillator was measured 1.2 dB louder (2026-12-21). One sawtooth voice peaks
+near -28 dBFS, a six-note pad sits around -18 LUFS. If it should be louder and an occasional
+overshoot on huge chords is acceptable, this is the one number to change. Above LEVEL 7 such a
+chord goes over full scale, by up to 5.6 dB at 10.
 
 ## LFO (p. 23, items 7-1 to 7-4)
 
-- **Rate.** 0.3 Hz (specification) to 22 Hz (item 7-1, 45 ms), taken as linear in the slider
-  because the rate voltage enters through a plain resistor.
+- **Rate.** 22 Hz at 10 (item 7-1, 45 ms). Lower down the slider follows recordings of an
+  instrument ([against-the-instrument.md](against-the-instrument.md)): 0.84 Hz at 2.5, 3.42 Hz
+  at 5, 11.6 Hz at 7.5, and at 0 a cycle in about half a minute, far under the 0.3 Hz of the
+  specification. Until 2026-12-21 it was straight from 0.3 to 22 Hz, because the rate voltage
+  enters through a plain resistor; that put 5.7 Hz at 2.5.
 - **Shape.** A 20 V p-p triangle, rounded by the amplifier that applies the delay (99 mV on a
   differential pair). The notes draw it as a sine.
 - **Two taps.** The pitch and the cutoff get the rounded wave from behind the delay amplifier
@@ -156,9 +169,11 @@ overshoot on huge chords is acceptable, this is the one number to change.
   moving while the vibrato is still held back.
 - **Delay.** One ramp from -12 V to 7 V; the LFO appears at 1 V and is full at 7 V. With DELAY
   TIME at 10 it appears 2 s after a key (item 7-4) and is full at 2.9 s. The ramp starts again
-  only when a key goes down with none held. The slider is taken to span a thousandfold in time
-  (15k over a 560 ohm posistor onto a transistor pair): at 7 the delay is 0.25 s, at 5 it is
-  gone.
+  only when a key goes down with none held. Lower down the slider follows the same recordings:
+  6.2 times shorter at 5 (0.32 s before the vibrato appears), 2.4 times at 7.5, 40 times at
+  2.5. At 0 it is a thousand times shorter, which is what the circuit gives (15k over a 560 ohm
+  posistor onto a transistor pair) and cannot be heard. The recorded instrument takes 2.7 s at
+  10; the 2 s of item 7-4 are kept.
 - **TRIG MODE at MAN.** The LFO only sounds while LFO TRIG is held, fading in over at most 3.5 s
   from the moment the button goes down. Keys do nothing to it there; whether a key restarts
   that fade in the instrument cannot be told from the schematic. In the plugin the modulation
@@ -175,10 +190,12 @@ the sustain pedal (controller 64) is the pedal in the HOLD jack. All Sound Off (
 chorus lines included; All Notes Off (123) lets the notes go with their release. Reset All
 Controllers (121) puts both wheels and aftertouch back at rest and lets the pedal go. Velocity
 and channel aftertouch do nothing until TOUCH is turned up (`docs/extras.md`); the instrument has
-neither. The plugin reports a tail that follows RELEASE: 31 s with the slider at 10.
+neither. The plugin reports a tail that follows RELEASE: 57 s with the slider at 10.
 
 ## Bender
 
-Lever at full with DCO at 10: 700 cents each way (item 3; the model reads within 1 cent). The
-pitch wheel is the lever. How far it moves the cutoff is not in the notes: taken equal to the
+Lever at full with DCO at 10: 700 cents each way (item 3; the model reads within 1 cent). Half
+way up the slider it is far less than half: recordings of an instrument read 124 to 152 cents
+at 5, 0.18 of the full bend, which the model follows with a power of 2.45 (one place measured,
+so the shape in between is a guess). A whole tone is at 6. The pitch wheel is the lever. How far it moves the cutoff is not in the notes: taken equal to the
 LFO's 3.3 octaves at 10.

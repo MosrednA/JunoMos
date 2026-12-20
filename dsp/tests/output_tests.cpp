@@ -107,9 +107,13 @@ TEST_CASE ("the HPF switch gives the corners its three capacitors set", "[output
 {
     using namespace output_circuit;
 
-    CHECK (std::abs (corners[1] - 234.6) < 1.0);
-    CHECK (std::abs (corners[2] - 516.1) < 1.0);
-    CHECK (std::abs (corners[3] - 1098.0) < 2.0);
+    // The capacitors' ratios, at the height the recorded instrument has
+    // them: it reads 250, 555 and 1173 Hz.
+    CHECK (std::abs (corners[1] - 250.0) < 2.0);
+    CHECK (std::abs (corners[2] - 555.0) < 6.0);
+    CHECK (std::abs (corners[3] - 1173.0) < 6.0);
+    CHECK (std::abs (corners[2] / corners[1] - 2.2) < 0.001);
+    CHECK (std::abs (corners[3] / corners[1] - 22.0 / 4.7) < 0.001);
 
     for (int position = 1; position <= 3; ++position)
     {
@@ -121,17 +125,26 @@ TEST_CASE ("the HPF switch gives the corners its three capacitors set", "[output
         CHECK (std::abs (hpfGain (corner * 16.0, corner)) < 0.05);
     }
 
-    // Position 0 leaves the bass alone.
-    CHECK (std::abs (hpfGain (30.0, corners[0])) < 0.01);
+    // Position 0 leaves the notes alone and takes what the recorded
+    // instrument loses under them.
+    CHECK (std::abs (hpfGain (100.0, corners[0])) < 0.1);
+    CHECK (hpfGain (10.0, corners[0]) < -2.5);
 }
 
-TEST_CASE ("VCA LEVEL never closes and is near unity at 10", "[output]")
+TEST_CASE ("VCA LEVEL never closes and gives the same number of dB for every unit", "[output]")
 {
     using namespace output_circuit;
 
-    CHECK (std::abs (levelGain (10.0) - 0.970) < 0.005);
-    CHECK (std::abs (levelGain (5.0) - 0.730) < 0.005);
-    CHECK (std::abs (levelGain (0.0) - 0.185) < 0.005);
+    // The recorded instrument: 9.2 dB down at 0 and 10.3 dB up at 10,
+    // against the middle; 19.5 dB between the stops.
+    const auto decibels = [] (double slider) { return 20.0 * std::log10 (levelGain (slider) / levelGain (5.0)); };
+    CHECK (std::abs (decibels (10.0) - decibels (0.0) - 19.5) < 0.01);
+    CHECK (std::abs (decibels (0.0) + 9.2) < 0.6);
+    CHECK (std::abs (decibels (10.0) - 10.3) < 0.6);
+    CHECK (levelGain (0.0) > 0.15);
+
+    // LEVEL 7 is where it was with the first law.
+    CHECK (std::abs (levelGain (7.0) - 0.88) < 1.0e-9);
 
     for (double slider = 0.0; slider < 10.0; slider += 0.5)
         CHECK (levelGain (slider + 0.5) > levelGain (slider));
@@ -140,7 +153,15 @@ TEST_CASE ("VCA LEVEL never closes and is near unity at 10", "[output]")
 TEST_CASE ("item 7-1: the LFO at 10 has a period of 45 ms and round tips", "[lfo]")
 {
     CHECK (std::abs (1.0 / Lfo::rateHz (10.0) - 0.045) < 0.001);
-    CHECK (std::abs (Lfo::rateHz (0.0) - 0.3) < 1.0e-9);
+
+    // Lower down, what the recorded instrument does.
+    CHECK (std::abs (Lfo::rateHz (2.5) - 0.84) < 1.0e-9);
+    CHECK (std::abs (Lfo::rateHz (5.0) - 3.42) < 1.0e-9);
+    CHECK (std::abs (Lfo::rateHz (7.5) - 11.6) < 1.0e-9);
+    CHECK (Lfo::rateHz (0.0) < 0.05);
+
+    for (double slider = 0.0; slider < 10.0; slider += 0.25)
+        CHECK (Lfo::rateHz (slider + 0.25) > Lfo::rateHz (slider));
 
     Lfo lfo;
     const double step = 1.0 / 6000.0;
@@ -207,6 +228,28 @@ TEST_CASE ("item 7-4: with DELAY TIME at 10 the LFO comes back two seconds after
     delay.keyDown();
     delay.advance (0.004, 0.0, false, false);
     CHECK (delay.advance (0.001, 0.0, false, false) == 1.0);
+}
+
+TEST_CASE ("DELAY TIME half way is a sixth of the delay at 10", "[lfo]")
+{
+    // The recorded instrument: the vibrato is half way in after 0.51 s at 5
+    // and 3.16 s at 10, a factor 6.2.
+    auto opensAfter = [] (double slider)
+    {
+        LfoDelay delay;
+        delay.keyDown();
+        const double step = 0.0005;
+        double at = 0.0;
+
+        while (at < 5.0 && delay.advance (step, slider, false, false) <= 0.0)
+            at += step;
+
+        return at;
+    };
+
+    CHECK (std::abs (opensAfter (10.0) / opensAfter (5.0) - 6.2) < 0.05);
+    CHECK (std::abs (opensAfter (10.0) / opensAfter (7.5) - 2.4) < 0.02);
+    CHECK (std::abs (opensAfter (10.0) / opensAfter (2.5) - 40.0) < 1.0);
 }
 
 TEST_CASE ("with TRIG MODE at MAN the LFO waits for its button", "[lfo]")

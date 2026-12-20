@@ -13,7 +13,9 @@ Corporation.
 ## What is on the panel
 
 The panel stays as simple as the original's. Everything on it works the way the service notes
-describe; where the notes are silent, the docs say what was assumed.
+describe; where the notes are silent, the docs say what was assumed, and the sliders' courses
+were measured on recordings of an instrument
+([docs/against-the-instrument.md](docs/against-the-instrument.md)).
 
 - **DCO**: one oscillator per voice, with sawtooth, pulse (PWM by LFO, by hand or by the
   envelope), sub oscillator and noise, in three ranges.
@@ -103,11 +105,11 @@ With a single-config generator such as Ninja or Unix Makefiles the tools are in
 | --- | --- |
 | `dsp/` | The instrument without a plugin host: filter, oscillator, voices, envelope, LFO, chorus, arpeggio, presets. Tests in `dsp/tests`, many of them the service procedure's own checks. |
 | `plugin/` | The plugin: parameters, MIDI, state, presets, and the panel (`plugin/ui`). |
-| `docs/` | How each part was read from the service notes and modelled, and what is still a guess: [filter](docs/filter.md), [chorus and LFO](docs/chorus-and-lfo.md), [arpeggio and hold](docs/arpeggio-and-hold.md), [extras](docs/extras.md), [panel](docs/panel.md), [ideas for later](docs/ideas.md). |
+| `docs/` | How each part was read from the service notes and modelled, and what is still a guess: [filter](docs/filter.md), [chorus and LFO](docs/chorus-and-lfo.md), [measured against an instrument](docs/against-the-instrument.md), [arpeggio and hold](docs/arpeggio-and-hold.md), [extras](docs/extras.md), [panel](docs/panel.md), [ideas for later](docs/ideas.md). |
 | `site/` | The download page for friends. |
 
-Every constant in the engine names the page or part of the service notes it comes from, or says
-that it is an estimate. The scan of the service notes itself is not in this repository.
+Every constant in the engine names the page or part of the service notes it comes from, or the
+recording it was measured on, or says that it is an estimate. The scan of the service notes itself is not in this repository.
 
 [AGENTS.md](AGENTS.md) has the working notes: how to verify a change, the rules the code keeps,
 and the gotchas.

@@ -11,7 +11,8 @@
 // after another instead of together. --preset <number> starts from a factory
 // preset, counted from 1; a --set after it changes that preset. --velocity
 // <0 to 1> strikes every key that hard (1 if not given); --wheel <0 to 1>
-// turns the modulation wheel.
+// turns the modulation wheel; --bend <-1 to 1> holds the bender lever left
+// or right.
 
 #include "junomos/engine.h"
 #include "junomos/presets.h"
@@ -45,6 +46,7 @@ namespace
         double tempo = 0.0;
         double velocity = 1.0;
         double wheel = 0.0;
+        double bend = 0.0;
         std::vector<int> notes { 60 };
         junomos::Patch patch;
         junomos::Performance performance;
@@ -184,6 +186,7 @@ namespace
             else if (option == "--tempo") job.tempo = std::atof (value.c_str());
             else if (option == "--velocity") job.velocity = std::atof (value.c_str());
             else if (option == "--wheel") job.wheel = std::atof (value.c_str());
+            else if (option == "--bend") job.bend = std::atof (value.c_str());
             else if (option == "--notes")
             {
                 job.notes.clear();
@@ -282,6 +285,7 @@ int main (int argc, char** argv)
     engine.setPatch (job.patch);
     engine.setPerformance (job.performance);
     engine.setModWheel (job.wheel);
+    engine.setBend (job.bend);
 
     constexpr int block = 32;
     const int total = static_cast<int> (job.seconds * job.sampleRate);

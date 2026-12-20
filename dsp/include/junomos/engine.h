@@ -190,6 +190,14 @@ private:
     Chorus chorus;
 
     Random noiseSource { 0xC0FFEEu };
+
+    /** The noise's colour: a low-pass, and what brings its level back. */
+    double noiseLowStep = 1.0, noiseScale = 1.0;
+    double noiseLow = 0.0;
+
+    /** The low-pass at the top of the instrument, on the sum of the voices. */
+    double topStep = 1.0;
+    double top = 0.0;
     std::array<double, pieceLength * maxOversampling> mix {};
     std::array<double, pieceLength * maxOversampling> noise {};
 

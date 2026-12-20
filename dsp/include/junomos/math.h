@@ -86,4 +86,41 @@ inline double polyBlep (double phase, double increment) noexcept
     return 0.0;
 }
 
+/** A slider's law as it was read from an instrument: what the slider gives at
+    0, 2.5, 5, 7.5 and 10. Between those places the law is not known, so they
+    are joined in the plainest way. */
+struct SliderLaw
+{
+    double at[5];
+
+    /** Joined by straight lines. */
+    constexpr double straight (double slider) const noexcept
+    {
+        const Place place = find (slider);
+        return at[place.index] + (at[place.index + 1] - at[place.index]) * place.along;
+    }
+
+    /** Joined so that equal steps of the slider multiply by equal factors:
+        for times and rates, which must all be above 0. */
+    double geometric (double slider) const noexcept
+    {
+        const Place place = find (slider);
+        return at[place.index] * std::pow (at[place.index + 1] / at[place.index], place.along);
+    }
+
+private:
+    struct Place
+    {
+        int index;
+        double along;
+    };
+
+    static constexpr Place find (double slider) noexcept
+    {
+        const double quarters = (slider < 0.0 ? 0.0 : (slider > 10.0 ? 10.0 : slider)) / 2.5;
+        const int index = quarters >= 4.0 ? 3 : static_cast<int> (quarters);
+        return { index, quarters - index };
+    }
+};
+
 } // namespace junomos

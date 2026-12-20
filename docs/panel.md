@@ -141,5 +141,9 @@ A preset file needs no more than a name to be listed, which makes a folder of te
 quick to write:
 
 ```xml
-<JunoMosPreset version="1" name="Tape Bass" tags="Bass,Warm"/>
+<JunoMosPreset version="2" name="Tape Bass" tags="Bass,Warm"/>
 ```
+
+The version is that of the sliders' laws: a file that says 1, or nothing, holds positions of
+the builds up to 2026-12-20 and is moved when it is read
+([against-the-instrument.md](against-the-instrument.md)).

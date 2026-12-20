@@ -1,4 +1,5 @@
 #include "junomos/engine.h"
+#include "junomos/panel_laws.h"
 
 #include <algorithm>
 
@@ -15,13 +16,13 @@ namespace
         I, which peak at 0.97 (a test holds it to that). One voice with a
         sawtooth then peaks near -27 dBFS. Above LEVEL 7 such a chord goes
         over, as it overdrives what follows the instrument. Was 0.17 until
-        the chorus's delayed copy was measured 1.6 dB louder (2026-12-20). */
-    constexpr double outputScale = 0.155;
+        the chorus's delayed copy was measured 1.6 dB louder, and 0.155 until
+        the sub oscillator was (both 2026-12-20). */
+    constexpr double outputScale = 0.142;
 
-    /** Service Notes p. 14: the bender moves the master oscillator 700 cents
-        each way and the LFO 300, with their sliders at 10 (item 3 trims the
-        bender to a fifth). */
-    constexpr double bendCentsPerUnit = 70.0;
+    /** Service Notes p. 14: the LFO moves the master oscillator 300 cents
+        each way with its slider at 10. (The bender's 700 are in
+        panel_laws.h, with what its slider does on the way there.) */
     constexpr double lfoCentsPerUnit = 30.0;
 
     /** Item 8-7 with patch 87: LFO at 10 sweeps the cutoff between 40-50 Hz
@@ -32,11 +33,9 @@ namespace
         Taken equal to the LFO's reach. */
     constexpr double bendOctavesPerUnit = 0.332;
 
-    /** Envelope times of the specification (Service Notes p. 1): attack 1 ms
-        to 3 s, decay and release 2 ms to 12 s. The sliders are taken as
-        exponential between those ends. */
-    double attackSeconds (double slider) noexcept { return 0.001 * std::pow (3000.0, slider / 10.0); }
-    double decaySeconds (double slider) noexcept { return 0.002 * std::pow (6000.0, slider / 10.0); }
+    // What the envelope's sliders give is in panel_laws.h.
+    using panel_laws::attackSeconds;
+    using panel_laws::decaySeconds;
 
     /** The attack reaches the top after ln(1.25 / 0.25) time constants; decay
         and release are counted to 1 % of where they started. */
@@ -103,6 +102,15 @@ void Engine::prepare (double sampleRate)
     nextChannel = 0;
     noteCounter = 0;
     noiseSource = Random (0xC0FFEEu);
+
+    // White noise of standard deviation 1 through a low-pass with step a
+    // comes out with sqrt (a / (2 - a)); the scale brings it back to 1.
+    noiseLowStep = onePole (levels::noiseLowPassHz, voiceRate);
+    noiseScale = std::sqrt ((2.0 - noiseLowStep) / noiseLowStep);
+    noiseLow = 0.0;
+
+    topStep = onePole (output_circuit::topCornerHz, voiceRate);
+    top = 0.0;
 
     keyVelocity.fill (1.0);
     latestVelocity = 1.0;
@@ -214,18 +222,18 @@ void Engine::readPatch() noexcept
     driveMakeup.target = std::pow (drive, -driveMakeupPower);
 
     // PWM at 0 is a square, at 10 the pulse is 95 % one way (items 9-1, 9-2).
-    pwmDepth.target = 0.45 * patch.pwm / 10.0;
+    pwmDepth.target = panel_laws::pulseNarrowing.straight (patch.pwm);
 
     cutoffOctaves.target = (patch.vcfFreq - vcf_panel::referenceSlider) * vcf_panel::octavesPerUnit;
     envelopeOctaves.target = (patch.vcfPolarity == EnvelopePolarity::normal ? 1.0 : -1.0)
                              * patch.vcfEnv * vcf_panel::envelopeOctavesPerUnit;
     keyFollow.target = patch.vcfKybd / 10.0;
-    resonance.target = vcf_calibration::resonanceAtTen * patch.vcfRes / 10.0;
+    resonance.target = vcf_calibration::resonanceAtTen * panel_laws::resonance.straight (patch.vcfRes) / 10.0;
     sustain.target = patch.sustain / 10.0;
 
     lfoCents.target = lfoCentsPerUnit * patch.dcoLfo;
     lfoOctaves.target = lfoOctavesPerUnit * patch.vcfLfo;
-    bendCents.target = bendCentsPerUnit * patch.bendDco * bend;
+    bendCents.target = panel_laws::bendCents (patch.bendDco) * bend;
     bendOctaves.target = bendOctavesPerUnit * patch.bendVcf * bend;
 
     hpfCorner.target = output_circuit::corners[std::clamp (patch.hpf, 0, 3)];
@@ -574,6 +582,7 @@ void Engine::allSoundOff() noexcept
     for (auto& voice : voices)
         voice.silence();
 
+    top = 0.0;
     decimator.reset();
     hpf.reset();
     chorus.silence();
@@ -705,11 +714,26 @@ void Engine::renderPiece() noexcept
     for (int i = 0; i < count; ++i)
     {
         mix[static_cast<size_t> (i)] = 0.0;
-        noise[static_cast<size_t> (i)] = noiseSource.gaussian();
+
+        // The noise source with its colour: see levels::noiseLowPassHz.
+        noiseLow += noiseLowStep * (noiseSource.gaussian() - noiseLow);
+        noise[static_cast<size_t> (i)] = noiseScale * noiseLow;
     }
 
     for (auto& voice : voices)
         voice.render (mix.data(), noise.data(), count, control);
+
+    // The top of the instrument (output_circuit::topCornerHz), here and not
+    // behind the decimator so that it is the same curve at every host rate.
+    for (int i = 0; i < count; ++i)
+    {
+        top += topStep * (mix[static_cast<size_t> (i)] - top);
+
+        if (std::abs (top) < 1.0e-12)
+            top = 0.0;
+
+        mix[static_cast<size_t> (i)] = top;
+    }
 
     const double hpfCoefficient = Hpf::coefficient (hpfCorner.value, hostRate);
 
