@@ -14,4 +14,7 @@ Good to know
   Documents\JunoMos\Presets.
 - ARPEGGIO: switch it ON and hold a chord. CLOCK at INT uses RATE; the other
   positions follow the tempo of your song. GATE sets how long each note lasts.
+- From the build of 21 December 2026 the sliders follow recordings of a real
+  instrument. Presets and projects made with an earlier build are converted
+  when they load. Automation drawn for a slider is not: check those.
 - This is a work in progress: levels and presets will still change.
