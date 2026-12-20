@@ -20,6 +20,20 @@ Compress-Archive -Path $plugin, (Join-Path $PSScriptRoot 'README.txt') -Destinat
 # The panel, with a preset that shows something.
 & $snapshot (Join-Path $out 'panel.png') 2 --load 'PWM Pad' arpOn=1 arpClock=4 | Out-Null
 
+# The picture a chat shows for the link, 1200 by 630: the panel under its
+# name. The font is the page's display face (fonts\OFL.txt is its licence).
+Push-Location $PSScriptRoot
+& ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'color=c=0x15161a:s=1200x630' -i (Join-Path $out 'panel.png') `
+    -filter_complex ("[1:v]scale=1112:-1[p];[0:v][p]overlay=44:150[a];" +
+                     "[a]drawbox=x=30:y=150:w=14:h=480:color=0x5b3b24:t=fill," +
+                     "drawbox=x=1156:y=150:w=14:h=480:color=0x5b3b24:t=fill," +
+                     "drawtext=fontfile=fonts/Michroma-Regular.ttf:text='JunoMos':fontcolor=0xefede7:fontsize=58:x=44:y=44," +
+                     "drawtext=fontfile=fonts/Michroma-Regular.ttf:text='SIX-VOICE POLYPHONIC SYNTHESIZER':fontcolor=0xa3a5ad:fontsize=17:x=w-tw-44:y=76") `
+    -frames:v 1 -q:v 3 (Join-Path $out 'og.jpg')
+Pop-Location
+
+Copy-Item (Join-Path $PSScriptRoot 'favicon.svg') $out
+
 # A demo: rendered by the engine, then brought to the same average level
 # (-20 dB, with the peak kept under -1 dB) and packed.
 function Add-Demo ([string] $name, [string[]] $arguments)
