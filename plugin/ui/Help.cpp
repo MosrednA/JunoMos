@@ -1,0 +1,265 @@
+#include "Help.h"
+
+#include "Style.h"
+
+namespace panel
+{
+// What the panel does, said briefly. The numbers are those of the engine
+// (docs/against-the-instrument.md, docs/extras.md); keep them true when a
+// slider's law changes.
+namespace help
+{
+    namespace
+    {
+        constexpr HelpLine dcoLines[] {
+            { "RANGE", "The octave: 16' is an octave down, 4' an octave up." },
+            { "LFO", "Vibrato: how far the LFO moves the pitch." },
+            { "PWM", "The width of the pulse wave: a square at 0, a thin pulse at 10. "
+                     "The switch beside it says what moves the width: the LFO, nothing but the slider (MAN), or the envelope." },
+            { "PULSE, SAW", "The two waves. Either, both, or neither when only SUB OSC or NOISE should sound." },
+            { "SUB OSC", "A square wave one octave below." },
+            { "NOISE", "Noise, into the filter with the rest." },
+        };
+
+        constexpr HelpLine hpfLines[] {
+            { "FREQ", "0 leaves the bass alone. 1, 2 and 3 cut below about 250 Hz, 550 Hz and 1.2 kHz, "
+                      "to thin a sound out or make room for a bass." },
+        };
+
+        constexpr HelpLine vcfLines[] {
+            { "FREQ", "The cutoff: how bright the sound is. Each step is about an octave and a half." },
+            { "RES", "Emphasis at the cutoff. From about 9 the filter sings a note of its own." },
+            { "ENV", "How far the envelope opens the filter on each note. The switch beside it turns the envelope upside down." },
+            { "LFO", "How far the LFO sweeps the cutoff." },
+            { "KYBD", "How much the cutoff follows the keys. At 10 high notes are as bright as low ones." },
+        };
+
+        constexpr HelpLine vcaLines[] {
+            { "ENV, GATE", "ENV shapes the level of each note with the envelope. GATE is simply on while the key is down, "
+                           "which leaves the envelope to the filter." },
+            { "LEVEL", "The volume of the preset, 2 dB a step. Above 7 a big chord can clip." },
+        };
+
+        constexpr HelpLine envLines[] {
+            { "A", "Attack: how long the note takes to rise, from a click to about 3 seconds." },
+            { "D", "Decay: how long it takes to fall to the sustain level, up to some 20 seconds." },
+            { "S", "Sustain: the level that is held while the key is down." },
+            { "R", "Release: how long the note dies away after the key is let go." },
+        };
+
+        constexpr HelpLine chorusLines[] {
+            { "I", "A slow, wide sweep." },
+            { "II", "The same, faster." },
+            { "I and II", "Both in: a fast, shallow shimmer, nearly mono." },
+        };
+
+        constexpr HelpLine holdLines[] {
+            { "HOLD", "Keeps notes sounding after the keys are let go, as the sustain pedal does. "
+                      "With the arpeggio on it keeps the chord running until you play a new one." },
+        };
+
+        constexpr HelpLine arpeggioLines[] {
+            { "ON", "Plays the keys you hold one after another." },
+            { "MODE", "Upwards, up and down, or downwards." },
+            { "RANGE", "Over one, two or three octaves." },
+            { "RATE", "The speed, with CLOCK at INT." },
+            { "GATE", "How long each note lasts: short at 0, up to the next note at 10." },
+            { "CLOCK", "INT uses RATE. The other positions follow the tempo of the song, one step for each note of that length." },
+        };
+
+        constexpr HelpLine lfoLines[] {
+            { "RATE", "The speed, from one wave in half a minute to 22 a second. 5 is about 3.5 a second." },
+            { "DELAY TIME", "How long the LFO waits after a key before it fades in, up to 2 seconds. PWM by the LFO does not wait." },
+            { "TRIG MODE", "AUTO: the LFO comes in with the keys. MAN: only while LFO TRIG on the bender is held." },
+        };
+
+        constexpr HelpLine benderLines[] {
+            { "DCO", "How far the lever bends the pitch: a whole tone at 6, a fifth at 10." },
+            { "VCF", "How far the lever moves the cutoff." },
+            { "LFO TRIG", "Brings the LFO in while it is held, with TRIG MODE at MAN." },
+            { "LEVER", "Springs back to the middle. The pitch wheel of your keyboard is this lever; its modulation wheel adds vibrato." },
+        };
+
+        constexpr HelpLine voiceLines[] {
+            { "ASSIGN", "POLY: six notes, a voice each. MONO: one voice. UNI: all six voices on one note." },
+            { "LEGATO", "In MONO and UNI: a key played while another is held moves the pitch without starting the envelope again." },
+            { "PORTA", "Glide: how long the pitch takes to reach a new key, up to 3 seconds. 0 jumps." },
+            { "DETUNE", "In UNI: how far apart the six voices are tuned." },
+            { "DRIFT", "How much the voices differ from each other and wander, like an instrument that has aged." },
+        };
+
+        constexpr HelpLine touchLines[] {
+            { "VEL VCA", "How much harder keys play louder." },
+            { "VEL ENV", "How much harder keys open the filter further with the envelope." },
+            { "AFTER VCF", "How far pressing a held key down opens the filter (aftertouch), up to three octaves." },
+        };
+
+        constexpr HelpLine filterExtrasLines[] {
+            { "DRIVE", "How hard the oscillators drive the filter. 5 is the instrument; higher is rougher, lower cleaner." },
+            { "ENV 2", "Gives the filter, and PWM at ENV, an envelope of its own. ENV in the top row is then for the level alone." },
+            { "A D S R", "The times of ENV 2, as those of ENV." },
+        };
+
+        constexpr HelpLine chorusExtrasLines[] {
+            { "DEPTH", "How far the chorus sweeps. 10 is the instrument, 0 holds it still: a plain doubling." },
+            { "NOISE", "The hiss of the chorus. 5 is about the instrument's, 0 none." },
+        };
+    }
+
+    const Help dco { "dco", "DCO", "The oscillator, one for each of the six voices.", dcoLines };
+    const Help hpf { "hpf", "HPF", "A high-pass filter behind the voices, in four steps.", hpfLines };
+    const Help vcf { "vcf", "VCF", "The low-pass filter, which does most of the talking.", vcfLines };
+    const Help vca { "vca", "VCA", "The level of the sound.", vcaLines };
+    const Help env { "env", "ENV", "The envelope: the course of each note, for the level and for the filter.", envLines };
+    const Help chorus { "chorus", "CHORUS", "Thickens the sound and spreads it left and right.", chorusLines };
+
+    const Help hold { "hold", "HOLD", "", holdLines };
+    const Help arpeggio { "arpeggio", "ARPEGGIO", "Not saved with a preset, like HOLD.", arpeggioLines };
+    const Help lfo { "lfo", "LFO", "The slow oscillator behind vibrato, filter sweeps and a moving pulse width.", lfoLines };
+    const Help bender { "bender", "BENDER", "", benderLines };
+
+    const Help voice { "voice", "VOICE", "How the keys get their voices. Not on the original instrument.", voiceLines };
+    const Help touch { "touch", "TOUCH", "How hard you play. At 0 every key plays the same, as on the original.", touchLines };
+    const Help filterExtras { "vcfExtras", "VCF", "More for the filter. Not on the original instrument.", filterExtrasLines };
+    const Help chorusExtras { "chorusExtras", "CHORUS", "Works while a chorus button is in.", chorusExtrasLines };
+}
+
+namespace
+{
+    constexpr int cardPadding = 12;
+    constexpr int controlColumn = 82; // the controls' names, left of what they do
+    constexpr int rowGap = 7;
+    constexpr float sentenceSize = 13.0f;
+    constexpr float controlSize = 10.5f;
+
+    const juce::Colour cardFill { 0xff0f1012 };
+
+    juce::TextLayout wrapped (const juce::String& text, juce::Colour colour, int maxWidth)
+    {
+        juce::AttributedString string;
+        string.setWordWrap (juce::AttributedString::byWord);
+        string.setLineSpacing (2.0f);
+        string.append (text, sentence (sentenceSize), colour);
+
+        juce::TextLayout layout;
+        layout.createLayout (string, static_cast<float> (maxWidth));
+        return layout;
+    }
+}
+
+HelpMark::HelpMark (const Help& help)
+{
+    setComponentID (juce::String ("help:") + help.id);
+    setTitle (juce::String ("About ") + help.title);
+    setSize (size, size);
+}
+
+void HelpMark::paint (juce::Graphics& g)
+{
+    const auto circle = getLocalBounds().toFloat().reduced (0.75f);
+
+    if (over)
+    {
+        g.setColour (colour::lettering);
+        g.fillEllipse (circle);
+    }
+    else
+    {
+        g.setColour (colour::lettering.withAlpha (0.8f));
+        g.drawEllipse (circle, 1.2f);
+    }
+
+    g.setColour (over ? colour::body : colour::lettering);
+    g.setFont (lettering (10.5f));
+    g.drawText ("?", getLocalBounds(), juce::Justification::centred, false);
+}
+
+void HelpMark::hover (bool isOver)
+{
+    over = isOver;
+    repaint();
+
+    if (onHover != nullptr)
+        onHover (isOver);
+}
+
+void HelpMark::mouseEnter (const juce::MouseEvent&)
+{
+    hover (true);
+}
+
+void HelpMark::mouseExit (const juce::MouseEvent&)
+{
+    hover (false);
+}
+
+HelpCard::HelpCard()
+{
+    setInterceptsMouseClicks (false, false);
+}
+
+void HelpCard::setHelp (const Help& help, juce::Colour bandColour)
+{
+    title = help.title;
+    band = bandColour;
+
+    const int inner = width - 2 * cardPadding;
+    int y = bandHeight + cardPadding;
+
+    about = wrapped (help.about, colour::letteringSoft, inner);
+    aboutTop = y;
+
+    if (about.getNumLines() > 0)
+        y += juce::roundToInt (about.getHeight()) + rowGap + 2;
+
+    ruleY = about.getNumLines() > 0 ? y - 2 : -1;
+    y += about.getNumLines() > 0 ? rowGap : 0;
+
+    rows.clear();
+
+    for (const auto& line : help.lines)
+    {
+        Row row { line.control, wrapped (line.text, colour::lettering, inner - controlColumn), y };
+        y += juce::roundToInt (row.text.getHeight()) + rowGap;
+        rows.push_back (std::move (row));
+    }
+
+    height = y - rowGap + cardPadding;
+    repaint();
+}
+
+void HelpCard::paint (juce::Graphics& g)
+{
+    const auto bounds = getLocalBounds();
+
+    g.setColour (cardFill);
+    g.fillRect (bounds);
+    g.setColour (band);
+    g.fillRect (bounds.withHeight (bandHeight));
+    g.fillRect (bounds.withTop (bounds.getBottom() - footHeight));
+    g.setColour (colour::frame);
+    g.drawRect (bounds.withTrimmedTop (bandHeight).withTrimmedBottom (footHeight).expanded (0, 1), 1);
+
+    g.setColour (colour::lettering);
+    g.setFont (lettering (13.0f).withExtraKerningFactor (0.08f));
+    g.drawText (title, bounds.withHeight (bandHeight).reduced (cardPadding, 0), juce::Justification::centredLeft, false);
+
+    const float left = static_cast<float> (cardPadding);
+    const float inner = static_cast<float> (width - 2 * cardPadding);
+    about.draw (g, { left, static_cast<float> (aboutTop), inner, about.getHeight() });
+
+    if (ruleY >= 0)
+    {
+        g.setColour (colour::frame);
+        g.fillRect (cardPadding, ruleY, width - 2 * cardPadding, 1);
+    }
+
+    for (const auto& row : rows)
+    {
+        g.setColour (colour::letteringSoft);
+        g.setFont (lettering (controlSize));
+        g.drawText (row.control, cardPadding, row.top + 1, controlColumn - 8, 14, juce::Justification::topLeft, false);
+        row.text.draw (g, { left + controlColumn, static_cast<float> (row.top), inner - controlColumn, row.text.getHeight() });
+    }
+}
+}

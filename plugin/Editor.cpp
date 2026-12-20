@@ -37,6 +37,9 @@ namespace
 
     constexpr float restingAlpha = 0.35f; // a control that does nothing for now
 
+    constexpr int helpMarkInset = 4; // from the end of a band to its "?"
+    constexpr int helpGap = 6;       // between a row and the card that explains one of its sections
+
     constexpr int presetPollHz = 10; // how often the preset in use is looked at
 }
 
@@ -64,8 +67,10 @@ JunoMosEditor::JunoMosEditor (JunoMosProcessor& owner)
 
     // The browser lies over the top row and leaves the bottom row free. It
     // is added last, so that it is in front of the controls.
+    addHelpMarks();
     browser.setBounds (sideMargin, soundTop, right - sideMargin, rowHeight);
     addChildComponent (browser);
+    addChildComponent (helpCard); // in front of everything
 
     strip.previous.onClick = [this] { browser.step (-1); };
     strip.next.onClick = [this] { browser.step (1); };
@@ -96,7 +101,7 @@ int JunoMosEditor::buildSoundRow (int left, int top)
     using panel::Glyph;
     const auto band = panel::colour::bandSound;
 
-    auto dco = open ("DCO", band, left, top);
+    auto dco = open (panel::help::dco, band, left, top);
     addSwitch (dco, "dcoRange", "RANGE", { { "16'" }, { "8'" }, { "4'" } });
     addFader (dco, "dcoLfo", "LFO");
     const auto& pwm = addFader (dco, "dcoPwm", "PWM");
@@ -106,10 +111,10 @@ int JunoMosEditor::buildSoundRow (int left, int top)
     addFader (dco, "dcoSub", "SUB\nOSC");
     addFader (dco, "dcoNoise", "NOISE");
 
-    auto hpf = open ("HPF", band, close (dco) + sectionGap, top);
+    auto hpf = open (panel::help::hpf, band, close (dco) + sectionGap, top);
     addFader (hpf, "hpfFreq", "FREQ", panel::Fader::zeroToThree);
 
-    auto vcf = open ("VCF", band, close (hpf) + sectionGap, top);
+    auto vcf = open (panel::help::vcf, band, close (hpf) + sectionGap, top);
     addFader (vcf, "vcfFreq", "FREQ");
     addFader (vcf, "vcfRes", "RES");
     const auto& polarity = addSwitch (vcf, "vcfPolarity", {}, { { {}, Glyph::envelopeNormal }, { {}, Glyph::envelopeInverted } });
@@ -117,17 +122,17 @@ int JunoMosEditor::buildSoundRow (int left, int top)
     addFader (vcf, "vcfLfo", "LFO");
     addFader (vcf, "vcfKybd", "KYBD");
 
-    auto vca = open ("VCA", band, close (vcf) + sectionGap, top);
+    auto vca = open (panel::help::vca, band, close (vcf) + sectionGap, top);
     addSwitch (vca, "vcaMode", {}, { { "ENV" }, { "GATE" } });
     addFader (vca, "vcaLevel", "LEVEL");
 
-    auto env = open ("ENV", band, close (vca) + sectionGap, top);
+    auto env = open (panel::help::env, band, close (vca) + sectionGap, top);
     addFader (env, "envAttack", "A");
     addFader (env, "envDecay", "D");
     addFader (env, "envSustain", "S");
     addFader (env, "envRelease", "R");
 
-    auto chorus = open ("CHORUS", band, close (env) + sectionGap, top);
+    auto chorus = open (panel::help::chorus, band, close (env) + sectionGap, top);
     addToggle (chorus, "chorusI", "I", Glyph::none, panel::colour::buttonAmber);
     addToggle (chorus, "chorusII", "II", Glyph::none, panel::colour::buttonOrange);
 
@@ -139,10 +144,10 @@ void JunoMosEditor::buildPlayRow (int left, int top, int right)
     const auto start = rowStart();
 
     // In the order of the instrument's own panel: HOLD, ARPEGGIO, LFO.
-    auto hold = open ("HOLD", panel::colour::bandPlay, left, top);
+    auto hold = open (panel::help::hold, panel::colour::bandPlay, left, top);
     addToggle (hold, "hold", {}, panel::Glyph::none, panel::colour::buttonIvory);
 
-    auto arpeggio = open ("ARPEGGIO", panel::colour::bandPlay, close (hold) + sectionGap, top);
+    auto arpeggio = open (panel::help::arpeggio, panel::colour::bandPlay, close (hold) + sectionGap, top);
     addToggle (arpeggio, "arpOn", "ON", panel::Glyph::none, panel::colour::buttonAmber);
     addSwitch (arpeggio, "arpMode", "MODE", { { "UP" }, { "U&D" }, { "DOWN" } });
     addSwitch (arpeggio, "arpRange", "RANGE", { { "1" }, { "2" }, { "3" } });
@@ -150,12 +155,12 @@ void JunoMosEditor::buildPlayRow (int left, int top, int right)
     addFader (arpeggio, "arpGate", "GATE");
     addSwitch (arpeggio, "arpClock", "CLOCK", { { "INT" }, { "1/4" }, { "1/8" }, { "1/8T" }, { "1/16" }, { "1/32" } });
 
-    auto lfo = open ("LFO", panel::colour::bandSound, close (arpeggio) + sectionGap, top);
+    auto lfo = open (panel::help::lfo, panel::colour::bandSound, close (arpeggio) + sectionGap, top);
     addFader (lfo, "lfoRate", "RATE");
     addFader (lfo, "lfoDelay", "DELAY\nTIME");
     addSwitch (lfo, "lfoTrigMode", "TRIG\nMODE", { { "AUTO" }, { "MAN" } });
 
-    auto bender = open ("BENDER", panel::colour::bandPlay, close (lfo) + sectionGap, top);
+    auto bender = open (panel::help::bender, panel::colour::bandPlay, close (lfo) + sectionGap, top);
     addFader (bender, "bendDco", "DCO");
     addFader (bender, "bendVcf", "VCF");
 
@@ -180,25 +185,25 @@ void JunoMosEditor::buildExtrasRow (int left, int top, int right)
     const auto start = rowStart();
     const auto band = panel::colour::bandExtra;
 
-    auto voice = open ("VOICE", band, left, top);
+    auto voice = open (panel::help::voice, band, left, top);
     addSwitch (voice, "voiceAssign", "ASSIGN", { { "POLY" }, { "MONO" }, { "UNI" } });
     legato = &addToggle (voice, "legato", "LEGATO", panel::Glyph::none, panel::colour::buttonIvory);
     addFader (voice, "portamento", "PORTA");
     detune = &addFader (voice, "unisonDetune", "DETUNE");
     addFader (voice, "drift", "DRIFT");
 
-    auto touch = open ("TOUCH", band, close (voice) + sectionGap, top);
+    auto touch = open (panel::help::touch, band, close (voice) + sectionGap, top);
     addFader (touch, "velocityVca", "VEL\nVCA");
     addFader (touch, "velocityVcf", "VEL\nENV");
     addFader (touch, "aftertouchVcf", "AFTER\nVCF");
 
-    auto vcf = open ("VCF", band, close (touch) + sectionGap, top);
+    auto vcf = open (panel::help::filterExtras, band, close (touch) + sectionGap, top);
     addFader (vcf, "vcfDrive", "DRIVE");
     addToggle (vcf, "env2On", "ENV 2", panel::Glyph::none, panel::colour::buttonAmber);
     filterEnvelopeFaders = { &addFader (vcf, "env2Attack", "A"), &addFader (vcf, "env2Decay", "D"),
                              &addFader (vcf, "env2Sustain", "S"), &addFader (vcf, "env2Release", "R") };
 
-    auto chorus = open ("CHORUS", band, close (vcf) + sectionGap, top);
+    auto chorus = open (panel::help::chorusExtras, band, close (vcf) + sectionGap, top);
     chorusFaders = { &addFader (chorus, "chorusDepth", "DEPTH"), &addFader (chorus, "chorusNoise", "NOISE") };
 
     spreadRow (start, left, close (chorus), right);
@@ -234,15 +239,15 @@ void JunoMosEditor::spreadRow (const RowStart& start, int left, int natural, int
     }
 }
 
-JunoMosEditor::OpenSection JunoMosEditor::open (const juce::String& title, juce::Colour band, int left, int top) const
+JunoMosEditor::OpenSection JunoMosEditor::open (const panel::Help& help, juce::Colour band, int left, int top) const
 {
-    return { title, band, left, top, left + sectionPadding };
+    return { &help, band, left, top, left + sectionPadding };
 }
 
 int JunoMosEditor::close (const OpenSection& section)
 {
     const int right = section.x + sectionPadding;
-    sections.push_back ({ section.title, section.band, { section.left, section.top, right - section.left, rowHeight } });
+    sections.push_back ({ section.help, section.band, { section.left, section.top, right - section.left, rowHeight } });
     return right;
 }
 
@@ -317,6 +322,43 @@ void JunoMosEditor::link (const panel::Fader& fader, const panel::SlideSwitch& s
     links.lineTo (faderX, rail);
     links.lineTo (slot.x + 0.5f, rail);
     links.lineTo (slot.x + 0.5f, slot.y - 4.0f);
+}
+
+void JunoMosEditor::addHelpMarks()
+{
+    for (size_t i = 0; i < sections.size(); ++i)
+    {
+        const auto band = sections[i].bounds.withHeight (bandHeight);
+        auto mark = std::make_unique<panel::HelpMark> (*sections[i].help);
+        mark->setTopLeftPosition (band.getRight() - helpMarkInset - panel::HelpMark::size,
+                                  band.getCentreY() - panel::HelpMark::size / 2);
+        mark->onHover = [this, i] (bool over) { showHelp (i, over); };
+        addAndMakeVisible (*mark);
+        helpMarks.push_back (std::move (mark));
+    }
+}
+
+void JunoMosEditor::showHelp (size_t index, bool show)
+{
+    if (! show)
+    {
+        helpCard.setVisible (false);
+        return;
+    }
+
+    // Under the row when there is room, else above it: never over the
+    // section it explains.
+    const auto& section = sections[index];
+    helpCard.setHelp (*section.help, section.band);
+
+    const int height = helpCard.neededHeight();
+    const int below = section.bounds.getBottom() + helpGap;
+    const int y = below + height <= getHeight() - edge ? below : section.bounds.getY() - helpGap - height;
+    const int x = juce::jlimit (sideMargin, getWidth() - sideMargin - panel::HelpCard::width, section.bounds.getX());
+
+    helpCard.setBounds (x, y, panel::HelpCard::width, height);
+    helpCard.setVisible (true);
+    helpCard.toFront (false);
 }
 
 void JunoMosEditor::timerCallback()
@@ -405,7 +447,7 @@ void JunoMosEditor::paint (juce::Graphics& g)
     g.drawText ("SIX-VOICE POLYPHONIC SYNTHESIZER", title, juce::Justification::centredRight, false);
 
     for (const auto& section : sections)
-        panel::drawSection (g, section.bounds, section.band, section.title);
+        panel::drawSection (g, section.bounds, section.band, section.help->title, helpMarkInset + panel::HelpMark::size);
 
     g.setColour (panel::colour::letteringSoft);
     g.strokePath (links, juce::PathStrokeType (1.0f));

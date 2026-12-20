@@ -31,6 +31,8 @@ target_sources(JunoMos PRIVATE
     ui/Fader.h
     ui/Glyphs.cpp
     ui/Glyphs.h
+    ui/Help.cpp
+    ui/Help.h
     ui/LedButton.cpp
     ui/LedButton.h
     ui/PresetBrowser.cpp

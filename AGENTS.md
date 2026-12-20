@@ -127,7 +127,8 @@ Codex was right, Gemini was not).
 Done: DSP core with the filter, DCO, envelope, VCA, six voices with cyclic key assignment,
 oversampling; HPF, level VCA and chorus; LFO with delay, PWM modes and bender; tests; render and
 calibration tools; the plugin with its panel; sixty-four factory presets with tags, user presets
-and a browser for them; HOLD and the arpeggio, which can follow the host's tempo; the extras
+and a browser for them; a "?" in every section that explains its controls on rollover; HOLD
+and the arpeggio, which can follow the host's tempo; the extras
 in a grey bottom row, where the on-screen keyboard was until the user had it taken out (VOICE:
 mono, unison, legato, portamento, drift; TOUCH: velocity and aftertouch; VCF: drive and ENV 2,
 an envelope of the filter's own; CHORUS: depth and hiss). The chorus is fitted to recordings
@@ -194,3 +195,5 @@ user has played it and picked. No delay or reverb: the user has other plugins fo
 - `Engine::process` needs two different buffers; the plugin mixes them for a mono output.
 - In the panel, add a fader to the editor before giving it bounds, or its cap drifts off the
   printed scale.
+- Each section's "?" explains its controls from `plugin/ui/Help.cpp`. A new control, or a
+  changed range or law, needs its line there changed too (`docs/panel.md`).

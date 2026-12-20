@@ -51,8 +51,10 @@ inline constexpr int bandHeight = 20; // the coloured band with a section's name
 inline constexpr int footHeight = 3;  // the line in the same colour that closes it
 
 /** A group of controls: the band with its name, the foot, and thin lines down
-    the sides. */
-inline void drawSection (juce::Graphics& g, juce::Rectangle<int> bounds, juce::Colour bandColour, const juce::String& title)
+    the sides. `markWidth` is what the end of the band holds besides the name
+    (the "?" of a section, 0 for none): the name is centred in the band, or in
+    what is left of it when it would come too close to the mark. */
+inline void drawSection (juce::Graphics& g, juce::Rectangle<int> bounds, juce::Colour bandColour, const juce::String& title, int markWidth)
 {
     const auto band = bounds.withHeight (bandHeight);
     const auto foot = bounds.withTop (bounds.getBottom() - footHeight);
@@ -67,8 +69,13 @@ inline void drawSection (juce::Graphics& g, juce::Rectangle<int> bounds, juce::C
     g.fillRect (bounds.getX(), band.getBottom(), 1, foot.getY() - band.getBottom());
     g.fillRect (bounds.getRight() - 1, band.getBottom(), 1, foot.getY() - band.getBottom());
 
+    const auto face = lettering (13.0f).withExtraKerningFactor (0.08f);
+    const int clearOfMark = 6;
+    const int nameRight = band.getCentreX() + juce::GlyphArrangement::getStringWidthInt (face, title) / 2;
+    const bool tooClose = markWidth > 0 && nameRight > band.getRight() - markWidth - clearOfMark;
+
     g.setColour (colour::lettering);
-    g.setFont (lettering (13.0f).withExtraKerningFactor (0.08f));
-    g.drawText (title, band, juce::Justification::centred, false);
+    g.setFont (face);
+    g.drawText (title, tooClose ? band.withTrimmedRight (markWidth) : band, juce::Justification::centred, false);
 }
 }

@@ -44,6 +44,23 @@ The lever and the LFO TRIG button are not parameters. The lever writes -1 to 1 t
 `JunoMosProcessor::panelBend` and springs back to 0; the button holds
 `JunoMosProcessor::panelLfoTrigger` true while it is down.
 
+## The "?" of a section
+
+Every section has a "?" at the right end of its band (the user asked for it, 2026-12-21). While
+the mouse is over it, a card says what the section is for and what each of its controls does,
+a line or two each. The card lies under the section's row, or above it for the bottom row, so
+it never covers the controls it explains; it takes no clicks and goes when the mouse leaves.
+
+- The texts are in `ui/Help.cpp`, one `Help` per section, in plain English for someone who has
+  not read the docs. Their numbers are the engine's (the slider laws, `docs/extras.md`): when a
+  law or a range changes, or a control is added, change the line there too.
+- `open` takes the section's `Help`, which also gives the band its name, so a section cannot be
+  without one. `addHelpMarks` places the marks after the rows have been spread out.
+- `ui/Help.h` has `HelpMark` (the "?") and `HelpCard` (the one card they all share, laid out for
+  its text each time it is shown). In a narrow section (HPF, CHORUS) the name is centred in what
+  the mark leaves of the band (`drawSection`).
+- With the browser open the top row's marks are under it and do nothing.
+
 ## How it is built
 
 - `Editor.cpp` places every control once, column by column: `open` a section, `addFader`,
@@ -115,6 +132,7 @@ given, in order and 150 ms apart:
 | `id=value` | Sets a parameter, in its own unit: 0 to 10 for a slider, 0 or 1 for a button, the index of the choice for a switch. |
 | `--load <name>` | Loads a preset behind the editor's back, as a host restoring its state does. |
 | `--click <id>` | Clicks the button with that component id. It fails when the button is not shown or is switched off. |
+| `--hover <id>` | Holds the mouse over the "?" of a section, which shows its card. |
 | `--type <text>` | Writes into the name field of SAVE AS or EDIT. |
 | `--key <name>` | Presses `up`, `down`, `return` or `escape`. |
 | `--ids` | Prints the preset in use and every id that can be clicked at that moment. |
@@ -126,6 +144,7 @@ thrown away afterwards, so the tool never touches Documents\JunoMos\Presets.
 ```powershell
 build\plugin\Release\JunoMos_snapshot.exe renders\panel.png
 build\plugin\Release\JunoMos_snapshot.exe renders\panel-changed.png 2 dcoPulse=1 chorusII=1 vcfFreq=8.2 vcaMode=1
+build\plugin\Release\JunoMos_snapshot.exe renders\help-vcf.png 1 --hover help:vcf
 build\plugin\Release\JunoMos_snapshot.exe renders\browser.png 2 --click presetDisplay --click filterTag:Pad --click "preset:Warm Pad"
 build\plugin\Release\JunoMos_snapshot.exe renders\save-as.png 1 --presets renders\presets --click presetSave --type "My Saw" --click formTag:Lead --key return --ids
 ```
@@ -135,7 +154,9 @@ The ids: `presetPrevious`, `presetDisplay`, `presetNext`, `presetSave` in the ti
 `preset:<name>` for a line of the list that is in view, `actionSave`, `actionSaveAs`,
 `actionEdit`, `actionDelete`; and while a name or a question is open `presetName`,
 `formTag:<Tag>`, `questionCancel`, `questionConfirm`. A tag is written as the library names it
-(`Pad`, `FX`, `Motion`).
+(`Pad`, `FX`, `Motion`). The "?" marks are `help:dco`, `help:hpf`, `help:vcf`, `help:vca`,
+`help:env`, `help:chorus`, `help:hold`, `help:arpeggio`, `help:lfo`, `help:bender`, `help:voice`,
+`help:touch`, `help:vcfExtras` and `help:chorusExtras`.
 
 A preset file needs no more than a name to be listed, which makes a folder of test presets
 quick to write:

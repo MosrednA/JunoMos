@@ -4,6 +4,7 @@
 #include "ui/BendLever.h"
 #include "ui/Fader.h"
 #include "ui/Glyphs.h"
+#include "ui/Help.h"
 #include "ui/LedButton.h"
 #include "ui/PresetBrowser.h"
 #include "ui/PresetStrip.h"
@@ -25,10 +26,11 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 
 private:
-    /** A group of controls under a coloured band with its name. */
+    /** A group of controls under a coloured band with its name, and what
+        the "?" in that band explains. */
     struct Section
     {
-        juce::String title;
+        const panel::Help* help;
         juce::Colour band;
         juce::Rectangle<int> bounds;
     };
@@ -45,7 +47,7 @@ private:
     /** A section while its controls are being placed from left to right. */
     struct OpenSection
     {
-        juce::String title;
+        const panel::Help* help;
         juce::Colour band;
         int left;
         int top;
@@ -68,7 +70,7 @@ private:
         evenly to `right`: every control keeps its size and moves its centre. */
     void spreadRow (const RowStart& start, int left, int natural, int right);
 
-    OpenSection open (const juce::String& title, juce::Colour band, int left, int top) const;
+    OpenSection open (const panel::Help&, juce::Colour band, int left, int top) const;
     int close (const OpenSection&);
     juce::Rectangle<int> takeColumn (OpenSection&, int width, const juce::String& caption);
 
@@ -79,6 +81,12 @@ private:
     panel::LedButton& addButton (juce::Rectangle<int> zone, const juce::String& caption, panel::Glyph, juce::Colour cap);
     panel::LedButton& addToggle (OpenSection&, const char* parameterId, const juce::String& caption, panel::Glyph, juce::Colour cap);
     void link (const panel::Fader&, const panel::SlideSwitch&, int rowTop);
+
+    /** Puts the "?" in every section's band, once the rows are in place. */
+    void addHelpMarks();
+
+    /** Shows the card of a section beside its row, or takes it away. */
+    void showHelp (size_t section, bool show);
 
     /** Shows the preset in use, which the host may have changed. */
     void timerCallback() override;
@@ -108,4 +116,8 @@ private:
     // The presets: the strip in the title bar and the browser over the top row.
     panel::PresetStrip strip;
     panel::PresetBrowser browser;
+
+    // The "?" of every section and the one card they share.
+    std::vector<std::unique_ptr<panel::HelpMark>> helpMarks;
+    panel::HelpCard helpCard;
 };

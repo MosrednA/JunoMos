@@ -14,6 +14,8 @@
 //                       restoring its state does
 //   --click <id>        clicks the button with this component id; it has to
 //                       be visible and switched on
+//   --hover <id>        holds the mouse over the "?" of a section, which
+//                       shows its explanation (help:dco, help:vcfExtras, ...)
 //   --type <text>       writes into the name field
 //   --key <name>        presses up, down, return or escape
 //   --ids               prints the preset in use and what can be clicked now
@@ -28,6 +30,7 @@
 #include <vector>
 
 #include "../../Processor.h"
+#include "../Help.h"
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
@@ -159,6 +162,17 @@ namespace
                 return {};
             }
 
+            if (step.kind == "hover")
+            {
+                auto* mark = dynamic_cast<panel::HelpMark*> (findShown (editor, step.argument));
+
+                if (mark == nullptr)
+                    return "no help mark with the id " + step.argument;
+
+                mark->hover (true);
+                return {};
+            }
+
             if (step.kind == "type")
             {
                 auto* field = dynamic_cast<juce::TextEditor*> (findShown (editor, "presetName"));
@@ -236,7 +250,7 @@ int main (int argc, char* argv[])
     if (argc < 2)
     {
         std::fputs ("usage: JunoMos_snapshot <out.png> [scale] [--presets <folder>] [parameterId=value] [--load <name>]\n"
-                    "                        [--click <id>] [--type <text>] [--key up|down|return|escape] [--ids]\n",
+                    "                        [--click <id>] [--hover <id>] [--type <text>] [--key up|down|return|escape] [--ids]\n",
                     stderr);
         return 2;
     }

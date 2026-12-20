@@ -744,7 +744,7 @@ void PresetBrowser::resized()
 
 void PresetBrowser::paint (juce::Graphics& g)
 {
-    drawSection (g, getLocalBounds(), colour::bandSound, "PRESETS");
+    drawSection (g, getLocalBounds(), colour::bandSound, "PRESETS", 0);
 
     g.setColour (colour::frame.withAlpha (0.7f));
 
