@@ -143,14 +143,17 @@ TEST_CASE ("item 7-1: the LFO at 10 has a period of 45 ms and round tips", "[lfo
     const double step = 1.0 / 6000.0;
     double top = 0.0, bottom = 0.0, squares = 0.0;
     int crossings = 0;
-    double before = lfo.advance (step, 22.0);
+    double triangleSquares = 0.0;
+    double before = lfo.advance (step, 22.0).rounded;
 
     for (int n = 0; n < 6000; ++n)
     {
-        const double value = lfo.advance (step, 22.0);
+        const LfoWave wave = lfo.advance (step, 22.0);
+        const double value = wave.rounded;
         top = std::max (top, value);
         bottom = std::min (bottom, value);
         squares += value * value;
+        triangleSquares += wave.triangle * wave.triangle;
 
         if (before < 0.0 && value >= 0.0)
             ++crossings;
@@ -166,6 +169,9 @@ TEST_CASE ("item 7-1: the LFO at 10 has a period of 45 ms and round tips", "[lfo
     const double level = std::sqrt (squares / 6000.0);
     CHECK (level > 0.66);
     CHECK (level < 0.74);
+
+    // The PWM switch gets the oscillator before it is rounded.
+    CHECK (std::abs (std::sqrt (triangleSquares / 6000.0) - 0.577) < 0.005);
 }
 
 TEST_CASE ("item 7-4: with DELAY TIME at 10 the LFO comes back two seconds after a key", "[lfo]")
@@ -217,6 +223,38 @@ TEST_CASE ("with TRIG MODE at MAN the LFO waits for its button", "[lfo]")
     CHECK (open < 1.0);
     CHECK (delay.advance (0.2, 10.0, true, true) == 1.0);
     CHECK (delay.advance (step, 10.0, true, false) == 0.0);
+}
+
+TEST_CASE ("with TRIG MODE at MAN a key does not start the delay over", "[lfo]")
+{
+    // The button held from the very start: the fade begins where the button
+    // went down, not fully open.
+    LfoDelay delay;
+    const double step = 0.001;
+    CHECK (delay.advance (step, 10.0, true, true) == 0.0);
+
+    double open = 0.0;
+
+    for (int n = 0; n < 3000; ++n)
+        open = delay.advance (step, 10.0, true, true);
+
+    const double beforeKey = open;
+    CHECK (beforeKey > 0.8);
+
+    // A key while the button is held leaves the LFO where it is. Before, it
+    // sent the ramp back to where AUTO starts, and the LFO was gone for 6.5 s.
+    delay.keyDown();
+    CHECK (delay.advance (step, 10.0, true, true) >= beforeKey);
+
+    // Letting go and pressing again fades in from the start.
+    delay.advance (step, 10.0, true, false);
+    CHECK (delay.advance (step, 10.0, true, true) == 0.0);
+
+    // A key that went down in MAN is forgotten: back at AUTO the LFO is not
+    // held off by it.
+    delay.keyDown();
+    delay.advance (step, 10.0, true, true);
+    CHECK (delay.advance (1.0, 10.0, false, false) > 0.0);
 }
 
 TEST_CASE ("the chorus oscillator has the periods of the schematic's legend", "[chorus]")

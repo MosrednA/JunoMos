@@ -9,11 +9,13 @@ namespace
 {
     constexpr double smoothingSeconds = 0.005;
 
-    /** Full scale against the filter's unit. Set so that a six-note chord
-        with sawtooth, pulse and sub oscillator through the chorus at LEVEL 7
-        stays under full scale; one voice with a sawtooth then peaks near
-        -22 dBFS. */
-    constexpr double outputScale = 0.26;
+    /** Full scale against the filter's unit. Set so that the loudest thing
+        the panel does at LEVEL 7 stays under full scale: six low notes with
+        sawtooth, pulse and sub oscillator through the open filter and chorus
+        I, which peak at 0.97 (a test holds it to that). One voice with a
+        sawtooth then peaks near -26 dBFS. Above LEVEL 7 such a chord goes
+        over, as it overdrives what follows the instrument. */
+    constexpr double outputScale = 0.17;
 
     /** Service Notes p. 14: the bender moves the master oscillator 700 cents
         each way and the LFO 300, with their sliders at 10 (item 3 trims the
@@ -210,6 +212,28 @@ void Engine::allNotesOff() noexcept
             voice.noteOff();
 }
 
+void Engine::allSoundOff() noexcept
+{
+    for (auto& voice : voices)
+        voice.silence();
+
+    decimator.reset();
+    hpf.reset();
+    chorus.silence();
+
+    // What is left of the piece that is being handed out.
+    for (int i = pieceLength - pending; i < pieceLength; ++i)
+        pieceLeft[static_cast<size_t> (i)] = pieceRight[static_cast<size_t> (i)] = 0.0f;
+}
+
+double Engine::tailSeconds (double releaseSlider) noexcept
+{
+    // A voice stops at 1e-5 of its level (voice.cpp), which takes 2.5 times
+    // as long as the 1 % the slider's time is counted to. The slowest channel
+    // is 3 % slower; the filters behind the voices add a few milliseconds.
+    return 2.5 * 1.03 * decaySeconds (releaseSlider) + 0.05;
+}
+
 int Engine::channelOf (int note) const noexcept
 {
     for (int i = 0; i < voiceCount; ++i)
@@ -263,15 +287,18 @@ void Engine::renderPiece() noexcept
     }
 
     const double seconds = pieceLength / hostRate;
-    const double wave = lfo.advance (seconds, Lfo::rateHz (patch.lfoRate));
+    const LfoWave wave = lfo.advance (seconds, Lfo::rateHz (patch.lfoRate));
     const double open = lfoDelay.advance (seconds, patch.lfoDelay, patch.lfoTrigger == LfoTrigger::manual, lfoButton);
-    const double modulation = wave * open;
+    const double modulation = wave.rounded * open;
 
     const double newPitchRatio = std::exp2 ((lfoCents.value * modulation + bendCents.value) / 1200.0);
 
-    // The PWM switch takes the LFO lifted to one polarity (R109, R110, R113
-    // on panel board A), so it sweeps between a square and the slider's width.
-    const double newPwmLfo = 0.5 + 0.5 * modulation;
+    // The PWM switch takes the triangle from before the delay VCA, lifted to
+    // one polarity (R109, R110, R113 on panel board A; the schematic draws a
+    // triangle from 0 to 6 V there). So PWM by the LFO does not wait for the
+    // delay or for LFO TRIG, and sweeps between a square and the slider's
+    // width.
+    const double newPwmLfo = 0.5 + 0.5 * wave.triangle;
 
     if (! controlPrimed)
     {

@@ -24,6 +24,7 @@ namespace lfo_circuit
         a thermal voltage of 25.85 mV, which rounds the tips. That is why the
         notes draw a sine at TP19 (fig. 29). */
     inline constexpr double shaperDrive = 10.0 * (1.0e3 / 101.0e3) / (2.0 * 0.02585);
+    inline constexpr double shaperTop = tanhFast (shaperDrive);
 
     /** The delay is one ramp at TP20 (legend on the schematic). After a key
         it starts at -12 V; the VCA opens at 1 V and is fully open at 7 V.
@@ -44,6 +45,16 @@ namespace lfo_circuit
     inline constexpr double delayRange = 1000.0;
 }
 
+/** The LFO at its two taps, both -1 to 1. The triangle leaves the
+    oscillator at TP17 and goes straight to the PWM switch (R110, 82k, to
+    IC18); the rounded wave is what the delay VCA (IC14) lets through to
+    the pitch and the cutoff at TP18. */
+struct LfoWave
+{
+    double triangle;
+    double rounded;
+};
+
 /** The low frequency oscillator: one for the whole instrument. */
 class Lfo
 {
@@ -55,15 +66,14 @@ public:
         return lfo_circuit::slowestHz + (lfo_circuit::fastestHz - lfo_circuit::slowestHz) * slider / 10.0;
     }
 
-    /** Moves on by `seconds` and returns the output, -1 to 1. */
-    double advance (double seconds, double hz) noexcept
+    /** Moves on by `seconds`. */
+    LfoWave advance (double seconds, double hz) noexcept
     {
         phase += seconds * hz;
         phase -= std::floor (phase);
 
         const double triangle = phase < 0.5 ? 4.0 * phase - 1.0 : 3.0 - 4.0 * phase;
-        static const double top = std::tanh (lfo_circuit::shaperDrive);
-        return tanhFast (lfo_circuit::shaperDrive * triangle) / top;
+        return { triangle, tanhFast (lfo_circuit::shaperDrive * triangle) / lfo_circuit::shaperTop };
     }
 
 private:
@@ -76,29 +86,44 @@ class LfoDelay
 {
 public:
     /** Starts fully open, as the instrument is once its ramp has run out. */
-    void reset() noexcept { ramp = 1.0; }
+    void reset() noexcept
+    {
+        ramp = 1.0;
+        keyWentDown = false;
+        buttonWasHeld = false;
+    }
 
-    /** A key went down while none was held (the TOTAL GATE line rising). */
-    void keyDown() noexcept { ramp = lfo_circuit::autoStart; }
+    /** A key went down while none was held (the TOTAL GATE line rising).
+        With TRIG MODE at AUTO that starts the delay over. */
+    void keyDown() noexcept { keyWentDown = true; }
 
-    /** `manual` is TRIG MODE at MAN, where the LFO only sounds while the
-        LFO TRIG button is held. */
+    /** `manual` is TRIG MODE at MAN. There the keys do nothing: the LFO only
+        sounds while the LFO TRIG button is held, and fades in from the
+        moment it goes down. Whether a key also restarts that ramp cannot be
+        told from the schematic; it is taken not to. */
     double advance (double seconds, double delaySlider, bool manual, bool buttonHeld) noexcept
     {
         const double speed = std::pow (lfo_circuit::delayRange, (10.0 - delaySlider) / 10.0);
+        const bool key = keyWentDown;
+        const bool pressed = buttonHeld && ! buttonWasHeld;
+        keyWentDown = false;
+        buttonWasHeld = manual && buttonHeld;
 
         if (manual)
         {
-            if (! buttonHeld)
-            {
+            if (! buttonHeld || pressed)
                 ramp = lfo_circuit::manualStart;
+
+            if (! buttonHeld)
                 return 0.0;
-            }
 
             ramp += seconds * speed * lfo_circuit::manualRateAtTen;
         }
         else
         {
+            if (key)
+                ramp = lfo_circuit::autoStart;
+
             ramp += seconds * speed * lfo_circuit::autoRateAtTen;
         }
 
@@ -108,6 +133,8 @@ public:
 
 private:
     double ramp = 1.0;
+    bool keyWentDown = false;
+    bool buttonWasHeld = false;
 };
 
 } // namespace junomos

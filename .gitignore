@@ -10,3 +10,4 @@ renders/
 *.pdf
 
 .claude/settings.local.json
+.claude/worktrees/

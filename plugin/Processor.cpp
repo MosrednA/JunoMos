@@ -100,6 +100,11 @@ void JunoMosProcessor::prepareToPlay (double sampleRate, int)
     wheelLfoTrigger = false;
 }
 
+double JunoMosProcessor::getTailLengthSeconds() const
+{
+    return junomos::Engine::tailSeconds (static_cast<double> (state.getRawParameterValue (id::envRelease)->load()));
+}
+
 junomos::Patch JunoMosProcessor::readPatch() const noexcept
 {
     junomos::Patch patch;
@@ -213,9 +218,22 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         {
             engine.noteOff (message.getNoteNumber());
         }
-        else if (message.isAllNotesOff() || message.isAllSoundOff())
+        else if (message.isAllSoundOff())
+        {
+            engine.allSoundOff();
+        }
+        else if (message.isAllNotesOff())
         {
             engine.allNotesOff();
+        }
+        else if (message.isResetAllControllers())
+        {
+            // The wheels go back to rest; the lever and button on the panel
+            // are the user's hand and stay as they are.
+            wheelBend = 0.0f;
+            wheelLfoTrigger = false;
+            engine.setBend (static_cast<double> (panelLever));
+            engine.setLfoTrigger (panelButton);
         }
         else if (message.isPitchWheel())
         {

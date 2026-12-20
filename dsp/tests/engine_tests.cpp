@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <vector>
@@ -484,6 +485,157 @@ TEST_CASE ("a MIDI note below the counter's reach plays an octave up, in tune", 
 
     patch.range = Range::sixteenFoot;
     CHECK (std::abs (1200.0 * std::log2 (play (patch, 24).hz / 32.703)) < 0.5);
+}
+
+TEST_CASE ("PWM by the LFO does not wait for the delay or for LFO TRIG", "[engine]")
+{
+    // The PWM switch is fed from before the delay VCA (panel board A).
+    Patch patch;
+    patch.saw = false;
+    patch.pulse = true;
+    patch.pwm = 10.0;
+    patch.pwmMode = PwmMode::lfo;
+    patch.lfoRate = 1.0;
+    patch.dcoLfo = 10.0;
+    patch.vcfFreq = 10.0;
+    patch.vcfRes = 0.0;
+    patch.vcfEnv = 0.0;
+    patch.sustain = 10.0;
+
+    // A pulse without its mean is loudest as a square and quieter the
+    // narrower it gets: over one turn of the LFO the level has to move.
+    // Each window holds eleven whole cycles of the note.
+    auto levelSwing = [] (Engine& engine)
+    {
+        double low = 1.0e9, high = 0.0;
+
+        for (int window = 0; window < 40; ++window)
+        {
+            const double level = rms (render (engine, 0.025, 48000.0));
+            low = std::min (low, level);
+            high = std::max (high, level);
+        }
+
+        return low / high;
+    };
+
+    for (const bool manual : { true, false })
+    {
+        patch.lfoTrigger = manual ? LfoTrigger::manual : LfoTrigger::automatic;
+        patch.lfoDelay = 10.0;
+
+        Engine engine;
+        engine.prepare (48000.0);
+        engine.setPatch (patch);
+        engine.noteOn (69);
+        render (engine, 0.2, 48000.0);
+
+        // The pitch does wait: DCO LFO is at 10 and the note stays put.
+        CHECK (std::abs (1200.0 * std::log2 (measure (render (engine, 0.4, 48000.0), 48000.0).hz / 440.0)) < 1.0);
+        CHECK (levelSwing (engine) < 0.7);
+    }
+
+    // With the switch at MAN the width is fixed.
+    patch.pwmMode = PwmMode::manual;
+    Engine engine;
+    engine.prepare (48000.0);
+    engine.setPatch (patch);
+    engine.noteOn (69);
+    render (engine, 0.6, 48000.0);
+    CHECK (levelSwing (engine) > 0.98);
+}
+
+TEST_CASE ("all sound off is silence at once, also for notes that were dying away", "[engine]")
+{
+    Patch patch;
+    patch.sustain = 10.0;
+    patch.release = 10.0;
+    patch.chorusI = true;
+
+    Engine engine;
+    engine.prepare (48000.0);
+    engine.setPatch (patch);
+    engine.noteOn (60);
+    engine.noteOn (64);
+    render (engine, 0.3, 48000.0, 37);
+    engine.noteOff (64);
+    render (engine, 0.1, 48000.0, 37);
+    CHECK (peak (render (engine, 0.1, 48000.0), 0.0, 0.1, 48000.0) > 0.01);
+
+    engine.allSoundOff();
+    CHECK (peak (render (engine, 0.5, 48000.0, 37), 0.0, 0.5, 48000.0) == 0.0);
+    CHECK (engine.channelOf (60) == -1);
+
+    engine.noteOn (67);
+    CHECK (peak (render (engine, 0.2, 48000.0), 0.0, 0.2, 48000.0) > 0.01);
+}
+
+TEST_CASE ("a released note is gone within the tail the instrument reports", "[engine]")
+{
+    CHECK (Engine::tailSeconds (10.0) > 30.0);
+    CHECK (Engine::tailSeconds (10.0) < 32.0);
+
+    for (const double release : { 0.0, 5.0, 7.0 })
+    {
+        Patch patch;
+        patch.sustain = 10.0;
+        patch.release = release;
+        patch.chorusI = true;
+
+        Engine engine;
+        engine.prepare (48000.0);
+        engine.setPatch (patch);
+
+        for (int note : { 48, 55, 60, 64, 67, 72 })
+            engine.noteOn (note);
+
+        render (engine, 0.3, 48000.0);
+        engine.allNotesOff();
+        render (engine, Engine::tailSeconds (release), 48000.0);
+
+        // What is left, 90 dB down and far below hearing in pitch, is the
+        // coupling capacitor of the output letting go of its charge.
+        CHECK (peak (render (engine, 0.1, 48000.0), 0.0, 0.1, 48000.0) < 5.0e-5);
+    }
+}
+
+TEST_CASE ("the loudest chord of the panel stays under full scale at LEVEL 7", "[engine]")
+{
+    // Six low notes, sawtooth, square and sub oscillator, the filter open,
+    // chorus I: found in review to peak 3.4 dB over with the scale as it was.
+    Patch patch;
+    patch.pulse = true;
+    patch.sub = 10.0;
+    patch.vcfFreq = 10.0;
+    patch.vcfRes = 0.0;
+    patch.vcfEnv = 0.0;
+    patch.vcfKybd = 0.0;
+    patch.sustain = 10.0;
+    patch.chorusI = true;
+
+    for (const double sampleRate : { 44100.0, 48000.0, 96000.0 })
+    {
+        Engine engine;
+        engine.prepare (sampleRate);
+        engine.setPatch (patch);
+
+        for (int note : { 36, 43, 48, 52, 55, 60 })
+            engine.noteOn (note);
+
+        std::vector<float> left (512), right (512);
+        float loudest = 0.0f;
+
+        for (int block = 0; block < static_cast<int> (2.0 * sampleRate / 512.0); ++block)
+        {
+            engine.process (left.data(), right.data(), 512);
+
+            for (size_t i = 0; i < left.size(); ++i)
+                loudest = std::max ({ loudest, std::abs (left[i]), std::abs (right[i]) });
+        }
+
+        CHECK (loudest < 1.0f);
+        CHECK (loudest > 0.9f);
+    }
 }
 
 TEST_CASE ("six voices with everything up stay bounded", "[engine]")

@@ -9,23 +9,26 @@ namespace junomos
 inline constexpr double pi = 3.14159265358979323846;
 
 /** tanh as its [7/6] Pade approximant (continued fraction of Lambert, 1768),
-    held at +-1 from the point where the fraction would pass 1.
+    held at +-1 from where the fraction passes 1 (near 4.97), without a step
+    there: a solver that brackets a root needs the curve in one piece.
 
     A differential transistor pair is exactly a tanh, so the filter wants the
     real curve and not a softer sigmoid. Error is below 2e-6 for |x| < 3 and
     below 1.2e-4 everywhere (checked in math_tests.cpp). */
-inline double tanhFast (double x) noexcept
+inline constexpr double tanhFast (double x) noexcept
 {
-    if (x >= 4.97)
+    // Past its crossing the fraction only grows, and far out it overflows.
+    if (x >= 5.0)
         return 1.0;
 
-    if (x <= -4.97)
+    if (x <= -5.0)
         return -1.0;
 
     const double x2 = x * x;
     const double numerator = x * (135135.0 + x2 * (17325.0 + x2 * (378.0 + x2)));
     const double denominator = 135135.0 + x2 * (62370.0 + x2 * (3150.0 + x2 * 28.0));
-    return numerator / denominator;
+    const double fraction = numerator / denominator;
+    return fraction > 1.0 ? 1.0 : (fraction < -1.0 ? -1.0 : fraction);
 }
 
 /** Small deterministic generator (xorshift32, Marsaglia 2003) for noise and

@@ -68,6 +68,14 @@ void Voice::noteOff() noexcept
         stage = Stage::release;
 }
 
+void Voice::silence() noexcept
+{
+    gate = false;
+    stage = Stage::idle;
+    envelope = 0.0;
+    vcaControl = 0.0;
+}
+
 bool Voice::sounding() const noexcept
 {
     return gate || stage != Stage::idle || vcaControl > silent;

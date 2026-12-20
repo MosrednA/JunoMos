@@ -21,10 +21,11 @@ CMake with the Visual Studio generator, Catch2. Formats: VST3 and Standalone. Pe
 | Path | What |
 | --- | --- |
 | `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `lfo.h` LFO and its delay, `output.h` HPF and level VCA, `chorus.*`, `engine.*` six voices, key assignment and the wiring, `decimator.*`, `patch.h` the panel, `measure.h` scope and counter for tests. |
+| `dsp/include/junomos/presets.h`, `dsp/src/presets.cpp` | The factory presets and the tags. Our own settings of the panel, not the instrument's factory memory. |
 | `dsp/tests` | Catch2 tests, many of them the service procedure's own checks. |
-| `dsp/tools/render.cpp` | Offline render to WAV. |
+| `dsp/tools/render.cpp` | Offline render to WAV. `--preset N` starts from a factory preset. |
 | `dsp/tools/calibrate.cpp` | Prints what the service procedure would read from the filter. |
-| `plugin` | Processor (parameters, MIDI, state) and the editor; the panel's controls are in `plugin/ui`. |
+| `plugin` | Processor (parameters, MIDI, state, presets) and the editor; the panel's controls are in `plugin/ui`. `PanelParameters.*` is the one table that says where each parameter sits in a patch; `PresetLibrary.*` reads and writes the user's presets (`Documents/JunoMos/Presets/*.junomospreset`). |
 | `docs/filter.md` | How the filter was read from the notes, modelled and trimmed, and what is still a guess. |
 | `docs/chorus-and-lfo.md` | The same for the HPF, level VCA, chorus, LFO and bender. |
 | `docs/panel.md` | The panel: arrangement, how it is built, how to take a snapshot of it. |
@@ -72,7 +73,9 @@ build\plugin\Release\JunoMos_snapshot.exe renders\panel.png 2 dcoPulse=1 chorusI
 
 The user asked for a second opinion on the engine now and then: ask Codex for a read-only
 review with the `agent-messaging` skill (thread "JunoMos engine review"), say what changed, and
-check each finding against the code before acting on it.
+check each finding against the code before acting on it. When reviewers disagree about the
+schematic, enlarge the spot from the scan and read it yourself (it happened with the mixer:
+Codex was right, Gemini was not).
 
 ## Rules
 
@@ -89,11 +92,12 @@ check each finding against the code before acting on it.
 
 Done: DSP core with the filter, DCO, envelope, VCA, six voices with cyclic key assignment,
 oversampling; HPF, level VCA and chorus; LFO with delay, PWM modes and bender; tests; render and
-calibration tools; the plugin with its panel.
+calibration tools; the plugin with its panel; fourteen factory presets with tags, user presets
+and a browser for them.
 
-Next, in order: trim by ear with the user (filter drive, chorus delay times, levels); presets;
-arpeggiator and hold; then modern extras. No delay or reverb: the user has other plugins for
-those.
+Next, in order: trim by ear with the user (filter drive, chorus delay times, levels, the
+presets); arpeggiator and hold; then modern extras. No delay or reverb: the user has other
+plugins for those.
 
 ## Gotchas
 
@@ -115,6 +119,12 @@ those.
 - Newton on the filter needs its step control. Compare against `Vcf::solveByBisection` when
   changing the solver; plain Newton lost the note with FREQ and RES both at 10.
 - VCA LEVEL never closes (0.19 at 0): that is the circuit as read, not a bug.
+- PWM by the LFO is fed from before the LFO's delay, so it moves during the delay and with
+  TRIG MODE at MAN. That is the schematic, not a bug.
+- The host sees one program. Presets are the plugin's own, loaded on the message thread; a
+  host program change can arrive on the audio thread, which is why they are not programs.
+- A new parameter needs a line in `createLayout` and one in `PanelParameters.cpp`, or it is not
+  read, saved in presets or compared.
 - `Engine::process` needs two different buffers; the plugin mixes them for a mono output.
 - In the panel, add a fader to the editor before giving it bounds, or its cap drifts off the
   printed scale.

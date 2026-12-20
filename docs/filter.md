@@ -112,8 +112,12 @@ swing and a different resonance moves the pitch as well.
 - **Noise level** and the noise at the filter input that starts self-oscillation.
 - **Pulse and sub oscillator levels** relative to the sawtooth. Item 5-1 trims the VCA so that
   a pulse reads 4 V p-p; it does not say how hard the pulse drives the filter, so the pulse is
-  taken as loud as the sawtooth. The sub oscillator is read as reaching the mixer through R21
-  (39k) from TR4; a second reading of the scan puts that resistor elsewhere, so this stays open.
+  taken as loud as the sawtooth. The paths are read (CPU board, checked on an enlarged crop on
+  2026-12-20 after two reviews disagreed): sawtooth through R37 + R24 (15k + 68k); pulse
+  through R28 (39k), a diode (D2) and R25 (56k); sub oscillator from TR4, which chops the SUB
+  slider's voltage arriving through R30 (33k), through a diode (D1) and R22 (47k); noise through
+  R21 (39k); all into R23 (10k) to ground. The diodes make the pulse and sub levels depend on
+  control voltages the scan does not give, so both stay estimates.
 - Not modelled: the chip's own bandwidth, temperature drift, and component spread beyond the
   fixed per-voice trims in `voice.cpp`.
 

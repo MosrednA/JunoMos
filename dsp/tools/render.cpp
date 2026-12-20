@@ -7,9 +7,11 @@
 // switches take 0 or 1, range takes 16, 8 or 4, pwmmode 0 (LFO), 1 (manual)
 // or 2 (envelope), hpf 0 to 3, chorus 0 (off), 1, 2 or 3 (both). --sweep moves one slider in a
 // straight line over the whole file. --stagger <seconds> starts the notes one
-// after another instead of together.
+// after another instead of together. --preset <number> starts from a factory
+// preset, counted from 1; a --set after it changes that preset.
 
 #include "junomos/engine.h"
+#include "junomos/presets.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -128,6 +130,20 @@ namespace
 
                 for (const auto& part : split (value, ','))
                     job.notes.push_back (std::atoi (part.c_str()));
+            }
+            else if (option == "--preset")
+            {
+                const auto presets = junomos::factoryPresets();
+                const int number = std::atoi (value.c_str());
+
+                if (number < 1 || number > static_cast<int> (presets.size()))
+                {
+                    std::fprintf (stderr, "--preset %s: there are %d, counted from 1\n", value.c_str(),
+                                  static_cast<int> (presets.size()));
+                    return false;
+                }
+
+                job.patch = presets[static_cast<std::size_t> (number - 1)].patch;
             }
             else if (option == "--set")
             {

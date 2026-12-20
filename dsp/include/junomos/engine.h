@@ -37,6 +37,14 @@ public:
     void noteOff (int note) noexcept;
     void allNotesOff() noexcept;
 
+    /** Silence at once: every voice stopped, releasing ones too, and nothing
+        left in the filters and delay lines behind them. */
+    void allSoundOff() noexcept;
+
+    /** How long a note can still be heard after its key is let go, with
+        RELEASE at this setting. */
+    static double tailSeconds (double releaseSlider) noexcept;
+
     /** The bender lever, -1 (left) to 1 (right). */
     void setBend (double lever) noexcept;
 

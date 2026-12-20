@@ -27,7 +27,13 @@ VCA: one capacitor, 6 dB per octave.
 | 2 | 0.01 uF | 516 Hz |
 | 3 | 0.0047 uF | 1098 Hz |
 
-Assumes the VCA's input is a virtual ground. If it is not, the corners are lower.
+Assumes the VCA's input is a virtual ground. If it is not, the corners are lower. The 0.5 Hz of
+position 0 is approximate: a second 10 uF (C31) sits in series behind the 33k.
+
+Which position of the switch is the one without a capacitor is taken as 0, the bottom. A
+literal reading of the address legend beside IC5 would swap positions 0 and 1, but the CPU sits
+between the panel switch and that address, so the legend does not settle it. Position 0 flat
+is how the instrument is known to behave.
 
 ## Level VCA (p. 5)
 
@@ -62,8 +68,18 @@ Guesses and gaps:
   what is commonly reported for the instrument. First thing to trim against a recording.
 - **Level of the delayed copy**: 47k/39k times an estimated 0.95 through the line.
 - Not modelled: the lines' own hiss, their clipping (the notes trim the bias for symmetrical
-  clipping, so they do clip when driven hard), and the sampling at the clock rate. The delay is
-  an interpolated delay line at the host's rate.
+  clipping, so they do clip when driven hard), the sampling at the clock rate, and the 0.1 uF
+  coupling into each line's bias network (a high-pass somewhere near 16 Hz; the bias resistance
+  was not read). The delay is an interpolated delay line at the host's rate.
+
+## Output level
+
+`outputScale` in `engine.cpp` (0.17) is set so that the loudest thing the panel does at LEVEL 7
+stays under full scale: six low notes with sawtooth, square and sub oscillator through the open
+filter and chorus I peak at 0.97. A review found that chord 3.4 dB over with the earlier 0.26.
+The price is that everything is 3.7 dB quieter than before: one sawtooth voice peaks near
+-26 dBFS, a six-note pad sits around -16 LUFS. If it should be louder and an occasional
+overshoot on huge chords is acceptable, this is the one number to change.
 
 ## LFO (p. 23, items 7-1 to 7-4)
 
@@ -71,16 +87,30 @@ Guesses and gaps:
   because the rate voltage enters through a plain resistor.
 - **Shape.** A 20 V p-p triangle, rounded by the amplifier that applies the delay (99 mV on a
   differential pair). The notes draw it as a sine.
+- **Two taps.** The pitch and the cutoff get the rounded wave from behind the delay amplifier
+  (TP18). The PWM switch is fed from before it (TP17, through R110): a plain triangle that
+  neither waits for the delay nor for LFO TRIG. A patch with PWM by the LFO therefore keeps
+  moving while the vibrato is still held back.
 - **Delay.** One ramp from -12 V to 7 V; the LFO appears at 1 V and is full at 7 V. With DELAY
   TIME at 10 it appears 2 s after a key (item 7-4) and is full at 2.9 s. The ramp starts again
   only when a key goes down with none held. The slider is taken to span a thousandfold in time
   (15k over a 560 ohm posistor onto a transistor pair): at 7 the delay is 0.25 s, at 5 it is
   gone.
-- **TRIG MODE at MAN.** The LFO only sounds while LFO TRIG is held, fading in over at most 3.5 s.
-  In the plugin the modulation wheel past half way holds the button.
+- **TRIG MODE at MAN.** The LFO only sounds while LFO TRIG is held, fading in over at most 3.5 s
+  from the moment the button goes down. Keys do nothing to it there; whether a key restarts
+  that fade in the instrument cannot be told from the schematic. In the plugin the modulation
+  wheel past half way holds the button.
 - **Depths.** DCO: 300 cents each way at 10 (p. 14). VCF: 3.3 octaves each way at 10 (item 8-7,
   40-50 Hz to 4-5 kHz; the model reads 40 Hz to 4.0 kHz). PWM: the LFO lifted to one polarity,
   so it sweeps between a square and the width the slider sets.
+
+## MIDI
+
+Besides notes: the pitch wheel is the bender lever and the modulation wheel past half way holds
+LFO TRIG. All Sound Off (controller 120) silences everything at once, releasing notes and the
+chorus lines included; All Notes Off (123) lets the notes go with their release. Reset All
+Controllers (121) puts both wheels back at rest. Velocity is ignored, as the instrument has
+none. The plugin reports a tail that follows RELEASE: 31 s with the slider at 10.
 
 ## Bender
 

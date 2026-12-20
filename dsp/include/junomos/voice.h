@@ -26,14 +26,16 @@ namespace levels
         the pulse drives the filter. */
     inline constexpr double pulsePeak = 0.30;
 
-    /** Read as 39k (R21) from the sub oscillator's transistor against 83k
-        for the sawtooth, from a 5 V swing against 12 V. The scan is hard to
-        follow there, so this is uncertain too. */
+    /** An estimate. The sub oscillator's transistor (TR4) chops the voltage
+        of the SUB slider, which arrives through R30 (33k), and the result
+        reaches the mixer through a diode (D1) and R22 (47k). How large that
+        swing is at the mixer could not be worked out from the scan. */
     inline constexpr double subPeakAtTen = 0.25;
 
-    /** Standard deviation of the noise at 10 over the oversampled band.
-        Item 6 trims it to 4 V p-p on a scope; how wide that noise is cannot
-        be read from the notes, so this is set by ear and may move. */
+    /** Standard deviation of the noise at 10 over the oversampled band. The
+        noise reaches the mixer through R21 (39k). Item 6 trims it to
+        4 V p-p on a scope; how wide that noise is cannot be read from the
+        notes, so this is set by ear and may move. */
     inline constexpr double noiseAtTen = 0.20;
 
     /** The VCA is the same kind of amplifier as the resonance one, behind
@@ -123,6 +125,9 @@ public:
     void prepare (int index) noexcept;
     void noteOn (int note, std::uint64_t order) noexcept;
     void noteOff() noexcept;
+
+    /** Stops the voice at once, whatever it was doing. */
+    void silence() noexcept;
 
     bool held() const noexcept { return gate; }
     bool sounding() const noexcept;

@@ -82,6 +82,9 @@ public:
     void prepare (double sampleRate);
     void reset() noexcept;
 
+    /** Empties the delay lines and the filters; the oscillator runs on. */
+    void silence() noexcept;
+
     /** The two buttons. Both in is the third mode, neither is off. */
     void setButtons (bool one, bool two) noexcept;
 
@@ -99,17 +102,22 @@ private:
         double s1 = 0.0, s2 = 0.0;
     };
 
-    struct Line
+    /** What comes after one delay line: its two filter stages. */
+    struct LineOutput
     {
-        double read (double delaySamples, int writeIndex) const noexcept;
-
-        std::vector<double> buffer;
-        double inputState = 0.0;
         LowPass first, second;
     };
 
+    double read (double delaySamples) const noexcept;
+
     double rate = 48000.0;
+
+    /** Both lines get the same signal, so one record of it serves both;
+        each reads it at its own delay. Its length is a power of two. */
+    std::vector<double> history;
+    int mask = 0;
     int writeIndex = 0;
+    double inputState = 0.0;
 
     bool both = false;
     bool on = false;
@@ -124,7 +132,7 @@ private:
     double inputCoefficient = 0.0;
 
     LowPass preFirst, preSecond;
-    std::array<Line, 2> lines;
+    std::array<LineOutput, 2> lines;
 };
 
 } // namespace junomos
