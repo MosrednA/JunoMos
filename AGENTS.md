@@ -6,11 +6,13 @@ is to come close in sound and to keep the panel as simple as the original; moder
 later and stay off the main panel.
 
 Stack: C++20, JUCE 9.0.6 (pinned by commit and hash, the same pin as `C:\Projects\Mos-vst`),
-CMake with the Visual Studio generator, Catch2. Formats: VST3 and Standalone. Personal project,
-shared with a few friends only (the user's decision, 2026-12-20: "hooguit een paar vrienden,
-verder geen grote doelen of plannen ermee"). "Juno" is Roland's trademark, and the framework is
-licensed under AGPLv3 or its own licence: before it goes further than friends it needs another
-name, which changes the permanent ids below, and a look at that licence.
+CMake with the Visual Studio generator, Catch2. Formats: VST3 and Standalone, plus AU on macOS
+(the macOS build is untested; a friend builds it). Personal project, for a few friends (the
+user's decision, 2026-12-20: "hooguit een paar vrienden, verder geen grote doelen of plannen
+ermee"). The source is public at https://github.com/MosrednA/JunoMos under AGPLv3, the JUCE
+licence that fits open source; the user chose to keep the name for that (2026-12-20). "Juno" is
+Roland's trademark: if it ever goes further than friends it needs another name, which changes
+the permanent ids below. `README.md` is the front page for whoever finds the repository.
 
 ## What the user asked for
 

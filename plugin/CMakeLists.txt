@@ -11,7 +11,7 @@ juce_add_plugin(JunoMos
     COPY_PLUGIN_AFTER_BUILD     FALSE
     PLUGIN_MANUFACTURER_CODE    MsrA
     PLUGIN_CODE                 Jnmo
-    FORMATS                     VST3 Standalone
+    FORMATS                     VST3 AU Standalone
     PRODUCT_NAME                "JunoMos"
     VST3_CATEGORIES             Instrument Synth
 )
