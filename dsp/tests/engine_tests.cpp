@@ -53,7 +53,7 @@ namespace
         Engine engine;
         engine.prepare (sampleRate);
         engine.setPatch (patch);
-        engine.noteOn (note);
+        engine.noteOn (note, 1.0);
         render (engine, 2.0, sampleRate);
         return measure (render (engine, 0.5, sampleRate), sampleRate);
     }
@@ -68,13 +68,13 @@ namespace
 
         for (int i = 0; i < channel; ++i)
         {
-            engine.noteOn (note);
+            engine.noteOn (note, 1.0);
             render (engine, 0.01, 48000.0);
             engine.noteOff (note);
             render (engine, 0.05, 48000.0);
         }
 
-        engine.noteOn (note);
+        engine.noteOn (note, 1.0);
         REQUIRE (engine.channelOf (note) == channel);
         render (engine, 2.0, 48000.0);
         return measure (render (engine, 0.5, 48000.0), 48000.0);
@@ -147,7 +147,7 @@ TEST_CASE ("item 3: the bender at 10 moves the pitch a fifth each way", "[engine
         engine.prepare (48000.0);
         engine.setPatch (patch);
         engine.setBend (lever);
-        engine.noteOn (note);
+        engine.noteOn (note, 1.0);
         render (engine, 1.0, 48000.0);
         return measure (render (engine, 0.5, 48000.0), 48000.0).hz;
     };
@@ -168,7 +168,7 @@ TEST_CASE ("item 8-7: LFO at 10 sweeps the cutoff from 40-50 Hz to 4-5 kHz", "[e
     Engine engine;
     engine.prepare (48000.0);
     engine.setPatch (patch);
-    engine.noteOn (60);
+    engine.noteOn (60, 1.0);
     render (engine, 1.0, 48000.0);
     const auto signal = render (engine, 7.0, 48000.0);
 
@@ -238,19 +238,19 @@ TEST_CASE ("channels are handed out in turn and the seventh key takes the first"
 
     for (int i = 0; i < 6; ++i)
     {
-        engine.noteOn (60 + i);
+        engine.noteOn (60 + i, 1.0);
         CHECK (engine.channelOf (60 + i) == i);
     }
 
-    engine.noteOn (70);
+    engine.noteOn (70, 1.0);
     CHECK (engine.channelOf (60) == -1);
     CHECK (engine.channelOf (70) == 0);
 
     engine.noteOff (62);
     engine.noteOff (64);
-    engine.noteOn (72);
+    engine.noteOn (72, 1.0);
     CHECK (engine.channelOf (72) == 2);
-    engine.noteOn (73);
+    engine.noteOn (73, 1.0);
     CHECK (engine.channelOf (73) == 4);
 }
 
@@ -268,7 +268,7 @@ TEST_CASE ("item 10: attack at 10 takes three seconds", "[engine][calibration]")
     Engine engine;
     engine.prepare (48000.0);
     engine.setPatch (patch);
-    engine.noteOn (60);
+    engine.noteOn (60, 1.0);
     const auto signal = render (engine, 4.0, 48000.0);
 
     const double full = peak (signal, 3.5, 3.9, 48000.0);
@@ -293,7 +293,7 @@ TEST_CASE ("it is silent before the first note and after the last has died away"
     engine.setPatch (patch);
     CHECK (peak (render (engine, 0.2, 48000.0), 0.0, 0.2, 48000.0) == 0.0);
 
-    engine.noteOn (60);
+    engine.noteOn (60, 1.0);
     CHECK (peak (render (engine, 0.2, 48000.0), 0.0, 0.2, 48000.0) > 0.01);
 
     // What is left then is the coupling capacitor before the level VCA
@@ -327,7 +327,7 @@ TEST_CASE ("the host's block size does not change the sound", "[engine]")
         Engine engine;
         engine.prepare (48000.0);
         engine.setPatch (patch);
-        engine.noteOn (48);
+        engine.noteOn (48, 1.0);
 
         const int total = 24000;
         const std::array<int, 2> events { 5003, 14011 };
@@ -343,7 +343,7 @@ TEST_CASE ("the host's block size does not change the sound", "[engine]")
                 if (at == position)
                 {
                     if (at == events[0])
-                        engine.noteOn (55);
+                        engine.noteOn (55, 1.0);
                     else
                         engine.noteOff (48);
                 }
@@ -397,16 +397,16 @@ TEST_CASE ("preparing again gives the same instrument as a new one", "[engine]")
     Engine used;
     used.prepare (48000.0);
     used.setPatch (patch);
-    used.noteOn (69);
+    used.noteOn (69, 1.0);
     render (used, 0.0025, 48000.0);
     used.prepare (48000.0);
     used.setPatch (patch);
-    used.noteOn (69);
+    used.noteOn (69, 1.0);
 
     Engine fresh;
     fresh.prepare (48000.0);
     fresh.setPatch (patch);
-    fresh.noteOn (69);
+    fresh.noteOn (69, 1.0);
 
     CHECK (render (used, 0.2, 48000.0) == render (fresh, 0.2, 48000.0));
 }
@@ -427,7 +427,7 @@ TEST_CASE ("a note still sounds with FREQ and RES both at 10", "[engine]")
         Engine engine;
         engine.prepare (48000.0);
         engine.setPatch (patch);
-        engine.noteOn (69);
+        engine.noteOn (69, 1.0);
         render (engine, 0.5, 48000.0);
         return rms (render (engine, 0.5, 48000.0));
     };
@@ -457,7 +457,7 @@ TEST_CASE ("a channel that has been idle wakes without a thump", "[engine]")
     engine.setPatch (patch);
 
     for (int note = 60; note <= 65; ++note)
-        engine.noteOn (note);
+        engine.noteOn (note, 1.0);
 
     render (engine, 1.0, 48000.0);
     engine.allNotesOff();
@@ -467,7 +467,7 @@ TEST_CASE ("a channel that has been idle wakes without a thump", "[engine]")
     patch.pulse = false;
     engine.setPatch (patch);
     render (engine, 3.0, 48000.0);
-    engine.noteOn (60);
+    engine.noteOn (60, 1.0);
     CHECK (peak (render (engine, 0.1, 48000.0), 0.0, 0.1, 48000.0) < 1.0e-4);
 }
 
@@ -527,7 +527,7 @@ TEST_CASE ("PWM by the LFO does not wait for the delay or for LFO TRIG", "[engin
         Engine engine;
         engine.prepare (48000.0);
         engine.setPatch (patch);
-        engine.noteOn (69);
+        engine.noteOn (69, 1.0);
         render (engine, 0.2, 48000.0);
 
         // The pitch does wait: DCO LFO is at 10 and the note stays put.
@@ -540,7 +540,7 @@ TEST_CASE ("PWM by the LFO does not wait for the delay or for LFO TRIG", "[engin
     Engine engine;
     engine.prepare (48000.0);
     engine.setPatch (patch);
-    engine.noteOn (69);
+    engine.noteOn (69, 1.0);
     render (engine, 0.6, 48000.0);
     CHECK (levelSwing (engine) > 0.98);
 }
@@ -555,8 +555,8 @@ TEST_CASE ("all sound off is silence at once, also for notes that were dying awa
     Engine engine;
     engine.prepare (48000.0);
     engine.setPatch (patch);
-    engine.noteOn (60);
-    engine.noteOn (64);
+    engine.noteOn (60, 1.0);
+    engine.noteOn (64, 1.0);
     render (engine, 0.3, 48000.0, 37);
     engine.noteOff (64);
     render (engine, 0.1, 48000.0, 37);
@@ -566,7 +566,7 @@ TEST_CASE ("all sound off is silence at once, also for notes that were dying awa
     CHECK (peak (render (engine, 0.5, 48000.0, 37), 0.0, 0.5, 48000.0) == 0.0);
     CHECK (engine.channelOf (60) == -1);
 
-    engine.noteOn (67);
+    engine.noteOn (67, 1.0);
     CHECK (peak (render (engine, 0.2, 48000.0), 0.0, 0.2, 48000.0) > 0.01);
 }
 
@@ -587,7 +587,7 @@ TEST_CASE ("a released note is gone within the tail the instrument reports", "[e
         engine.setPatch (patch);
 
         for (int note : { 48, 55, 60, 64, 67, 72 })
-            engine.noteOn (note);
+            engine.noteOn (note, 1.0);
 
         render (engine, 0.3, 48000.0);
         engine.allNotesOff();
@@ -620,7 +620,7 @@ TEST_CASE ("the loudest chord of the panel stays under full scale at LEVEL 7", "
         engine.setPatch (patch);
 
         for (int note : { 36, 43, 48, 52, 55, 60 })
-            engine.noteOn (note);
+            engine.noteOn (note, 1.0);
 
         std::vector<float> left (512), right (512);
         float loudest = 0.0f;
@@ -657,7 +657,7 @@ TEST_CASE ("six voices with everything up stay bounded", "[engine]")
     engine.setPatch (patch);
 
     for (int note : { 36, 43, 48, 52, 55, 96 })
-        engine.noteOn (note);
+        engine.noteOn (note, 1.0);
 
     for (double value : render (engine, 1.0, 44100.0))
     {

@@ -24,6 +24,7 @@ if (BUILD_TESTING)
         tests/arpeggio_tests.cpp
         tests/dco_tests.cpp
         tests/engine_tests.cpp
+        tests/extras_tests.cpp
         tests/math_tests.cpp
         tests/output_tests.cpp
         tests/preset_tests.cpp

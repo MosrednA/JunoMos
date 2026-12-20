@@ -18,9 +18,6 @@ public:
 
     juce::AudioProcessorValueTreeState state;
 
-    /** Keys clicked in the editor reach the engine through this. */
-    juce::MidiKeyboardState keyboard;
-
     /** The bender lever in the editor, -1 to 1. It adds to the pitch wheel
         that arrives over MIDI. */
     std::atomic<float> panelBend { 0.0f };

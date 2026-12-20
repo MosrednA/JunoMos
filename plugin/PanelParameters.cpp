@@ -38,7 +38,7 @@ namespace
                  } };
     }
 
-    constexpr std::array<PanelParameter, 28> parameters { {
+    constexpr std::array<PanelParameter, 35> parameters { {
         positions<&Patch::range> (parameterId::dcoRange, 3),
         slider<&Patch::pwm> (parameterId::dcoPwm),
         button<&Patch::pulse> (parameterId::dcoPulse),
@@ -67,6 +67,13 @@ namespace
         button<&Patch::chorusII> (parameterId::chorusII),
         slider<&Patch::bendDco> (parameterId::bendDco),
         slider<&Patch::bendVcf> (parameterId::bendVcf),
+        positions<&Patch::assign> (parameterId::voiceAssign, 3),
+        button<&Patch::legato> (parameterId::legato),
+        slider<&Patch::portamento> (parameterId::portamento),
+        slider<&Patch::unisonDetune> (parameterId::unisonDetune),
+        slider<&Patch::velocityVca> (parameterId::velocityVca),
+        slider<&Patch::velocityVcf> (parameterId::velocityVcf),
+        slider<&Patch::aftertouchVcf> (parameterId::aftertouchVcf),
     } };
 }
 

@@ -79,6 +79,16 @@ juce::AudioProcessorValueTreeState::ParameterLayout JunoMosProcessor::createLayo
     layout.add (choice (id::arpClock, "Arpeggio Clock", { "Internal", "1/4", "1/8", "1/8 Triplet", "1/16", "1/32" }, 0));
     layout.add (slider (id::arpGate, "Arpeggio Gate", static_cast<float> (playing.arpGate)));
 
+    // The extras, after the arpeggio. With these defaults the instrument
+    // plays as it does without them.
+    layout.add (choice (id::voiceAssign, "Voice Assign", { "Poly", "Mono", "Unison" }, static_cast<int> (defaults.assign)));
+    layout.add (toggle (id::legato, "Legato", defaults.legato));
+    layout.add (slider (id::portamento, "Portamento", static_cast<float> (defaults.portamento)));
+    layout.add (slider (id::unisonDetune, "Unison Detune", static_cast<float> (defaults.unisonDetune)));
+    layout.add (slider (id::velocityVca, "Velocity VCA", static_cast<float> (defaults.velocityVca)));
+    layout.add (slider (id::velocityVcf, "Velocity VCF Env", static_cast<float> (defaults.velocityVcf)));
+    layout.add (slider (id::aftertouchVcf, "Aftertouch VCF", static_cast<float> (defaults.aftertouchVcf)));
+
     return layout;
 }
 
@@ -110,7 +120,6 @@ void JunoMosProcessor::prepareToPlay (double sampleRate, int)
     engine.setPatch (readPatch());
     engine.setPerformance (readPerformance());
     setLatencySamples (engine.latency());
-    keyboard.reset();
     wheelBend = 0.0f;
     wheelLfoTrigger = false;
 }
@@ -251,7 +260,6 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     juce::ScopedNoDenormals noDenormals;
 
     const int numSamples = buffer.getNumSamples();
-    keyboard.processNextMidiBuffer (midi, 0, numSamples, true);
     engine.setPatch (readPatch());
     engine.setPerformance (readPerformance());
     engine.setSongClock (readSongClock());
@@ -275,7 +283,7 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
         if (message.isNoteOn())
         {
-            engine.noteOn (message.getNoteNumber());
+            engine.noteOn (message.getNoteNumber(), static_cast<double> (message.getFloatVelocity()));
         }
         else if (message.isNoteOff())
         {
@@ -299,6 +307,7 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             // The wheels and the pedal go back to rest; the lever and the
             // buttons on the panel are the user's hand and stay as they are.
             engine.setHoldPedal (false);
+            engine.setPressure (0.0);
             wheelBend = 0.0f;
             wheelLfoTrigger = false;
             engine.setBend (static_cast<double> (panelLever));
@@ -309,6 +318,10 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             // The pitch wheel is the bender lever.
             wheelBend = static_cast<float> (message.getPitchWheelValue() - 8192) / 8192.0f;
             engine.setBend (static_cast<double> (wheelBend + panelLever));
+        }
+        else if (message.isChannelPressure())
+        {
+            engine.setPressure (message.getChannelPressureValue() / 127.0);
         }
         else if (message.isControllerOfType (1))
         {

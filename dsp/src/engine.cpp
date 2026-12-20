@@ -42,6 +42,22 @@ namespace
     constexpr double attackTimeConstants = 1.609;
     constexpr double decayTimeConstants = 4.605;
 
+    // The extras are our own; none of these comes from the notes.
+
+    /** PORTAMENTO from 3 ms at 0.1 to 3 s at 10, exponential like the
+        envelope's sliders, counted to 1 % of the way left. */
+    double glideSeconds (double slider) noexcept { return 0.003 * std::pow (1000.0, slider / 10.0); }
+
+    /** DETUNE at 10 puts the outer voices of UNISON 25 cents either way. */
+    constexpr double unisonCentsPerUnit = 2.5;
+
+    /** UNISON sounds six voices where one would; spread apart they add up in
+        power, so this keeps one key in UNISON about as loud as one voice. */
+    constexpr double unisonGain = 0.408; // 1 / sqrt (6)
+
+    /** Aftertouch at 10, pressed all the way, opens the cutoff three octaves. */
+    constexpr double pressureOctavesPerUnit = 0.3;
+
     double onePole (double hz, double sampleRate) noexcept
     {
         return 1.0 - std::exp (-2.0 * pi * hz / sampleRate);
@@ -66,6 +82,13 @@ void Engine::prepare (double sampleRate)
     nextChannel = 0;
     noteCounter = 0;
     noiseSource = Random (0xC0FFEEu);
+
+    keyVelocity.fill (1.0);
+    latestVelocity = 1.0;
+    assign = patch.assign;
+    monoOrder.fill (0);
+    monoNote = -1;
+    pressure = 0.0;
 
     keysDown.reset();
     keysKept.reset();
@@ -138,6 +161,11 @@ void Engine::setLfoTrigger (bool held) noexcept
     lfoButton = held;
 }
 
+void Engine::setPressure (double newPressure) noexcept
+{
+    pressure = std::clamp (newPressure, 0.0, 1.0);
+}
+
 double Engine::envelopeCoefficient (double seconds, double timeConstants) const noexcept
 {
     return 1.0 - std::exp (-timeConstants / (seconds * voiceRate));
@@ -166,7 +194,17 @@ void Engine::readPatch() noexcept
     bendOctaves.target = bendOctavesPerUnit * patch.bendVcf * bend;
 
     hpfCorner.target = output_circuit::corners[std::clamp (patch.hpf, 0, 3)];
-    outputGain.target = outputScale * output_circuit::levelGain (patch.vcaLevel);
+    outputGain.target = outputScale * output_circuit::levelGain (patch.vcaLevel)
+                        * (patch.assign == VoiceAssign::unison ? unisonGain : 1.0);
+
+    unisonCents.target = patch.assign == VoiceAssign::unison ? unisonCentsPerUnit * patch.unisonDetune : 0.0;
+    velocityToLevel.target = std::clamp (patch.velocityVca / 10.0, 0.0, 1.0);
+    velocityToEnvelope.target = std::clamp (patch.velocityVcf / 10.0, 0.0, 1.0);
+    pressureOctaves.target = pressureOctavesPerUnit * patch.aftertouchVcf * pressure;
+
+    control.glideCoefficient = patch.portamento > 0.0
+                                   ? 1.0 - std::exp (-decayTimeConstants * pieceLength / (glideSeconds (patch.portamento) * hostRate))
+                                   : 1.0;
     chorus.setButtons (patch.chorusI, patch.chorusII);
 
     control.transpose = patch.range == Range::sixteenFoot ? -12 : (patch.range == Range::fourFoot ? 12 : 0);
@@ -192,10 +230,13 @@ void Engine::readPatch() noexcept
     }
 }
 
-void Engine::noteOn (int note) noexcept
+void Engine::noteOn (int note, double velocity) noexcept
 {
     if (note < 0 || note >= Arpeggiator::keyCount)
         return;
+
+    latestVelocity = std::clamp (velocity, 0.0, 1.0);
+    keyVelocity[static_cast<size_t> (note)] = latestVelocity;
 
     // With HOLD on, a key played after all were let go starts a new
     // arpeggio rather than joining the one that is kept. How the instrument
@@ -213,7 +254,7 @@ void Engine::noteOn (int note) noexcept
     keysKept.set (static_cast<size_t> (note));
 
     if (! arpeggiating)
-        startVoice (note);
+        startVoice (note, latestVelocity);
 }
 
 void Engine::noteOff (int note) noexcept
@@ -245,6 +286,8 @@ void Engine::followPerformance() noexcept
         songBeat += pieceLength * beatsPerSample;
 
     samplesSinceClock += pieceLength;
+
+    followAssign();
 
     const bool hold = performance.hold || holdPedal;
 
@@ -283,7 +326,7 @@ void Engine::followPerformance() noexcept
                 if (arpeggiating)
                     releaseVoice (note);
                 else
-                    startVoice (note);
+                    startVoice (note, keyVelocity[static_cast<size_t> (note)]);
             }
         }
     }
@@ -300,26 +343,76 @@ void Engine::followPerformance() noexcept
         if (step.stop >= 0)
             releaseVoice (step.stop);
 
+        // An arpeggio's notes are not all keys that were struck: they play
+        // as hard as the last key was.
         if (step.start >= 0)
-            startVoice (step.start);
+            startVoice (step.start, latestVelocity);
     }
 }
 
-void Engine::startVoice (int note) noexcept
+void Engine::followAssign() noexcept
+{
+    if (patch.assign == assign)
+        return;
+
+    // What sounds stops, and the keys that count start again in the new way.
+    assign = patch.assign;
+
+    if (const int sounding = arpeggiator.stop(); sounding >= 0)
+        releaseVoice (sounding);
+
+    for (auto& voice : voices)
+        if (voice.held())
+            voice.noteOff();
+
+    monoOrder.fill (0);
+    monoNote = -1;
+
+    if (! arpeggiating)
+        for (int note = 0; note < Arpeggiator::keyCount; ++note)
+            if (keysKept[static_cast<size_t> (note)])
+                startVoice (note, keyVelocity[static_cast<size_t> (note)]);
+}
+
+void Engine::startVoice (int note, double velocity) noexcept
 {
     ++noteCounter;
+    keyVelocity[static_cast<size_t> (note)] = velocity;
 
     // The LFO delay starts over when a key goes down with none held: it
     // hangs on the line that says "any key is down" (TOTAL GATE).
     if (std::none_of (voices.begin(), voices.end(), [] (const Voice& voice) { return voice.held(); }))
         lfoDelay.keyDown();
 
+    if (assign == VoiceAssign::poly)
+        startPolyVoice (note);
+    else
+        startMonoNote (note);
+}
+
+void Engine::releaseVoice (int note) noexcept
+{
+    if (assign != VoiceAssign::poly)
+    {
+        releaseMonoNote (note);
+        return;
+    }
+
+    for (auto& voice : voices)
+        if (voice.held() && voice.note() == note)
+            voice.noteOff();
+}
+
+void Engine::startPolyVoice (int note) noexcept
+{
+    const double velocity = keyVelocity[static_cast<size_t> (note)];
+
     // A key that is already down keeps its channel.
     for (auto& voice : voices)
     {
         if (voice.held() && voice.note() == note)
         {
-            voice.noteOn (note, noteCounter);
+            voice.noteOn (note, noteCounter, velocity);
             return;
         }
     }
@@ -332,7 +425,7 @@ void Engine::startVoice (int note) noexcept
 
         if (! voice.held())
         {
-            voice.noteOn (note, noteCounter);
+            voice.noteOn (note, noteCounter, velocity);
             nextChannel = (channel + 1) % voiceCount;
             return;
         }
@@ -341,14 +434,59 @@ void Engine::startVoice (int note) noexcept
     // All six are down: the seventh key takes the one played first.
     auto oldest = std::min_element (voices.begin(), voices.end(),
                                     [] (const Voice& a, const Voice& b) { return a.order() < b.order(); });
-    oldest->noteOn (note, noteCounter);
+    oldest->noteOn (note, noteCounter, velocity);
 }
 
-void Engine::releaseVoice (int note) noexcept
+void Engine::startMonoNote (int note) noexcept
 {
+    // With LEGATO a key played while another sounds only moves the pitch.
+    const bool another = monoNote >= 0 && monoNote != note;
+    monoOrder[static_cast<size_t> (note)] = noteCounter;
+    playMono (note, ! (patch.legato && another));
+}
+
+void Engine::releaseMonoNote (int note) noexcept
+{
+    if (note < 0 || note >= Arpeggiator::keyCount || monoOrder[static_cast<size_t> (note)] == 0)
+        return;
+
+    monoOrder[static_cast<size_t> (note)] = 0;
+
+    if (note != monoNote)
+        return;
+
+    // Back to the latest key that is still on.
+    const auto latest = std::max_element (monoOrder.begin(), monoOrder.end());
+
+    if (*latest > 0)
+    {
+        playMono (static_cast<int> (latest - monoOrder.begin()), ! patch.legato);
+        return;
+    }
+
     for (auto& voice : voices)
-        if (voice.held() && voice.note() == note)
+        if (voice.held())
             voice.noteOff();
+
+    monoNote = -1;
+}
+
+void Engine::playMono (int note, bool restartEnvelope) noexcept
+{
+    const int channels = assign == VoiceAssign::unison ? voiceCount : 1;
+    const double velocity = keyVelocity[static_cast<size_t> (note)];
+
+    for (int channel = 0; channel < channels; ++channel)
+    {
+        auto& voice = voices[static_cast<size_t> (channel)];
+
+        if (restartEnvelope || ! voice.held())
+            voice.noteOn (note, noteCounter, velocity);
+        else
+            voice.changeNote (note);
+    }
+
+    monoNote = note;
 }
 
 void Engine::allNotesOff() noexcept
@@ -356,6 +494,8 @@ void Engine::allNotesOff() noexcept
     keysDown.reset();
     keysKept.reset();
     arpeggiator.reset();
+    monoOrder.fill (0);
+    monoNote = -1;
 
     for (auto& voice : voices)
         if (voice.held())
@@ -367,6 +507,8 @@ void Engine::allSoundOff() noexcept
     keysDown.reset();
     keysKept.reset();
     arpeggiator.reset();
+    monoOrder.fill (0);
+    monoNote = -1;
 
     for (auto& voice : voices)
         voice.silence();
@@ -395,6 +537,11 @@ int Engine::channelOf (int note) const noexcept
             return i;
 
     return -1;
+}
+
+int Engine::heldChannels() const noexcept
+{
+    return static_cast<int> (std::count_if (voices.begin(), voices.end(), [] (const Voice& voice) { return voice.held(); }));
 }
 
 void Engine::process (float* left, float* right, int numSamples) noexcept
@@ -428,10 +575,11 @@ void Engine::renderPiece() noexcept
     followPerformance();
     readPatch();
 
-    const std::array<Smoothed*, 16> smoothed { &sawLevel, &pulseLevel, &subLevel, &noiseLevel, &pwmDepth,
+    const std::array<Smoothed*, 20> smoothed { &sawLevel, &pulseLevel, &subLevel, &noiseLevel, &pwmDepth,
                                                 &cutoffOctaves, &envelopeOctaves, &keyFollow, &resonance,
                                                 &sustain, &lfoCents, &lfoOctaves, &bendCents, &bendOctaves,
-                                                &hpfCorner, &outputGain };
+                                                &hpfCorner, &outputGain, &unisonCents, &velocityToLevel,
+                                                &velocityToEnvelope, &pressureOctaves };
 
     for (auto* value : smoothed)
     {
@@ -467,7 +615,10 @@ void Engine::renderPiece() noexcept
     control.pwmLfoStart = pwmLfo;
     control.pwmLfoEnd = pwmLfo = newPwmLfo;
     control.pwmDepth = pwmDepth.value;
-    control.modulationOctaves = lfoOctaves.value * modulation + bendOctaves.value;
+    control.modulationOctaves = lfoOctaves.value * modulation + bendOctaves.value + pressureOctaves.value;
+    control.unisonCents = unisonCents.value;
+    control.velocityToLevel = velocityToLevel.value;
+    control.velocityToEnvelope = velocityToEnvelope.value;
 
     control.sawLevel = sawLevel.value;
     control.pulseLevel = pulseLevel.value;

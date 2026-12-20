@@ -10,8 +10,9 @@
 #include "ui/SlideSwitch.h"
 
 /** The front panel. The top row is the sound, in the order the signal takes:
-    DCO, HPF, VCF, VCA, ENV, CHORUS. The bottom row is LFO, the bender and a
-    keyboard. The title bar names the preset in use; its browser opens over
+    DCO, HPF, VCF, VCA, ENV, CHORUS. The bottom row is HOLD, the arpeggio,
+    LFO, the bender, and the extras that the instrument does not have: VOICE
+    and TOUCH. The title bar names the preset in use; its browser opens over
     the top row. It has one size; docs/panel.md describes the arrangement. */
 class JunoMosEditor : public juce::AudioProcessorEditor,
                       private juce::Timer
@@ -63,12 +64,12 @@ private:
     panel::SlideSwitch& addSwitch (OpenSection&, const char* parameterId, const juce::String& caption,
                                    std::vector<panel::SlideSwitch::Position>);
     panel::LedButton& addButton (juce::Rectangle<int> zone, const juce::String& caption, panel::Glyph, juce::Colour cap);
-    void addToggle (OpenSection&, const char* parameterId, const juce::String& caption, panel::Glyph, juce::Colour cap);
+    panel::LedButton& addToggle (OpenSection&, const char* parameterId, const juce::String& caption, panel::Glyph, juce::Colour cap);
     void link (const panel::Fader&, const panel::SlideSwitch&, int rowTop);
 
     /** Shows the preset in use, which the host may have changed. */
     void timerCallback() override;
-    void showArpeggioClock();
+    void showResting();
     void showPreset();
 
     void paintCaption (juce::Graphics&, const Caption&) const;
@@ -84,7 +85,8 @@ private:
     // The controls, then what binds them to the parameters.
     std::vector<std::unique_ptr<juce::Component>> controls;
     panel::Fader* arpRate = nullptr;
-    juce::MidiKeyboardComponent keys;
+    panel::LedButton* legato = nullptr;
+    panel::Fader* detune = nullptr;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> sliderAttachments;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> buttonAttachments;
 

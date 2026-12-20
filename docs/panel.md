@@ -21,14 +21,19 @@ ARPEGGIO (blue band: ON `arpOn`, MODE UP / U&D / DOWN `arpMode`, RANGE 1 / 2 / 3
 RATE `arpRate`, GATE `arpGate` for the length of each note, CLOCK INT / 1/4 / 1/8 / 1/8T / 1/16 / 1/32 `arpClock`; GATE and CLOCK are ours and not
 the instrument's; RATE is dimmed while the steps come from the song), LFO (RATE `lfoRate`, DELAY TIME `lfoDelay`, TRIG MODE AUTO/MAN `lfoTrigMode`),
 then BENDER (blue band: sensitivity sliders DCO `bendDco` and VCF `bendVcf`, the LFO TRIG
-button, the lever), then the keyboard: three octaves and a C, scrolling over six. LFO sits in
-the bottom row because the top row with it would need about 1400 pixels, or columns too narrow
-for their lettering.
+button, the lever), then the extras, which the instrument does not have (brick bands, see
+`docs/extras.md`): VOICE (ASSIGN POLY / MONO / UNI `voiceAssign`, LEGATO `legato`, PORTA
+`portamento`, DETUNE `unisonDetune`) and TOUCH (VEL VCA `velocityVca`, VEL ENV
+`velocityVcf`, AFTER VCF `aftertouchVcf`). LEGATO is dimmed in POLY and DETUNE outside UNI.
+TOUCH reaches the right end of the row. LFO sits in the bottom row because the top row with it
+would need about 1400 pixels, or columns too narrow for their lettering.
+
+There is no on-screen keyboard: the user had it taken out (2026-12-20) to make room. Play from
+a MIDI keyboard or the host.
 
 The blue bands are for playing, the brick ones for the sound. HOLD and the arpeggio are
 parameters, so a host saves and automates them, but a preset does not touch them (see
-`docs/arpeggio-and-hold.md`). With HOLD on, a chord can be clicked together on the keyboard
-with the mouse.
+`docs/arpeggio-and-hold.md`). VOICE and TOUCH are part of a patch and of a preset.
 
 The lever and the LFO TRIG button are not parameters. The lever writes -1 to 1 to
 `JunoMosProcessor::panelBend` and springs back to 0; the button holds
@@ -54,8 +59,8 @@ EDITED once a control has moved away from the preset, and UNSAVED when no preset
 (it was deleted, or the host restored a project made on another computer). Clicking the display
 opens and closes the browser.
 
-The browser (`ui/PresetBrowser`) lies over the top row and leaves the bottom row free, so the
-keyboard stays playable while trying presets. From left to right:
+The browser (`ui/PresetBrowser`) lies over the top row and leaves the bottom row free, so
+HOLD, the arpeggio and the bender stay at hand while trying presets. From left to right:
 
 - **Filter.** ALL, FACTORY or USER, and the twelve tags as chips. Several tags narrow the list to
   the presets that have all of them. CLEAR FILTER appears as soon as anything is set; the count
@@ -86,8 +91,8 @@ Choices that are easy to get wrong when changing this:
 - `PresetBrowser` keeps copies of names and tags (`Entry`), never pointers into the library:
   those are gone after every save, edit, delete and refresh. It reads the folder again each time
   it opens.
-- The buttons do not take the keyboard focus (`leaveKeyboardFocusAlone`), so the keyboard below
-  or the name being typed keeps it. Keys nobody wanted reach `JunoMosEditor::keyPressed`, which
+- The buttons do not take the keyboard focus (`leaveKeyboardFocusAlone`), so the name being
+  typed, or the host, keeps it. Keys nobody wanted reach `JunoMosEditor::keyPressed`, which
   hands them to the open browser.
 - `ui/PresetWidgets` has the parts: `CapButton` (a key cap with a word or an arrow), `Chip` and
   `TagChips`. `Style.h` has `drawSection`, which the editor's sections and the browser share.

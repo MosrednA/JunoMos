@@ -35,13 +35,7 @@ namespace
     constexpr float glyphWidth = 18.0f;
     constexpr float glyphHeight = 10.0f;
 
-    constexpr int feltHeight = 4;         // the strip above the keys
-    constexpr int visibleWhiteKeys = 22;  // three octaves and a C
-    constexpr int lowestKey = 24;         // the keyboard scrolls over six octaves
-    constexpr int highestKey = 96;
-    constexpr int firstVisibleKey = 36;
     constexpr float restingAlpha = 0.35f; // a control that does nothing for now
-    constexpr float blackKeyLength = 0.62f; // of a white key
 
     constexpr int presetPollHz = 10; // how often the preset in use is looked at
 }
@@ -49,7 +43,6 @@ namespace
 JunoMosEditor::JunoMosEditor (JunoMosProcessor& owner)
     : juce::AudioProcessorEditor (owner),
       synth (owner),
-      keys (owner.keyboard, juce::MidiKeyboardComponent::horizontalKeyboard),
       browser (owner)
 {
     setLookAndFeel (&look);
@@ -67,8 +60,8 @@ JunoMosEditor::JunoMosEditor (JunoMosProcessor& owner)
                      panel::PresetStrip::width, panel::PresetStrip::height);
     addAndMakeVisible (strip);
 
-    // The browser lies over the top row and leaves the keyboard free. It is
-    // added last, so that it is in front of the controls.
+    // The browser lies over the top row and leaves the bottom row free. It
+    // is added last, so that it is in front of the controls.
     browser.setBounds (sideMargin, soundTop, right - sideMargin, rowHeight);
     addChildComponent (browser);
 
@@ -85,7 +78,7 @@ JunoMosEditor::JunoMosEditor (JunoMosProcessor& owner)
     browser.onChange = [this] { showPreset(); };
 
     showPreset();
-    showArpeggioClock();
+    showResting();
     startTimerHz (presetPollHz);
 }
 
@@ -173,20 +166,22 @@ void JunoMosEditor::buildPlayRow (int left, int top, int right)
     trigger.setTitle ("LFO Trig");
     trigger.onStateChange = [this, &trigger] { synth.panelLfoTrigger.store (trigger.isDown()); };
 
-    const int keysLeft = close (bender) + sectionGap;
-    const juce::Rectangle<int> keyboard (keysLeft, top, right - keysLeft, rowHeight);
-    keys.setAvailableRange (lowestKey, highestKey);
+    // The extras, where the instrument has its keys: not on the instrument,
+    // and with everything here as a new instance has it, they do nothing.
+    auto voice = open ("VOICE", panel::colour::bandSound, close (bender) + sectionGap, top);
+    addSwitch (voice, "voiceAssign", "ASSIGN", { { "POLY" }, { "MONO" }, { "UNI" } });
+    legato = &addToggle (voice, "legato", "LEGATO", panel::Glyph::none, panel::colour::buttonIvory);
+    addFader (voice, "portamento", "PORTA");
+    detune = &addFader (voice, "unisonDetune", "DETUNE");
 
-    // Half a pixel wider than an exact fit. With an exact fit the keyboard
-    // looks for the last key it may start on at the very edge between two
-    // keys, can miss both through rounding, and then jumps to its lowest key.
-    keys.setKeyWidth ((static_cast<float> (keyboard.getWidth()) + 0.5f) / static_cast<float> (visibleWhiteKeys));
-    keys.setBlackNoteLengthProportion (blackKeyLength);
-    keys.setColour (juce::KeyboardComponentBase::upDownButtonBackgroundColourId, panel::colour::section);
-    keys.setColour (juce::KeyboardComponentBase::upDownButtonArrowColourId, panel::colour::lettering);
-    keys.setBounds (keyboard.withTrimmedTop (feltHeight));
-    addAndMakeVisible (keys);
-    keys.setLowestVisibleKey (firstVisibleKey);
+    auto touch = open ("TOUCH", panel::colour::bandSound, close (voice) + sectionGap, top);
+    addFader (touch, "velocityVca", "VEL\nVCA");
+    addFader (touch, "velocityVcf", "VEL\nENV");
+    addFader (touch, "aftertouchVcf", "AFTER\nVCF");
+
+    // The last section reaches the right end of the row.
+    touch.x = std::max (touch.x, right - sectionPadding);
+    close (touch);
 }
 
 JunoMosEditor::OpenSection JunoMosEditor::open (const juce::String& title, juce::Colour band, int left, int top) const
@@ -250,12 +245,13 @@ panel::LedButton& JunoMosEditor::addButton (juce::Rectangle<int> zone, const juc
     return added;
 }
 
-void JunoMosEditor::addToggle (OpenSection& section, const char* parameterId, const juce::String& caption, panel::Glyph glyph, juce::Colour cap)
+panel::LedButton& JunoMosEditor::addToggle (OpenSection& section, const char* parameterId, const juce::String& caption, panel::Glyph glyph, juce::Colour cap)
 {
     auto& button = addButton (takeColumn (section, buttonWidth, {}), caption, glyph, cap);
     button.setClickingTogglesState (true);
     buttonAttachments.push_back (std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (synth.state, parameterId, button));
     button.setTitle (synth.state.getParameter (parameterId)->getName (64));
+    return button;
 }
 
 void JunoMosEditor::link (const panel::Fader& fader, const panel::SlideSwitch& slideSwitch, int rowTop)
@@ -276,14 +272,18 @@ void JunoMosEditor::link (const panel::Fader& fader, const panel::SlideSwitch& s
 void JunoMosEditor::timerCallback()
 {
     showPreset();
-    showArpeggioClock();
+    showResting();
 }
 
-void JunoMosEditor::showArpeggioClock()
+void JunoMosEditor::showResting()
 {
-    // RATE does nothing while the steps come from the song.
+    // RATE does nothing while the steps come from the song, LEGATO only
+    // counts with one key at a time, DETUNE only in UNISON.
     const bool ownRate = synth.state.getRawParameterValue ("arpClock")->load() < 0.5f;
+    const int assign = juce::roundToInt (synth.state.getRawParameterValue ("voiceAssign")->load());
     arpRate->setAlpha (ownRate ? 1.0f : restingAlpha);
+    legato->setAlpha (assign != 0 ? 1.0f : restingAlpha);
+    detune->setAlpha (assign == 2 ? 1.0f : restingAlpha);
 }
 
 void JunoMosEditor::showPreset()
@@ -303,8 +303,8 @@ void JunoMosEditor::showPreset()
 
 bool JunoMosEditor::keyPressed (const juce::KeyPress& key)
 {
-    // Keys that the keyboard below, or whatever else was clicked last, did
-    // not want: with the browser open they are its arrows and its Escape.
+    // Keys that whatever was clicked last did not want: with the browser
+    // open they are its arrows and its Escape.
     return browser.isVisible() && browser.keyPressed (key);
 }
 
@@ -354,8 +354,4 @@ void JunoMosEditor::paint (juce::Graphics& g)
 
     for (const auto& caption : captions)
         paintCaption (g, caption);
-
-    // The felt above the keys.
-    g.setColour (panel::colour::bandSound.darker (0.5f));
-    g.fillRect (keys.getBounds().withY (keys.getY() - feltHeight).withHeight (feltHeight));
 }

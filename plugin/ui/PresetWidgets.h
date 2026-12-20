@@ -11,8 +11,8 @@
 
 namespace panel
 {
-/** Keeps a button from taking the keyboard when it is clicked: the keys of
-    the keyboard below, or the name being typed, keep it. */
+/** Keeps a button from taking the keyboard when it is clicked: the name
+    being typed, or the host, keeps it. */
 void leaveKeyboardFocusAlone (juce::Button&);
 
 /** A key cap with a word or a symbol on it. */

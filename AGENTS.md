@@ -35,6 +35,7 @@ the permanent ids below. `README.md` is the front page for whoever finds the rep
 | `docs/filter.md` | How the filter was read from the notes, modelled and trimmed, and what is still a guess. |
 | `docs/chorus-and-lfo.md` | The same for the HPF, level VCA, chorus, LFO and bender. |
 | `docs/arpeggio-and-hold.md` | What the notes say about the arpeggio and HOLD, what is assumed, how they run. |
+| `docs/extras.md` | What the instrument does not have: MONO, UNISON, LEGATO, PORTAMENTO, velocity and aftertouch, and the numbers chosen for them. |
 | `docs/panel.md` | The panel: arrangement, how it is built, how to take a snapshot of it. |
 | `docs/ideas.md` | Ideas for a later version (the user's and suggested ones), and what players ask for and complain about online; the research report behind it is in `reports/`. Nothing in it is decided. |
 | `Juno-60_service_notes.pdf` | The scan. Not in git. Read it with `pdfcraft-cli render <pdf> --page N --dpi 300 --out x.png`; it has no text layer. PDF page 3 is printed page 9 (CPU board), 5 is the chorus board, 8-9 the circuit descriptions, 16-19 the adjustment procedure, 21 the block diagram, 23 and 25 the panel boards. |
@@ -115,11 +116,13 @@ Codex was right, Gemini was not).
 Done: DSP core with the filter, DCO, envelope, VCA, six voices with cyclic key assignment,
 oversampling; HPF, level VCA and chorus; LFO with delay, PWM modes and bender; tests; render and
 calibration tools; the plugin with its panel; sixty-four factory presets with tags, user presets
-and a browser for them; HOLD and the arpeggio, which can follow the host's tempo.
+and a browser for them; HOLD and the arpeggio, which can follow the host's tempo; the first
+extras (VOICE: mono, unison, legato, portamento; TOUCH: velocity and aftertouch) in the bottom
+row, where the on-screen keyboard was until the user had it taken out.
 
 Next, in order: trim by ear with the user (filter drive, chorus delay times, levels, the
-presets, the arpeggio's rate scale); then modern extras, from `docs/ideas.md` once the user
-has played it and picked. No delay or reverb: the user has other
+presets, the arpeggio's rate scale, the extras); then more extras from `docs/ideas.md` once the
+user has played it and picked. No delay or reverb: the user has other
 plugins for those.
 
 ## Gotchas
@@ -156,9 +159,11 @@ plugins for those.
 - The engine only knows the song through `Engine::setSongClock`, called before every block with
   the position of the block's first sample. Without that call the arpeggio's CLOCK positions
   run at 120.
-- The on-screen keyboard's key width must not be an exact fraction of its width: the framework
-  then looks for its scroll limit on the edge between two keys, misses both through rounding
-  and jumps to the lowest key. The editor adds half a pixel.
+- Every extra at rest must leave the output sample for sample as it was (`extras_tests.cpp`):
+  the voice stays on the key's own divisor and PORTAMENTO and DETUNE only multiply the pitch
+  from there. Keep that when adding the next extra.
+- `Engine::noteOn` takes the velocity, 0 to 1. The arpeggio's notes play as hard as the last
+  key struck.
 - `Engine::process` needs two different buffers; the plugin mixes them for a mono output.
 - In the panel, add a fader to the editor before giving it bounds, or its cap drifts off the
   printed scale.

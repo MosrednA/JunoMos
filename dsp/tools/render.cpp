@@ -9,7 +9,8 @@
 // straight line over the whole file. --tempo <bpm> runs a song from the first
 // sample, for the arpeggio to follow. --stagger <seconds> starts the notes one
 // after another instead of together. --preset <number> starts from a factory
-// preset, counted from 1; a --set after it changes that preset.
+// preset, counted from 1; a --set after it changes that preset. --velocity
+// <0 to 1> strikes every key that hard (1 if not given).
 
 #include "junomos/engine.h"
 #include "junomos/presets.h"
@@ -41,6 +42,7 @@ namespace
 
         /** Beats a minute of a running song; 0 for no song. */
         double tempo = 0.0;
+        double velocity = 1.0;
         std::vector<int> notes { 60 };
         junomos::Patch patch;
         junomos::Performance performance;
@@ -49,6 +51,7 @@ namespace
 
     const char* const names = "range pwm pwmmode pulse saw sub noise dcolfo hpf freq res polarity env vcflfo kybd "
                               "gate level a d s r lfo delay trig chorus benddco bendvcf; "
+                              "the extras: assign (0 poly, 1 mono, 2 unison) legato porta detune velvca velvcf atvcf; "
                               "and for playing: hold arp arpmode (0 up, 1 up and down, 2 down) arprange (1 to 3) arprate arpgate "
                               "arpclock (0 own rate, 1 1/4, 2 1/8, 3 1/8T, 4 1/16, 5 1/32; give --tempo too)";
 
@@ -117,6 +120,14 @@ namespace
         }
         else if (name == "benddco") patch.bendDco = value;
         else if (name == "bendvcf") patch.bendVcf = value;
+        else if (name == "assign")
+            patch.assign = value <= 0.0 ? VoiceAssign::poly : (value <= 1.0 ? VoiceAssign::mono : VoiceAssign::unison);
+        else if (name == "legato") patch.legato = value != 0.0;
+        else if (name == "porta") patch.portamento = value;
+        else if (name == "detune") patch.unisonDetune = value;
+        else if (name == "velvca") patch.velocityVca = value;
+        else if (name == "velvcf") patch.velocityVcf = value;
+        else if (name == "atvcf") patch.aftertouchVcf = value;
         else return false;
 
         return true;
@@ -159,6 +170,7 @@ namespace
             else if (option == "--hold") job.hold = std::atof (value.c_str());
             else if (option == "--stagger") job.stagger = std::atof (value.c_str());
             else if (option == "--tempo") job.tempo = std::atof (value.c_str());
+            else if (option == "--velocity") job.velocity = std::atof (value.c_str());
             else if (option == "--notes")
             {
                 job.notes.clear();
@@ -275,7 +287,7 @@ int main (int argc, char** argv)
             const double off = on + job.hold;
 
             if (on >= now && on < next)
-                engine.noteOn (job.notes[n]);
+                engine.noteOn (job.notes[n], job.velocity);
 
             if (off >= now && off < next)
                 engine.noteOff (job.notes[n]);

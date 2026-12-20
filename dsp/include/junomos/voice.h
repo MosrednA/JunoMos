@@ -96,7 +96,7 @@ struct VoiceControl
 
     double cutoffOctaves = 0.0;
 
-    /** LFO and bender on the cutoff, in octaves. */
+    /** LFO, bender and aftertouch on the cutoff, in octaves. */
     double modulationOctaves = 0.0;
     double envelopeOctaves = 0.0;
     double keyFollow = 0.0;
@@ -116,6 +116,16 @@ struct VoiceControl
         notes, as they do in the instrument, so a note starts with the
         oscillation already at full level. */
     bool keepFiltersRunning = false;
+
+    /** The extras. How far a voice's pitch moves towards its key in one
+        stretch (1 jumps there); how far the voices of UNISON are spread, the
+        outer two this many cents either way (0 outside UNISON); and how much
+        a key's velocity sets its level and its filter envelope's amount, 0
+        to 1. */
+    double glideCoefficient = 1.0;
+    double unisonCents = 0.0;
+    double velocityToLevel = 0.0;
+    double velocityToEnvelope = 0.0;
 };
 
 /** One of the six channels: oscillator, filter, envelope and VCA. */
@@ -123,7 +133,14 @@ class Voice
 {
 public:
     void prepare (int index) noexcept;
-    void noteOn (int note, std::uint64_t order) noexcept;
+
+    /** Starts the envelope for a key, from where it is. `velocity` is 0 to 1. */
+    void noteOn (int note, std::uint64_t order, double velocity) noexcept;
+
+    /** Moves a held voice to another key without starting its envelope
+        again: LEGATO. */
+    void changeNote (int note) noexcept;
+
     void noteOff() noexcept;
 
     /** Stops the voice at once, whatever it was doing. */
@@ -164,7 +181,16 @@ private:
     Trim trim {};
 
     int key = 60;
+    double velocity = 1.0;
     bool gate = false;
+
+    /** Where PORTAMENTO has the pitch, in keys; `pitched` once a key has
+        been played. */
+    double pitchNote = 60.0;
+    bool pitched = false;
+
+    /** Where this channel sits in UNISON, -1 to 1. */
+    double unisonSpread = 0.0;
     std::uint64_t startOrder = 0;
 
     Stage stage = Stage::idle;

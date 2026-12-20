@@ -35,6 +35,21 @@ enum class LfoTrigger
     manual
 };
 
+/** How keys are given to the voices. Not on the instrument, which is always
+    poly: an extra. */
+enum class VoiceAssign
+{
+    /** Each key its own voice, handed out in turn: the instrument. */
+    poly,
+
+    /** One voice; the last key played sounds, and letting it go returns to
+        the key held before it. */
+    mono,
+
+    /** As mono, with all six voices on the one key, spread by DETUNE. */
+    unison
+};
+
 enum class ArpMode
 {
     up,
@@ -130,6 +145,30 @@ struct Patch
         way) and the cutoff. */
     double bendDco = 2.86;
     double bendVcf = 0.0;
+
+    // The extras: not on the instrument. With these as they are here the
+    // instrument plays and sounds as it does without them.
+
+    VoiceAssign assign = VoiceAssign::poly;
+
+    /** In MONO and UNISON: a key played while another is held moves the
+        voice without starting its envelope again. */
+    bool legato = true;
+
+    /** How long a voice takes to glide to a new key; 0 jumps. */
+    double portamento = 0.0;
+
+    /** How far apart the six voices of UNISON are tuned. */
+    double unisonDetune = 3.0;
+
+    /** How much the velocity of a key sets its level, and its filter
+        envelope's amount. At 0 every key plays as hard as the hardest. */
+    double velocityVca = 0.0;
+    double velocityVcf = 0.0;
+
+    /** How far pressing a key down harder (channel aftertouch) opens the
+        cutoff. */
+    double aftertouchVcf = 0.0;
 };
 
 } // namespace junomos

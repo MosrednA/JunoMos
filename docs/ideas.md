@@ -1,9 +1,12 @@
 # Ideas for a later version
 
-Proposals, nothing decided. The user plays the instrument first (2026-12-20) and picks
-afterwards; what is picked moves to "Next" in `AGENTS.md`. The main panel stays as it is: the
-extras go on a second panel that opens, and with everything there at zero the instrument is
-exactly the one of today, so existing presets keep their sound.
+Proposals, nothing decided unless marked built. What is picked moves to "Next" in `AGENTS.md`.
+With every extra at rest the instrument is exactly the one of today, so existing presets keep
+their sound.
+
+Built (2026-12-20, the user picked 1 and 3 below): velocity, aftertouch, MONO, UNISON, LEGATO
+and PORTAMENTO, described in `docs/extras.md`. The user had the on-screen keyboard taken out
+for room, so they sit in the bottom row of the main panel rather than on a second panel.
 
 ## From the user
 
@@ -31,11 +34,11 @@ On the user's two ideas:
 
 Further:
 
-1. **Velocity and aftertouch** as sources. Velocity does nothing now, as on the instrument;
+1. **Built.** **Velocity and aftertouch** as sources. Velocity does nothing now, as on the instrument;
    velocity to filter and level is the largest gain for playing.
 2. **A second envelope, for the filter.** Filter and level share one now. Worth more for
    sound design than a second LFO.
-3. **Mono, legato, portamento and unison.** For basses and leads; the instrument has no
+3. **Built.** **Mono, legato, portamento and unison.** For basses and leads; the instrument has no
    portamento.
 4. **Drift per voice**: each voice a fraction off in tuning and cutoff, with one knob for how
    much. The six voices are exactly alike now.
@@ -43,7 +46,7 @@ Further:
    (`levels::sawPeak`) that was to be set by ear anyway.
 6. **A depth knob for CHORUS I + II**, if the user wants to change that mode.
 
-Suggested order: 1 and 3 first (small, felt at once); then the matrix together with the second
+Suggested order: 1 and 3 first (small, felt at once; built); then the matrix together with the second
 envelope and LFO, because those decide how sources and destinations work; the second oscillator
 last, since it adds destinations to a matrix that then exists.
 

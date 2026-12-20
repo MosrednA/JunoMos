@@ -160,7 +160,7 @@ TEST_CASE ("the arpeggio plays one key at a time through the instrument", "[arpe
     engine.setPerformance (playing);
 
     for (const int note : { 60, 64, 67 })
-        engine.noteOn (note);
+        engine.noteOn (note, 1.0);
 
     std::vector<int> heard;
 
@@ -197,8 +197,8 @@ TEST_CASE ("HOLD keeps notes after the keys are let go, button or pedal", "[hold
         engine.setHoldPedal (pedal);
         render (engine, 0.01);
 
-        engine.noteOn (60);
-        engine.noteOn (67);
+        engine.noteOn (60, 1.0);
+        engine.noteOn (67, 1.0);
         render (engine, 0.1);
         engine.noteOff (60);
         engine.noteOff (67);
@@ -208,7 +208,7 @@ TEST_CASE ("HOLD keeps notes after the keys are let go, button or pedal", "[hold
         CHECK (engine.channelOf (67) >= 0);
 
         // A key that is still down stays when HOLD goes off; the rest go.
-        engine.noteOn (72);
+        engine.noteOn (72, 1.0);
         render (engine, 0.05);
         playing.hold = false;
         engine.setPerformance (playing);
@@ -244,8 +244,8 @@ TEST_CASE ("a held arpeggio runs on, and a new chord replaces it", "[arpeggio][h
         return noteOf (measure (std::vector<double> (sound.begin() + 1200, sound.begin() + 5400), 48000.0).hz);
     };
 
-    engine.noteOn (60);
-    engine.noteOn (64);
+    engine.noteOn (60, 1.0);
+    engine.noteOn (64, 1.0);
     CHECK (nextNote() == 60);
     engine.noteOff (60);
     engine.noteOff (64);
@@ -254,8 +254,8 @@ TEST_CASE ("a held arpeggio runs on, and a new chord replaces it", "[arpeggio][h
 
     // Played after all keys were up: these two are the arpeggio now, and it
     // starts from its first note.
-    engine.noteOn (67);
-    engine.noteOn (72);
+    engine.noteOn (67, 1.0);
+    engine.noteOn (72, 1.0);
     engine.noteOff (67);
     engine.noteOff (72);
     CHECK (nextNote() == 67);
@@ -294,7 +294,7 @@ TEST_CASE ("the arpeggio does not depend on the host's block size", "[arpeggio][
         int done = 0;
 
         for (const int note : { 48, 55, 63 })
-            engine.noteOn (note);
+            engine.noteOn (note, 1.0);
 
         while (done < 24000)
         {
@@ -390,7 +390,7 @@ TEST_CASE ("the arpeggio follows the song's tempo through the instrument", "[arp
         engine.setPerformance (playing);
 
         for (const int note : { 60, 64, 67 })
-            engine.noteOn (note);
+            engine.noteOn (note, 1.0);
 
         std::vector<float> left (64), right (64);
         std::vector<double> sound;
@@ -439,7 +439,7 @@ TEST_CASE ("the song's clock does not make the output depend on the block size",
             int done = 0;
 
             for (const int note : { 48, 55, 63 })
-                engine.noteOn (note);
+                engine.noteOn (note, 1.0);
 
             while (done < 48000)
             {
@@ -533,8 +533,8 @@ TEST_CASE ("GATE at 10 leaves no silence between arpeggio notes", "[arpeggio][ga
     engine.prepare (48000.0);
     engine.setPatch (organPatch());
     engine.setPerformance (playing);
-    engine.noteOn (60);
-    engine.noteOn (67);
+    engine.noteOn (60, 1.0);
+    engine.noteOn (67, 1.0);
 
     const double step = 1.0 / Arpeggiator::rateHz (playing.arpRate);
     std::vector<int> heard;

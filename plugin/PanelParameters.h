@@ -45,6 +45,15 @@ namespace parameterId
     inline constexpr auto arpRate = "arpRate";
     inline constexpr auto arpClock = "arpClock";
     inline constexpr auto arpGate = "arpGate";
+
+    // The extras, added after the arpeggio; part of a preset again.
+    inline constexpr auto voiceAssign = "voiceAssign";
+    inline constexpr auto legato = "legato";
+    inline constexpr auto portamento = "portamento";
+    inline constexpr auto unisonDetune = "unisonDetune";
+    inline constexpr auto velocityVca = "velocityVca";
+    inline constexpr auto velocityVcf = "velocityVcf";
+    inline constexpr auto aftertouchVcf = "aftertouchVcf";
 }
 
 /** One control of the panel: where its parameter sits in a patch. Values are

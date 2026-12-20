@@ -45,10 +45,14 @@ public:
     /** The pedal in the HOLD jack: the same as the HOLD button. */
     void setHoldPedal (bool down) noexcept;
 
-    /** A key of the keyboard going down and up, 0 to 127. What sounds also
-        depends on HOLD and the arpeggio. */
-    void noteOn (int note) noexcept;
+    /** A key of the keyboard going down and up, 0 to 127, with how hard it
+        was struck, 0 to 1. What sounds also depends on HOLD, the arpeggio
+        and how the voices are assigned. */
+    void noteOn (int note, double velocity) noexcept;
     void noteOff (int note) noexcept;
+
+    /** Channel aftertouch, 0 to 1. */
+    void setPressure (double pressure) noexcept;
 
     /** Lets every note go, held and arpeggiated ones too. */
     void allNotesOff() noexcept;
@@ -74,8 +78,12 @@ public:
     /** Delay of the output in host samples. */
     int latency() const noexcept { return decimator.latency(); }
 
-    /** Which channel plays `note`, or -1. Channels are 0 to 5. */
+    /** Which channel plays `note`, or -1. Channels are 0 to 5; in UNISON
+        the first of them. */
     int channelOf (int note) const noexcept;
+
+    /** How many channels are held down. */
+    int heldChannels() const noexcept;
 
 private:
     static constexpr int pieceLength = 8;
@@ -102,8 +110,13 @@ private:
     void renderPiece() noexcept;
     void readPatch() noexcept;
     void followPerformance() noexcept;
-    void startVoice (int note) noexcept;
+    void followAssign() noexcept;
+    void startVoice (int note, double velocity) noexcept;
     void releaseVoice (int note) noexcept;
+    void startPolyVoice (int note) noexcept;
+    void startMonoNote (int note) noexcept;
+    void releaseMonoNote (int note) noexcept;
+    void playMono (int note, bool restartEnvelope) noexcept;
     double envelopeCoefficient (double seconds, double timeConstants) const noexcept;
 
     double hostRate = 48000.0;
@@ -114,6 +127,17 @@ private:
     std::array<Voice, voiceCount> voices;
     int nextChannel = 0;
     std::uint64_t noteCounter = 0;
+
+    /** How each key was last struck, and the last key of all. */
+    std::array<double, Arpeggiator::keyCount> keyVelocity {};
+    double latestVelocity = 1.0;
+
+    /** MONO and UNISON: the keys that are on, by when they came (0 for one
+        that is not), and the one that sounds, or -1. */
+    VoiceAssign assign = VoiceAssign::poly;
+    std::array<std::uint64_t, Arpeggiator::keyCount> monoOrder {};
+    int monoNote = -1;
+    double pressure = 0.0;
 
     /** The keys that are down, and the keys that count: those and the ones
         HOLD keeps. */
@@ -146,6 +170,7 @@ private:
     Smoothed cutoffOctaves, envelopeOctaves, keyFollow, resonance, sustain;
     Smoothed lfoCents, lfoOctaves, bendCents, bendOctaves;
     Smoothed hpfCorner, outputGain;
+    Smoothed unisonCents, velocityToLevel, velocityToEnvelope, pressureOctaves;
 
     Lfo lfo;
     LfoDelay lfoDelay;

@@ -4,7 +4,7 @@ A six-voice software synthesiser modelled on the circuits of a 1982 polysynth, t
 JUNO-60, as read from its service notes: the divide-down oscillator, the four-pole filter, the
 chorus. VST3, AU (macOS) and Standalone.
 
-![The JunoMos panel: sliders for the oscillator, high-pass filter, filter, amplifier, envelope and chorus in the top row; hold, arpeggio, LFO, bender and a keyboard below.](docs/images/panel.png)
+![The JunoMos panel: sliders for the oscillator, high-pass filter, filter, amplifier, envelope and chorus in the top row; hold, arpeggio, LFO, bender, voice assign and touch below.](docs/images/panel.png)
 
 A hobby project, shared with friends, and not finished: levels and presets will still change.
 JunoMos is not affiliated with or endorsed by Roland. JUNO-60 is a trademark of Roland
@@ -24,6 +24,9 @@ describe; where the notes are silent, the docs say what was assumed.
 - **LFO** with delay and auto or manual trigger, and a **bender** for pitch and filter.
 - **HOLD**, by button or sustain pedal, and an **arpeggio** (up, down, up and down, one to three
   octaves) at its own rate or on the song's tempo, with a gate length.
+- A few extras the original did not have, kept to one corner: **mono, unison** with detune,
+  **legato and portamento**, and **velocity and aftertouch** (all off until you turn them up;
+  [docs/extras.md](docs/extras.md)).
 - **Sixty-four factory presets** with tags, and your own presets: save, rename, delete, filter by
   tag. They are stored in `Documents/JunoMos/Presets`.
 
@@ -98,7 +101,7 @@ With a single-config generator such as Ninja or Unix Makefiles the tools are in
 | --- | --- |
 | `dsp/` | The instrument without a plugin host: filter, oscillator, voices, envelope, LFO, chorus, arpeggio, presets. Tests in `dsp/tests`, many of them the service procedure's own checks. |
 | `plugin/` | The plugin: parameters, MIDI, state, presets, and the panel (`plugin/ui`). |
-| `docs/` | How each part was read from the service notes and modelled, and what is still a guess: [filter](docs/filter.md), [chorus and LFO](docs/chorus-and-lfo.md), [arpeggio and hold](docs/arpeggio-and-hold.md), [panel](docs/panel.md), [ideas for later](docs/ideas.md). |
+| `docs/` | How each part was read from the service notes and modelled, and what is still a guess: [filter](docs/filter.md), [chorus and LFO](docs/chorus-and-lfo.md), [arpeggio and hold](docs/arpeggio-and-hold.md), [extras](docs/extras.md), [panel](docs/panel.md), [ideas for later](docs/ideas.md). |
 | `site/` | The download page for friends. |
 
 Every constant in the engine names the page or part of the service notes it comes from, or says

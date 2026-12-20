@@ -52,7 +52,7 @@ TEST_CASE ("every factory preset sounds, and a full chord stays under full scale
         engine.setPatch (preset.patch);
 
         for (int note : { 48, 55, 60, 64, 67, 72 })
-            engine.noteOn (note);
+            engine.noteOn (note, 1.0);
 
         std::vector<float> left (480), right (480);
         float peak = 0.0f;

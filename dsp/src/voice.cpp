@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace junomos
 {
@@ -33,6 +34,11 @@ void Voice::prepare (int index) noexcept
     } };
 
     trim = trims[static_cast<size_t> (index) % trims.size()];
+
+    // Even steps from one side to the other. Our choice, not the
+    // instrument's, which has no UNISON.
+    static constexpr std::array<double, 6> spreads { -1.0, 1.0, -0.6, 0.6, -0.2, 0.2 };
+    unisonSpread = spreads[static_cast<size_t> (index) % spreads.size()];
     thermal = Random (0x1234567u + 7919u * static_cast<std::uint32_t> (index));
 
     // The counters are not restarted by a key, so every channel is somewhere
@@ -42,7 +48,10 @@ void Voice::prepare (int index) noexcept
     dormant = true;
 
     key = 60;
+    velocity = 1.0;
     gate = false;
+    pitchNote = 60.0;
+    pitched = false;
     startOrder = 0;
     stage = Stage::idle;
     envelope = 0.0;
@@ -52,12 +61,25 @@ void Voice::prepare (int index) noexcept
     outputCoupling = 0.0;
 }
 
-void Voice::noteOn (int note, std::uint64_t order) noexcept
+void Voice::noteOn (int note, std::uint64_t order, double newVelocity) noexcept
 {
     key = note;
+    velocity = newVelocity;
     gate = true;
     startOrder = order;
     stage = Stage::attack;
+
+    // The first key a channel plays has nothing to glide from.
+    if (! pitched)
+    {
+        pitchNote = note;
+        pitched = true;
+    }
+}
+
+void Voice::changeNote (int note) noexcept
+{
+    key = note;
 }
 
 void Voice::noteOff() noexcept
@@ -109,8 +131,19 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
         dormant = false;
     }
 
-    const double keyOctaves = (key - vcf_panel::keyFollowPivot) / 12.0;
-    const double octaves = c.cutoffOctaves + c.envelopeOctaves * envelope + c.keyFollow * keyOctaves
+    // PORTAMENTO: the pitch moves towards the key once per stretch. Without
+    // it the pitch is on the key at once, as on the instrument.
+    const double pitchNoteStart = c.glideCoefficient >= 1.0 ? key : pitchNote;
+    pitchNote = c.glideCoefficient >= 1.0 ? key : pitchNote + c.glideCoefficient * (key - pitchNote);
+
+    if (std::abs (key - pitchNote) < 1.0e-4)
+        pitchNote = key;
+
+    const double velocityGain = 1.0 - c.velocityToLevel * (1.0 - velocity);
+    const double envelopeOctaves = c.envelopeOctaves * (1.0 - c.velocityToEnvelope * (1.0 - velocity));
+
+    const double keyOctaves = (pitchNote - vcf_panel::keyFollowPivot) / 12.0;
+    const double octaves = c.cutoffOctaves + envelopeOctaves * envelope + c.keyFollow * keyOctaves
                            + c.modulationOctaves + trim.cutoffOctaves;
     const double hz = std::clamp (vcf_panel::referenceHz * std::exp2 (octaves), 4.0, 0.42 * c.sampleRate);
     const double gTarget = Vcf::integratorGain (hz, c.sampleRate);
@@ -135,15 +168,21 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
         pitchHz *= 2.0;
 
     const double nominalIncrement = c.masterHz / (dcoDivisor (pitchHz) * c.sampleRate);
-    double pitchRatio = c.pitchRatioStart;
-    const double pitchRatioStep = (c.pitchRatioEnd - c.pitchRatioStart) / count;
+    // The divider stays on the key's own divisor; PORTAMENTO and UNISON
+    // move the pitch from there, so with neither the key is exactly the
+    // divide-down pitch it always was.
+    const double cents = c.unisonCents * unisonSpread;
+    const double offsetStart = std::exp2 ((pitchNoteStart - key) / 12.0 + cents / 1200.0);
+    const double offsetEnd = std::exp2 ((pitchNote - key) / 12.0 + cents / 1200.0);
+    double pitchRatio = c.pitchRatioStart * offsetStart;
+    const double pitchRatioStep = (c.pitchRatioEnd * offsetEnd - pitchRatio) / count;
     double pwmLfo = c.pwmLfoStart;
     const double pwmLfoStep = (c.pwmLfoEnd - c.pwmLfoStart) / count;
 
     const double attack = std::min (1.0, c.attackCoefficient / trim.envelopeTime);
     const double decay = std::min (1.0, c.decayCoefficient / trim.envelopeTime);
     const double release = std::min (1.0, c.releaseCoefficient / trim.envelopeTime);
-    const double vcaScale = trim.gain / levels::vcaDrive;
+    const double vcaScale = velocityGain * trim.gain / levels::vcaDrive;
 
     for (int i = 0; i < count; ++i)
     {
