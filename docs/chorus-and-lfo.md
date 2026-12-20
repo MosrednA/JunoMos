@@ -61,6 +61,15 @@ runs from 0 to 5 V, and the chip's inner circuit.
 Measured on the model, six-note pad, chorus I against off: 3.3 LU louder, correlation between
 left and right 0.48 (off: 1.0).
 
+Against the instrument: an analysis of a recording of a JUNO-60
+([pendragon-andyh](https://github.com/pendragon-andyh/Juno60/blob/master/Chorus/README.md),
+read 2026-12-20) finds 0.513 Hz for I, 0.863 Hz for II and 9.75 Hz for both, with the delay
+between 1.66 and 5.35 ms in I and II (stereo) and between 3.3 and 3.7 ms with both buttons
+(mono). The model's rates from the parts are 0.49, 0.82 and 9.6 Hz: 5% slow in I and II, 1%
+with both, within what the capacitors' tolerance allows. Its sweep with both buttons, 1.7/20 of
+the full one, is 3.34 to 3.66 ms. Measured on the model, one note of Warm Pad with both
+buttons: 9.56 Hz, 21 cents of pitch p-p, correlation between left and right 0.90 (I: 0.37).
+
 Guesses and gaps:
 
 - **How long the lines delay.** The clock oscillator could not be worked out from the scan.

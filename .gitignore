@@ -11,3 +11,6 @@ renders/
 
 .claude/settings.local.json
 .claude/worktrees/
+
+# Working notes of online research; the report itself is kept in reports/
+research_notes/

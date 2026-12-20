@@ -34,6 +34,7 @@ name, which changes the permanent ids below, and a look at that licence.
 | `docs/chorus-and-lfo.md` | The same for the HPF, level VCA, chorus, LFO and bender. |
 | `docs/arpeggio-and-hold.md` | What the notes say about the arpeggio and HOLD, what is assumed, how they run. |
 | `docs/panel.md` | The panel: arrangement, how it is built, how to take a snapshot of it. |
+| `docs/ideas.md` | Ideas for a later version (the user's and suggested ones), and what players ask for and complain about online; the research report behind it is in `reports/`. Nothing in it is decided. |
 | `Juno-60_service_notes.pdf` | The scan. Not in git. Read it with `pdfcraft-cli render <pdf> --page N --dpi 300 --out x.png`; it has no text layer. PDF page 3 is printed page 9 (CPU board), 5 is the chorus board, 8-9 the circuit descriptions, 16-19 the adjustment procedure, 21 the block diagram, 23 and 25 the panel boards. |
 
 ## Build, verify, run
@@ -115,7 +116,8 @@ calibration tools; the plugin with its panel; fourteen factory presets with tags
 and a browser for them; HOLD and the arpeggio, which can follow the host's tempo.
 
 Next, in order: trim by ear with the user (filter drive, chorus delay times, levels, the
-presets, the arpeggio's rate scale); then modern extras. No delay or reverb: the user has other
+presets, the arpeggio's rate scale); then modern extras, from `docs/ideas.md` once the user
+has played it and picked. No delay or reverb: the user has other
 plugins for those.
 
 ## Gotchas
