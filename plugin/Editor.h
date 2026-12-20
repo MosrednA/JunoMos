@@ -1,17 +1,80 @@
 #pragma once
 
 #include "Processor.h"
+#include "ui/BendLever.h"
+#include "ui/Fader.h"
+#include "ui/Glyphs.h"
+#include "ui/LedButton.h"
+#include "ui/SlideSwitch.h"
 
-/** A working editor until the real panel exists: the host-style list of
-    parameters, with a keyboard under it to play without a MIDI controller. */
+/** The front panel. The top row is the sound, in the order the signal takes:
+    DCO, HPF, VCF, VCA, ENV, CHORUS. The bottom row is LFO, the bender and a
+    keyboard. It has one size; docs/panel.md describes the arrangement. */
 class JunoMosEditor : public juce::AudioProcessorEditor
 {
 public:
     explicit JunoMosEditor (JunoMosProcessor&);
+    ~JunoMosEditor() override;
 
-    void resized() override;
+    void paint (juce::Graphics&) override;
 
 private:
-    juce::GenericAudioProcessorEditor parameters;
+    /** A group of controls under a coloured band with its name. */
+    struct Section
+    {
+        juce::String title;
+        juce::Colour band;
+        juce::Rectangle<int> bounds;
+    };
+
+    /** Lettering printed on the panel for one control: words (a line break
+        starts a second line) or a symbol, at the bottom of the area. */
+    struct Caption
+    {
+        juce::String text;
+        panel::Glyph glyph;
+        juce::Rectangle<int> area;
+    };
+
+    /** A section while its controls are being placed from left to right. */
+    struct OpenSection
+    {
+        juce::String title;
+        juce::Colour band;
+        int left;
+        int top;
+        int x; // where the next control goes
+    };
+
+    int buildSoundRow (int left, int top);
+    void buildPlayRow (int left, int top, int right);
+
+    OpenSection open (const juce::String& title, juce::Colour band, int left, int top) const;
+    int close (const OpenSection&);
+    juce::Rectangle<int> takeColumn (OpenSection&, int width, const juce::String& caption);
+
+    panel::Fader& addFader (OpenSection&, const char* parameterId, const juce::String& caption,
+                            panel::Fader::Scale scale = panel::Fader::zeroToTen);
+    panel::SlideSwitch& addSwitch (OpenSection&, const char* parameterId, const juce::String& caption,
+                                   std::vector<panel::SlideSwitch::Position>);
+    panel::LedButton& addButton (juce::Rectangle<int> zone, const juce::String& caption, panel::Glyph, juce::Colour cap);
+    void addToggle (OpenSection&, const char* parameterId, const juce::String& caption, panel::Glyph, juce::Colour cap);
+    void link (const panel::Fader&, const panel::SlideSwitch&, int rowTop);
+
+    void paintSection (juce::Graphics&, const Section&) const;
+    void paintCaption (juce::Graphics&, const Caption&) const;
+
+    JunoMosProcessor& synth;
+    panel::FaderLook look;
+
+    // What is printed on the panel.
+    std::vector<Section> sections;
+    std::vector<Caption> captions;
+    juce::Path links; // the lines that tie a switch to its slider
+
+    // The controls, then what binds them to the parameters.
+    std::vector<std::unique_ptr<juce::Component>> controls;
     juce::MidiKeyboardComponent keys;
+    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> sliderAttachments;
+    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> buttonAttachments;
 };
