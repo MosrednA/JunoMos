@@ -16,6 +16,10 @@
 //                       be visible and switched on
 //   --hover <id>        holds the mouse over the "?" of a section, which
 //                       shows its explanation (help:dco, help:vcfExtras, ...)
+//   --play <keys>       holds keys (48,55,60) down from here on, so that the
+//                       wave and the meter have something to show
+//   --wheels <p>,<m>    turns the pitch wheel (-1 to 1) and the modulation
+//                       wheel (0 to 1) over MIDI
 //   --list <id>         opens the list of a drop-down (lfo2Target, ...); the
 //                       picture is then of the list alone, as the last step
 //   --type <text>       writes into the name field
@@ -42,6 +46,8 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
 namespace
 {
+    constexpr int playRate = 48000;
+    constexpr int playBlock = 512;
     constexpr int stepMilliseconds = 150; // longer than the editor takes to notice a change and a click takes to show
 
     struct Step
@@ -115,6 +121,9 @@ namespace
     private:
         void timerCallback() override
         {
+            if (playing)
+                sound (juce::MidiBuffer());
+
             if (next < steps.size())
                 problem = run (steps[next++]);
 
@@ -179,6 +188,31 @@ namespace
                 return {};
             }
 
+            if (step.kind == "play")
+            {
+                juce::MidiBuffer keys;
+
+                for (const auto& key : juce::StringArray::fromTokens (step.argument, ",", {}))
+                    keys.addEvent (juce::MidiMessage::noteOn (1, key.getIntValue(), 1.0f), 0);
+
+                sound (keys);
+                return {};
+            }
+
+            if (step.kind == "wheels")
+            {
+                const auto positions = juce::StringArray::fromTokens (step.argument, ",", {});
+
+                if (positions.size() != 2)
+                    return "--wheels needs the pitch wheel and the modulation wheel, as in 0.5,0.7";
+
+                juce::MidiBuffer wheels;
+                wheels.addEvent (juce::MidiMessage::pitchWheel (1, juce::jlimit (0, 16383, 8192 + juce::roundToInt (8192.0f * positions[0].getFloatValue()))), 0);
+                wheels.addEvent (juce::MidiMessage::controllerEvent (1, 1, juce::jlimit (0, 127, juce::roundToInt (127.0f * positions[1].getFloatValue()))), 0);
+                sound (wheels);
+                return {};
+            }
+
             if (step.kind == "list")
             {
                 auto* box = dynamic_cast<juce::ComboBox*> (findShown (editor, step.argument));
@@ -232,6 +266,26 @@ namespace
             return "unknown step: --" + step.kind;
         }
 
+        /** The sound of one step's time, with this MIDI at its start; the
+            first call sets the instrument going. */
+        void sound (juce::MidiBuffer midi)
+        {
+            if (! playing)
+            {
+                processor.setRateAndBufferSizeDetails (playRate, playBlock);
+                processor.prepareToPlay (playRate, playBlock);
+                playing = true;
+            }
+
+            juce::AudioBuffer<float> buffer (2, playBlock);
+
+            for (int done = 0; done < playRate * stepMilliseconds / 1000; done += playBlock)
+            {
+                processor.processBlock (buffer, midi);
+                midi.clear();
+            }
+        }
+
         void printState() const
         {
             const auto* preset = processor.currentPreset();
@@ -258,6 +312,7 @@ namespace
         std::vector<Step> steps;
         size_t next = 0;
         bool lastWait = false;
+        bool playing = false;
         juce::String problem;
     };
 }
@@ -267,7 +322,7 @@ int main (int argc, char* argv[])
     if (argc < 2)
     {
         std::fputs ("usage: JunoMos_snapshot <out.png> [scale] [--presets <folder>] [--window <size>] [parameterId=value] [--load <name>]\n"
-                    "                        [--click <id>] [--hover <id>] [--list <id>] [--type <text>] [--key up|down|return|escape] [--ids]\n",
+                    "                        [--click <id>] [--hover <id>] [--play <keys>] [--wheels <pitch>,<mod>] [--list <id>] [--type <text>] [--key up|down|return|escape] [--ids]\n",
                     stderr);
         return 2;
     }

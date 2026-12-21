@@ -16,9 +16,17 @@ juce_add_plugin(JunoMos
     VST3_CATEGORIES             Instrument Synth
 )
 
+# The panel's typeface: Lexend, under the SIL Open Font License (fonts/OFL.txt).
+juce_add_binary_data(JunoMos_fonts
+    HEADER_NAME PanelFonts.h
+    NAMESPACE   panelFonts
+    SOURCES     fonts/Lexend-Regular.ttf fonts/Lexend-SemiBold.ttf
+)
+
 target_sources(JunoMos PRIVATE
     Editor.cpp
     Editor.h
+    OutputView.h
     Panel.cpp
     Panel.h
     PanelParameters.cpp
@@ -41,19 +49,29 @@ target_sources(JunoMos PRIVATE
     ui/Help.h
     ui/LedButton.cpp
     ui/LedButton.h
+    ui/Logo.cpp
+    ui/Logo.h
+    ui/ModWheel.cpp
+    ui/ModWheel.h
     ui/PresetBrowser.cpp
     ui/PresetBrowser.h
     ui/PresetStrip.cpp
     ui/PresetStrip.h
     ui/PresetWidgets.cpp
     ui/PresetWidgets.h
+    ui/Scope.cpp
+    ui/Scope.h
+    ui/Segments.cpp
+    ui/Segments.h
     ui/SlideSwitch.cpp
     ui/SlideSwitch.h
+    ui/Style.cpp
     ui/Style.h
 )
 
 target_link_libraries(JunoMos
     PRIVATE
+        JunoMos_fonts
         junomos_dsp
         juce::juce_audio_utils
         juce::juce_recommended_config_flags

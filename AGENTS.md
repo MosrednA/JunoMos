@@ -102,7 +102,8 @@ Preview it first with the `download-page` entry of `.claude/launch.json` (port 8
 After touching the filter or the levels around it, run `junomos_calibrate.exe` and keep the
 table in `docs/filter.md` true.
 
-Look at the panel without a host (scale and `id=value` pairs are optional):
+Look at the panel without a host (scale and `id=value` pairs are optional; `--play 48,55,60`
+gives the wave and the meter something to show):
 
 ```powershell
 build\plugin\Release\JunoMos_snapshot.exe renders\panel.png 2 dcoPulse=1 chorusII=1
@@ -132,10 +133,11 @@ oversampling; HPF, level VCA and chorus; LFO with delay, PWM modes and bender; t
 calibration tools; the plugin with its panel; 136 factory presets with tags (eighty of our own and the 56
 patches of the instrument's own memory), user presets
 and a browser for them; a "?" in every section that explains its controls on rollover; a
+panel in the look the user brought as a picture (2026-12-21, `docs/panel.md`); a
 window that is dragged by its corner from 0.7 to 2 times the panel's size and remembers it
 (2026-12-21; tried in the standalone, not yet in a host by the user); HOLD
 and the arpeggio, which can follow the host's tempo; the extras
-in a grey bottom row, where the on-screen keyboard was until the user had it taken out (VOICE:
+in the bottom row, where the on-screen keyboard was until the user had it taken out (VOICE:
 mono, unison, up to twelve voices, legato, portamento, drift; TOUCH: velocity and aftertouch;
 LFO 2 with the song's tempo and one target from a list (2026-12-21, no factory preset uses it yet); VCF: drive and ENV 2,
 an envelope of the filter's own; CHORUS: depth and hiss). The chorus is fitted to recordings
@@ -298,5 +300,8 @@ No delay or reverb: the user has other plugins for those.
   editor's own transform, which is the host's for a dense screen. A tool or test that opens
   the editor must point `JunoMosProcessor::windowScale` at a file of its own first, as the
   snapshot tool does, or it reads and writes the user's size.
+- On the panel light means on or at work: a new control that can be idle uses `setResting`, and a
+  section's colour is an `Accent` (`plugin/ui/Style.h`), never a colour of its own. A JUCE path is
+  `isEmpty()` until it has a line, also after `startNewSubPath`.
 - Each section's "?" explains its controls from `plugin/ui/Help.cpp`. A new control, or a
   changed range or law, needs its line there changed too (`docs/panel.md`).

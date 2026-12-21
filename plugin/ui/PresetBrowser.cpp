@@ -96,8 +96,10 @@ public:
 
         if (inUse)
         {
-            g.setColour (colour::bandSound);
+            g.setColour (accent::orange.band);
             g.fillRect (bar);
+            g.setColour (accent::orange.rule);
+            g.fillRect (bar.withWidth (2));
         }
         else if (highlighted || down)
         {
@@ -155,13 +157,13 @@ public:
         if (highlighted || down)
         {
             g.setColour (juce::Colours::black.withAlpha (down ? 0.35f : 0.2f));
-            g.fillRect (getLocalBounds());
+            g.fillRect (getLocalBounds().reduced (1));
         }
 
         auto area = getLocalBounds().reduced (rowPadding, 0);
         const auto cross = area.removeFromRight (8).toFloat().withSizeKeepingCentre (8.0f, 8.0f);
 
-        g.setColour (colour::lettering);
+        g.setColour (accent::orange.name);
         g.drawLine ({ cross.getTopLeft(), cross.getBottomRight() }, 1.6f);
         g.drawLine ({ cross.getBottomLeft(), cross.getTopRight() }, 1.6f);
         g.setFont (lettering (10.0f).withExtraKerningFactor (0.1f));
@@ -172,12 +174,12 @@ public:
 PresetBrowser::PresetBrowser (JunoMosProcessor& owner)
     : synth (owner),
       closeButton (std::make_unique<CloseButton>()),
-      saveButton ("SAVE", colour::buttonIvory),
-      saveAsButton ("SAVE AS", colour::buttonIvory),
-      editButton ("EDIT", colour::buttonIvory),
-      deleteButton ("DELETE", colour::buttonIvory),
-      cancelButton ("CANCEL", colour::buttonIvory),
-      confirmButton ("SAVE", colour::buttonIvory)
+      saveButton ("SAVE", colour::key),
+      saveAsButton ("SAVE AS", colour::key),
+      editButton ("EDIT", colour::key),
+      deleteButton ("DELETE", colour::key),
+      cancelButton ("CANCEL", colour::key),
+      confirmButton ("SAVE", colour::key)
 {
     setComponentID ("presetBrowser");
     setTitle ("Presets");
@@ -237,7 +239,7 @@ PresetBrowser::PresetBrowser (JunoMosProcessor& owner)
     nameField.setColour (juce::TextEditor::textColourId, colour::lettering);
     nameField.setColour (juce::TextEditor::outlineColourId, colour::frame);
     nameField.setColour (juce::TextEditor::focusedOutlineColourId, colour::letteringSoft);
-    nameField.setColour (juce::TextEditor::highlightColourId, colour::bandSound);
+    nameField.setColour (juce::TextEditor::highlightColourId, accent::orange.band.brighter (0.3f));
     nameField.setColour (juce::TextEditor::highlightedTextColourId, colour::lettering);
     nameField.setColour (juce::CaretComponent::caretColourId, colour::lettering);
     nameField.onReturnKey = [this] { confirm(); };
@@ -543,7 +545,7 @@ void PresetBrowser::setMode (Mode newMode)
                            : mode == Mode::askReplace ? "REPLACE"
                            : mode == Mode::edit       ? "OK"
                                                       : "SAVE");
-    confirmButton.setCap (replacing ? colour::bandSound : colour::buttonIvory);
+    confirmButton.setCap (replacing ? colour::keyWarning : colour::key);
 
     // While a question is open the list and the filter wait: a click there
     // would load another preset over the panel that is being saved.
@@ -705,7 +707,7 @@ void PresetBrowser::resized()
 {
     closeButton->setBounds (getLocalBounds().removeFromTop (bandHeight).removeFromRight (closeWidth));
 
-    auto content = getLocalBounds().withTrimmedTop (bandHeight).withTrimmedBottom (footHeight).reduced (padding, contentMargin);
+    auto content = getLocalBounds().withTrimmedTop (bandHeight).withTrimmedBottom (sectionFoot).reduced (padding, contentMargin);
     filterZone = content.removeFromLeft (filterWidth);
     actionZone = content.removeFromRight (actionWidth);
     listZone = content.reduced (gutter, 0);
@@ -744,7 +746,7 @@ void PresetBrowser::resized()
 
 void PresetBrowser::paint (juce::Graphics& g)
 {
-    drawSection (g, getLocalBounds(), colour::bandSound, "PRESETS", 0);
+    drawSection (g, getLocalBounds(), accent::orange, "PRESETS", closeWidth);
 
     g.setColour (colour::frame.withAlpha (0.7f));
 
@@ -813,7 +815,7 @@ void PresetBrowser::paintInUse (juce::Graphics& g) const
 
     if (inUse.edited)
     {
-        g.setColour (colour::ledOn.withAlpha (0.85f));
+        g.setColour (colour::glassMark);
         g.drawText ("EDITED", caption, juce::Justification::centredLeft, false);
     }
 
@@ -829,7 +831,7 @@ void PresetBrowser::paintInUse (juce::Graphics& g) const
     const auto note = actionZone.withTrimmedTop (noteTop);
 
     if (error.isNotEmpty())
-        drawParagraph (g, error, note, colour::ledOn, juce::AttributedString::byChar);
+        drawParagraph (g, error, note, colour::glassMark, juce::AttributedString::byChar);
     else if (inUse.kind == Kind::factory)
         drawParagraph (g, "A factory preset stays as it is. SAVE AS keeps your own version of it.",
                        note, colour::letteringSoft, juce::AttributedString::byWord);
@@ -852,7 +854,7 @@ void PresetBrowser::paintQuestion (juce::Graphics& g) const
 
     if (mode == Mode::saveAs || mode == Mode::edit)
     {
-        drawParagraph (g, error, above.withTrimmedTop (formNoteTop), colour::ledOn, juce::AttributedString::byChar);
+        drawParagraph (g, error, above.withTrimmedTop (formNoteTop), colour::glassMark, juce::AttributedString::byChar);
         return;
     }
 

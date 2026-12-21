@@ -47,27 +47,29 @@ void CapButton::setCap (juce::Colour newCap)
     repaint();
 }
 
+void CapButton::setLit (juce::Colour newCap, bool shouldBeLit)
+{
+    if (cap == newCap && lit == shouldBeLit)
+        return;
+
+    cap = newCap;
+    lit = shouldBeLit;
+    repaint();
+}
+
 void CapButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
-    // The same cap as an LedButton's, with room below for its shadow.
-    const auto rest = getLocalBounds().toFloat().reduced (1.0f, 0.5f).withTrimmedBottom (2.0f);
+    // The same cap as an LedButton's.
+    const auto rest = getLocalBounds().toFloat().reduced (0.5f);
     const bool pressed = down && isEnabled();
-    const auto face = pressed ? rest.translated (0.0f, 1.0f) : rest;
-    const auto tone = ! isEnabled() ? colour::capDisabled
-                    : pressed       ? cap.darker (0.25f)
-                    : highlighted   ? cap.brighter (0.12f)
-                                    : cap;
+    const auto tone = isEnabled() ? cap : colour::capDisabled;
 
-    g.setColour (juce::Colours::black.withAlpha (0.5f));
-    g.fillRoundedRectangle (rest.translated (0.0f, 2.0f), corner);
-    g.setGradientFill (juce::ColourGradient::vertical (tone.brighter (0.25f), face.getY(), tone.darker (0.25f), face.getBottom()));
-    g.fillRoundedRectangle (face, corner);
-    g.setColour (colour::slot);
-    g.drawRoundedRectangle (face, corner, 1.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.85f));
+    g.fillRoundedRectangle (rest, corner + 1.5f);
+    drawCap (g, rest.reduced (1.8f).translated (0.0f, pressed ? 0.6f : 0.0f), pressed ? tone.darker (0.2f) : tone, lit && isEnabled(), highlighted && isEnabled());
 
-    g.setColour (! isEnabled()                        ? colour::letteringSoft.withAlpha (0.55f)
-                 : cap.getPerceivedBrightness() > 0.5f ? colour::body
-                                                       : colour::lettering);
+    const auto face = rest.translated (0.0f, pressed ? 0.6f : 0.0f);
+    g.setColour (isEnabled() ? colour::slot : colour::letteringSoft.withAlpha (0.55f));
 
     if (! symbol.has_value())
     {
@@ -96,16 +98,16 @@ void Chip::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
     const auto area = getLocalBounds().toFloat().reduced (0.5f);
     const bool on = getToggleState();
-    const auto fill = on ? colour::bandSound : colour::body;
+    const auto fill = on ? accent::orange.band : colour::body;
 
     g.setColour (down ? fill.darker (0.2f) : fill);
     g.fillRoundedRectangle (area, corner);
-    g.setColour (on            ? colour::bandSound.brighter (0.35f)
+    g.setColour (on            ? accent::orange.rule
                  : highlighted ? colour::letteringSoft
                                : colour::frame);
     g.drawRoundedRectangle (area, corner, 1.0f);
 
-    g.setColour (on || highlighted ? colour::lettering : colour::lettering.withAlpha (0.8f));
+    g.setColour (on ? accent::orange.name : highlighted ? colour::lettering : colour::lettering.withAlpha (0.8f));
     g.setFont (lettering (10.0f).withExtraKerningFactor (0.08f));
     g.drawText (getButtonText(), getLocalBounds(), juce::Justification::centred, false);
 }

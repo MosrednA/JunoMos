@@ -15,7 +15,7 @@ Good to know
 - ARPEGGIO: switch it ON and hold a chord. CLOCK at INT uses RATE; the other
   positions follow the tempo of your song. GATE sets how long each note lasts.
   New: MODE at RAND plays the notes in random order.
-- New: LFO 2, in the grey row. Choose what it moves at TO, turn DEPTH up, and
+- New: LFO 2, in the bottom row. Choose what it moves at TO, turn DEPTH up, and
   set CLOCK to follow the tempo of your song. For a pumping sound: TO at
   VOLUME, WAVE at SAW UP, CLOCK at 1/4.
 - New: VOICES sets how many notes sound together, 6 to 12. More voices use more
@@ -30,7 +30,7 @@ Good to know
 - Hold the mouse over the "?" of a section to read what its controls do.
 - Too large or too small for your screen? Drag the corner at the bottom right.
   The size is remembered.
-- Many presets use the extras in the grey row: basses and leads that play one
+- Many presets use the extras in the bottom row: basses and leads that play one
   note at a time (the tag MONO), keys that answer to how hard you play
   (VELOCITY). Switch ASSIGN back to POLY to play chords with them.
 - The tag JUNO-60 finds the 56 patches of the original's memory, set as its

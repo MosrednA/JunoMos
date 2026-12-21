@@ -7,8 +7,11 @@
 #include "ui/Glyphs.h"
 #include "ui/Help.h"
 #include "ui/LedButton.h"
+#include "ui/Logo.h"
+#include "ui/ModWheel.h"
 #include "ui/PresetBrowser.h"
 #include "ui/PresetStrip.h"
+#include "ui/Scope.h"
 #include "ui/SlideSwitch.h"
 
 /** The front panel. The top row is the sound, in the order the signal takes:
@@ -32,12 +35,12 @@ public:
     bool takeKey (const juce::KeyPress&);
 
 private:
-    /** A group of controls under a coloured band with its name, and what
-        the "?" in that band explains. */
+    /** A group of controls in a coloured frame under a band with its name,
+        and what the "?" in that band explains. */
     struct Section
     {
         const panel::Help* help;
-        juce::Colour band;
+        const panel::Accent* accent;
         juce::Rectangle<int> bounds;
     };
 
@@ -54,7 +57,7 @@ private:
     struct OpenSection
     {
         const panel::Help* help;
-        juce::Colour band;
+        const panel::Accent* accent;
         int left;
         int top;
         int x; // where the next control goes
@@ -76,7 +79,7 @@ private:
         evenly to `right`: every control keeps its size and moves its centre. */
     void spreadRow (const RowStart& start, int left, int natural, int right);
 
-    OpenSection open (const panel::Help&, juce::Colour band, int left, int top) const;
+    OpenSection open (const panel::Help&, const panel::Accent&, int left, int top) const;
     int close (const OpenSection&);
     juce::Rectangle<int> takeColumn (OpenSection&, int width, const juce::String& caption);
 
@@ -88,8 +91,8 @@ private:
     /** A choice in one column with others: `row` counts from the top. */
     void addDropDown (juce::Rectangle<int> column, int row, const char* parameterId, const juce::String& caption,
                       const juce::StringArray& words);
-    panel::LedButton& addButton (juce::Rectangle<int> zone, const juce::String& caption, panel::Glyph, juce::Colour cap);
-    panel::LedButton& addToggle (OpenSection&, const char* parameterId, const juce::String& caption, panel::Glyph, juce::Colour cap);
+    panel::LedButton& addButton (juce::Rectangle<int> zone, const juce::String& caption, panel::Glyph, juce::Colour lit);
+    panel::LedButton& addToggle (OpenSection&, const char* parameterId, const juce::String& caption, panel::Glyph, juce::Colour lit);
     void link (const panel::Fader&, const panel::SlideSwitch&, int rowTop);
 
     /** Puts the "?" in every section's band, once the rows are in place. */
@@ -98,7 +101,8 @@ private:
     /** Shows the card of a section beside its row, or takes it away. */
     void showHelp (size_t section, bool show);
 
-    /** Shows the preset in use, which the host may have changed. */
+    /** Shows the preset in use, which the host may have changed, and what
+        the instrument plays. */
     void timerCallback() override;
     void showResting();
     void showPreset();
@@ -106,6 +110,7 @@ private:
     void paintCaption (juce::Graphics&, const Caption&) const;
 
     JunoMosProcessor& synth;
+    juce::SharedResourcePointer<panel::Faces> faces; // before everything that prints with them
     panel::FaderLook look;
 
     // What is printed on the panel.
@@ -115,6 +120,9 @@ private:
 
     // The controls, then what binds them to the parameters.
     std::vector<std::unique_ptr<juce::Component>> controls;
+    panel::LevelMeter meter;
+    panel::BendLever* lever = nullptr;
+    panel::ModWheel* modWheel = nullptr;
     panel::Fader* arpRate = nullptr;
     panel::LedButton* legato = nullptr;
     panel::Fader* detune = nullptr;

@@ -4,7 +4,7 @@
 
 namespace panel
 {
-/** Draws a DropDown and the list it opens in the panel's own colours. */
+/** Draws a DropDown as a small display, and the list it opens. */
 class DropDownLook : public juce::LookAndFeel_V4
 {
 public:
@@ -13,7 +13,6 @@ public:
     void drawComboBox (juce::Graphics&, int width, int height, bool isButtonDown,
                        int buttonX, int buttonY, int buttonW, int buttonH, juce::ComboBox&) override;
     void positionComboBoxText (juce::ComboBox&, juce::Label&) override;
-    juce::Font getComboBoxFont (juce::ComboBox&) override;
     juce::Font getPopupMenuFont() override;
 };
 

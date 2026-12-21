@@ -7,7 +7,7 @@ output to that, sample for sample (`extras_tests.cpp`, the first case, and ENV 2
 When the second set was added (2026-12-20) eleven renders of factory presets and extras were
 compared with the build before it: identical to the last bit.
 
-The controls sit in the bottom row, the grey one, where the instrument has its keys (the
+The controls sit in the bottom row, where the instrument has its keys (the
 on-screen keyboard was taken out at the user's request, 2026-12-20, to make room). They are
 part of a patch and of a preset, unlike HOLD and the arpeggio; only VOICES is not. Code: `Engine::startVoice` and
 the functions after it in `engine.cpp`, the glide, velocity, ENV 2, DRIVE's make-up and DRIFT
@@ -143,6 +143,8 @@ lines' clipping, is the instrument as read: `docs/chorus-and-lfo.md`.
 | AFTER VCF | `aftertouchVcf` | Channel aftertouch opens the cutoff: at 10, pressed all the way, by three octaves. |
 
 ## The modulation wheel
+
+BENDER shows where it stands, at MOD, and the mouse can turn it there (2026-12-21).
 
 Vibrato, as deep as the wheel is turned: all the way is 50 cents each way, a quarter tone. It
 takes the LFO's wave and RATE, from before the LFO's delay, so it does not wait for DELAY TIME

@@ -10,7 +10,8 @@ namespace
     constexpr float slotLeft = 4.0f;
     constexpr float slotWidth = 16.0f;
     constexpr float slotOverhang = 9.0f; // the slot beyond its first and last position
-    constexpr float knobRadius = 6.0f;
+    constexpr float lightRadius = 5.2f;
+    constexpr float darkRadius = 4.0f;
     constexpr float printLeft = slotLeft + slotWidth + 5.0f;
     constexpr float glyphWidth = 18.0f;
     constexpr float glyphHeight = 10.0f;
@@ -73,20 +74,26 @@ void SlideSwitch::paint (juce::Graphics& g)
     g.setColour (colour::frame);
     g.drawRoundedRectangle (slot, slotWidth * 0.5f, 1.0f);
 
-    const juce::Point<float> knobCentre (slot.getCentreX(), positionY (selected));
-    const auto knob = juce::Rectangle<float> (2.0f * knobRadius, 2.0f * knobRadius).withCentre (knobCentre);
-    g.setGradientFill (juce::ColourGradient::vertical (colour::capLight, knob.getY(), colour::capDark, knob.getBottom()));
-    g.fillEllipse (knob);
+    for (int index = 0; index <= last; ++index)
+    {
+        const juce::Point<float> centre (slot.getCentreX(), positionY (index));
 
-    g.setColour (colour::lettering);
-    g.setFont (lettering (9.5f));
+        if (index == selected)
+            drawLight (g, centre, lightRadius, colour::choiceOn, colour::choiceGlow);
+        else
+            drawDarkLight (g, centre, darkRadius, colour::choiceOff);
+    }
+
+    g.setFont (lettering (10.5f));
 
     for (int index = 0; index <= last; ++index)
     {
         const auto& position = positions[static_cast<std::size_t> (index)];
         const float y = positionY (index);
 
+        g.setColour (colour::symbol);
         drawGlyph (g, position.glyph, { printLeft, y - glyphHeight * 0.5f, glyphWidth, glyphHeight });
+        g.setColour (index == selected ? colour::lettering : colour::lettering.withAlpha (0.75f));
         g.drawText (position.text, juce::Rectangle<float> (printLeft, y - 6.0f, static_cast<float> (getWidth()) - printLeft, 12.0f),
                     juce::Justification::centredLeft, false);
     }

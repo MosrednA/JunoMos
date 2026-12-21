@@ -6,6 +6,8 @@
 #include <span>
 #include <vector>
 
+#include "Style.h"
+
 namespace panel
 {
 /** What one control of a section does, in a sentence or two. */
@@ -39,7 +41,7 @@ class HelpMark : public juce::Component
 public:
     static constexpr int size = 14;
 
-    explicit HelpMark (const Help&);
+    HelpMark (const Help&, const Accent&);
 
     /** Called with true when the mouse comes over the mark, with false when
         it leaves. */
@@ -53,6 +55,7 @@ public:
     void mouseExit (const juce::MouseEvent&) override;
 
 private:
+    const Accent& accent;
     bool over = false;
 };
 
@@ -65,8 +68,8 @@ public:
 
     HelpCard();
 
-    /** Sets what the card says, and the colour of the section's band. */
-    void setHelp (const Help&, juce::Colour band);
+    /** Sets what the card says, and the colours of the section. */
+    void setHelp (const Help&, const Accent&);
 
     /** How high the card has to be for what it says. */
     int neededHeight() const { return height; }
@@ -82,7 +85,7 @@ private:
     };
 
     juce::String title;
-    juce::Colour band;
+    const Accent* accent = &accent::orange;
     juce::TextLayout about;
     int aboutTop = 0;
     int ruleY = 0;

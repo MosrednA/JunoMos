@@ -6,9 +6,10 @@
 
 namespace panel
 {
-/** A small slide switch for a choice parameter. It stands upright with the
-    first choice at the top, and each position has a word or a symbol printed
-    to its right. Click a position or drag the knob. */
+/** A small switch for a choice parameter. It stands upright with the first
+    choice at the top; each position has a light, on for the one that is
+    chosen, and a word or a symbol printed to its right. Click a position or
+    drag along them. */
 class SlideSwitch : public juce::Component
 {
 public:

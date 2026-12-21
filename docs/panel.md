@@ -1,8 +1,33 @@
 # The panel
 
 The panel (`plugin/Panel.*`, controls in `plugin/ui/`) is laid out once, at 1228 x 777 of its
-own pixels, and drawn with vectors only: no images, no extra fonts. It shows the parameters that
+own pixels, and drawn with vectors only, so it is sharp at every size. Its lettering is Lexend
+(`plugin/fonts`, SIL Open Font License), built into the plugin. It shows the parameters that
 exist, and the presets. The window around it (`plugin/Editor.*`) shows it larger or smaller.
+
+## The look
+
+The user brought a picture of the panel to build (2026-12-21): dark brushed metal, thin coloured
+frames, lit sliders and buttons, blue-green displays. Gemini made image files for it in `design/` (not in git);
+the brushed metal and the tinted dark caps come from there, redrawn as vectors, because images made
+at twice the size blur in a large window on a dense screen. The picture itself was not consistent
+(some lit positions, some steel knobs; sliders lit or not), so these rules are ours:
+
+- **Light means on or at work.** A slider's slot is lit from its foot to the cap; one that does
+  nothing for now is dark and faded (`Fader::setResting`). A button's cap lights up with the small
+  light above it; off it is grey with a shade of its colour. A switch has a light at each position,
+  and the chosen one is on. SAVE is lit while the panel is not kept as a preset.
+- **Colours.** Orange is what makes the sound; blue is what the hands do, and VOICE, TOUCH and
+  LFO 2; gold and violet are the extras of the filter and the chorus. `ui/Style.h` has them as
+  `accent::orange`, `cyan`, `gold` and `violet`; a section passes its own on to its sliders.
+- **The wave in the display and the meter by VCA show what the plugin plays.** The audio thread
+  writes to `OutputView`, the panel looks thirty times a second (`ui/Scope`). The wave is 12 ms
+  of the output, from where it rises through zero the steepest, always drawn to its full
+  height; a long preset name takes its place. The meter's top light is full scale.
+- **Drawing it** takes 13 ms for the whole panel and about 2 ms for the wave or the meter (measured
+  at twice the size on the user's computer). `JunoMosPanel::paint` leaves out what lies outside
+  the part that is drawn again; keep that when adding to it.
+- `ui/Segments` draws the letters of the displays from fourteen segments, `ui/Logo` the name.
 
 ## The window's size
 
@@ -25,26 +50,26 @@ the panel's proportions (the user picked this on 2026-12-21, after a review poin
 
 ## Arrangement
 
-Top row, the sound in signal order (brick bands):
+Top row, the sound in signal order (orange):
 
 | Section | Controls (parameter id) |
 | --- | --- |
 | DCO | RANGE switch 16'/8'/4' (`dcoRange`), LFO (`dcoLfo`), PWM (`dcoPwm`) with its LFO/MAN/ENV switch (`dcoPwmMode`), pulse and sawtooth buttons (`dcoPulse`, `dcoSaw`), SUB OSC (`dcoSub`), NOISE (`dcoNoise`) |
 | HPF | FREQ, four steps 0-3 (`hpfFreq`) |
 | VCF | FREQ (`vcfFreq`), RES (`vcfRes`), ENV (`vcfEnv`) with its polarity switch (`vcfPolarity`), LFO (`vcfLfo`), KYBD (`vcfKybd`) |
-| VCA | ENV/GATE switch (`vcaMode`), LEVEL (`vcaLevel`) |
+| VCA | ENV/GATE switch (`vcaMode`), LEVEL (`vcaLevel`), and the meter of the output |
 | ENV | A, D, S, R (`envAttack`, `envDecay`, `envSustain`, `envRelease`) |
 | CHORUS | buttons I and II (`chorusI`, `chorusII`); both lit is the third mode, both dark is off |
 
-Second row, in the order of the instrument's own panel: HOLD (blue band: one button, `hold`),
-ARPEGGIO (blue band: ON `arpOn`, MODE UP / U&D / DOWN / RAND `arpMode`, RANGE 1 / 2 / 3 `arpRange`,
+Second row, in the order of the instrument's own panel: HOLD (blue: one button, `hold`),
+ARPEGGIO (blue: ON `arpOn`, MODE UP / U&D / DOWN / RAND `arpMode`, RANGE 1 / 2 / 3 `arpRange`,
 RATE `arpRate`, GATE `arpGate` for the length of each note, CLOCK INT / 1/4 / 1/8 / 1/8T / 1/16 / 1/32 `arpClock`; GATE, CLOCK and RAND are ours and not
 the instrument's; RATE is dimmed while the steps come from the song), LFO (RATE `lfoRate`, DELAY TIME `lfoDelay`, TRIG MODE AUTO/MAN `lfoTrigMode`),
-then BENDER (blue band: sensitivity sliders DCO `bendDco` and VCF `bendVcf`, the LFO TRIG
-button, the lever). LFO sits in this row because the top row with it would need about 1400
+then BENDER (blue: sensitivity sliders DCO `bendDco` and VCF `bendVcf`, the MOD wheel,
+the LFO TRIG button, the lever). LFO sits in this row because the top row with it would need about 1400
 pixels, or columns too narrow for their lettering.
 
-Bottom row, grey bands: the extras, which the instrument does not have (see
+Bottom row, blue, gold and violet: the extras, which the instrument does not have (see
 `docs/extras.md`). VOICE (ASSIGN POLY / MONO / UNI `voiceAssign`, VOICES 6 / 8 / 10 / 12 `voices`, LEGATO `legato`, PORTA
 `portamento`, DETUNE `unisonDetune`, DRIFT `drift`), TOUCH (VEL VCA `velocityVca`, VEL ENV
 `velocityVcf`, AFTER VCF `aftertouchVcf`), LFO 2 (the lists TO `lfo2Target`,
@@ -58,11 +83,16 @@ the second set came (2026-12-20); everything that is not the instrument is in th
 There is no on-screen keyboard: the user had it taken out (2026-12-20) to make room. Play from
 a MIDI keyboard or the host.
 
-The blue bands are for playing, the brick ones for the sound, the grey ones for the extras. HOLD and the arpeggio are
+HOLD and the arpeggio are
 parameters, so a host saves and automates them, but a preset does not touch them (see
 `docs/arpeggio-and-hold.md`). The extras are part of a patch and of a preset, except VOICES.
 
-The lever and the LFO TRIG button are not parameters. The lever writes -1 to 1 to
+The lever and the wheel show where the wheels of the keyboard stand (the user asked to see them,
+2026-12-21). The lever stands where the mouse and the pitch wheel (`JunoMosProcessor::pitchWheel`)
+together put it. MIDI and the mouse both turn the MOD wheel (`JunoMosProcessor::modWheel`,
+`ui/ModWheel`); the last one counts, and it stays where it is left. Nothing of this is saved.
+
+The lever, the wheel and the LFO TRIG button are not parameters. The lever writes -1 to 1 to
 `JunoMosProcessor::panelBend` and springs back to 0; the button holds
 `JunoMosProcessor::panelLfoTrigger` true while it is down.
 
@@ -94,16 +124,16 @@ it never covers the controls it explains; it takes no clicks and goes when the m
 - `ui/Fader` is a `juce::Slider` drawn by `FaderLook`; the cap is dragged from where it is and
   follows the mouse one to one. `ui/SlideSwitch` binds a choice parameter, first choice at the
   top. `ui/DropDown` is for a choice with too many positions for a switch: a small display that
-  opens a list; `addDropDown` stacks three of them in one column. `ui/LedButton` is a button with a light. `ui/BendLever` is the bender. `ui/Glyphs` are
-  the printed symbols, `ui/Style.h` the colours and the lettering.
+  opens a list; `addDropDown` stacks three of them in one column. `ui/LedButton` is a button with a light. `ui/BendLever` is the bender, `ui/ModWheel` the modulation wheel. `ui/Glyphs` are
+  the printed symbols, `ui/Style` the colours, the lettering and the lights.
 - A fader must be added to the panel before it gets its bounds, otherwise it is laid out with
   the default look and the cap no longer lines up with the printed scale.
 
 ## Presets
 
 The title bar holds the preset strip (`ui/PresetStrip`): a display with the name of the preset in
-use, a key to either side that steps to the one before and after, and SAVE. The display shows
-EDITED once a control has moved away from the preset, and UNSAVED when no preset has that name
+use and the wave that sounds, a key to either side that steps to the one before and after, and
+SAVE. The display shows EDITED once a control has moved away from the preset, and UNSAVED when no preset has that name
 (it was deleted, or the host restored a project made on another computer). Clicking the display
 opens and closes the browser.
 
@@ -116,7 +146,7 @@ HOLD, the arpeggio and the bender stay at hand while trying presets. From left t
   the presets that have all of them. CLEAR FILTER appears as soon as anything is set; the count
   below says how many are left.
 - **List.** Name, a USER plate on the user's own, the tags. One click loads; the preset in use
-  has the brick bar. The up and down arrow keys step through the list.
+  has the orange bar. The up and down arrow keys step through the list.
 - **The preset in use**, with SAVE (over the user's preset in use, no question asked), SAVE AS
   (a name, proposed as the next free one, and tags; a name that is already one of the user's
   presets is asked about first), EDIT (name and tags of a user preset; the sound is not touched)
@@ -136,7 +166,7 @@ Choices that are easy to get wrong when changing this:
   through all presets while it is closed. They go round at the ends.
 - After a delete the panel keeps its sound and counts as unsaved; nothing else is loaded.
 - After SAVE AS or EDIT the filter is cleared when it would hide the preset just saved.
-- The panel asks the processor ten times a second which preset is in use and whether it
+- The panel asks the processor thirty times a second which preset is in use and whether it
   still matches it (`JunoMosPanel::showPreset`), which is how a change by the host is followed.
 - `PresetBrowser` keeps copies of names and tags (`Entry`), never pointers into the library:
   those are gone after every save, edit, delete and refresh. It reads the folder again each time
@@ -161,6 +191,8 @@ given, in order and 150 ms apart:
 | `--load <name>` | Loads a preset behind the editor's back, as a host restoring its state does. |
 | `--click <id>` | Clicks the button with that component id. It fails when the button is not shown or is switched off. |
 | `--hover <id>` | Holds the mouse over the "?" of a section, which shows its card. |
+| `--play <keys>` | Holds these keys (`48,55,60`) from here on, so that the wave and the meter have something to show. Nothing is heard. |
+| `--wheels <pitch>,<mod>` | Turns the pitch wheel (-1 to 1) and the modulation wheel (0 to 1) over MIDI. |
 | `--list <id>` | Opens the list of a drop-down (`lfo2Target`, `lfo2Wave`, `lfo2Clock`). The picture is then of the list alone, so make it the last step. |
 | `--type <text>` | Writes into the name field of SAVE AS or EDIT. |
 | `--key <name>` | Presses `up`, `down`, `return` or `escape`. |

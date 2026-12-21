@@ -6,6 +6,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
+#include "OutputView.h"
 #include "PresetLibrary.h"
 #include "WindowScale.h"
 #include "junomos/engine.h"
@@ -23,8 +24,18 @@ public:
         that arrives over MIDI. */
     std::atomic<float> panelBend { 0.0f };
 
+    /** The pitch wheel as it last arrived, -1 to 1. The panel only looks. */
+    std::atomic<float> pitchWheel { 0.0f };
+
+    /** The modulation wheel, 0 to 1: MIDI and the panel both turn it, and
+        the last one counts. */
+    std::atomic<float> modWheel { 0.0f };
+
     /** The LFO TRIG button in the editor, true while it is held. */
     std::atomic<bool> panelLfoTrigger { false };
+
+    /** What leaves the instrument, for the panel's meter and wave. */
+    OutputView outputView;
 
     /** The factory presets and the user's own. Everything about presets
         below is for the message thread. Change the user's presets through
@@ -99,7 +110,4 @@ private:
 
     /** HOLD, then the arpeggio's six parameters. */
     std::array<const std::atomic<float>*, 8> playingValues {};
-
-    /** The pitch wheel as it last arrived, -1 to 1. */
-    float wheelBend = 0.0f;
 };

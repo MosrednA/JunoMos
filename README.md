@@ -4,7 +4,7 @@ A six-voice software synthesiser modelled on the circuits of a 1982 polysynth, t
 JUNO-60, as read from its service notes: the divide-down oscillator, the four-pole filter, the
 chorus. VST3, AU (macOS) and Standalone.
 
-![The JunoMos panel: sliders for the oscillator, high-pass filter, filter, amplifier, envelope and chorus in the top row; hold, arpeggio, LFO and bender below; the extras in a grey bottom row.](docs/images/panel.png)
+![The JunoMos panel: sliders for the oscillator, high-pass filter, filter, amplifier, envelope and chorus in the top row; hold, arpeggio, LFO and bender below; the extras in the bottom row.](docs/images/panel.png)
 
 A hobby project, shared with friends, and not finished: levels and presets will still change.
 JunoMos is not affiliated with or endorsed by Roland. JUNO-60 is a trademark of Roland
@@ -33,12 +33,13 @@ were measured on recordings of an instrument
   ([docs/factory-deepdive.md](docs/factory-deepdive.md)).
 - **HOLD**, by button or sustain pedal, and an **arpeggio** (up, down, up and down or random, one
   to three octaves) at its own rate or on the song's tempo, with a gate length.
-- Extras the original did not have, kept to their own grey row: **mono, unison** with detune,
+- Extras the original did not have, kept to their own row: **mono, unison** with detune,
   **legato and portamento**, up to **twelve voices**, **velocity and aftertouch**, a **second LFO**
   that follows the song's tempo and moves the cutoff, resonance, pitch, pulse width, volume, pan
   or the first LFO's speed, a second envelope for the filter,
   **drive** into the filter, **drift** between the voices, and the chorus's **depth** and
-  **hiss** (all doing nothing until you turn them up), and vibrato on the modulation wheel
+  **hiss** (all doing nothing until you turn them up), and vibrato on the modulation wheel, which the
+  panel shows as it turns
   ([docs/extras.md](docs/extras.md)).
 - **Eighty factory presets** with tags, and your own presets: save, rename, delete, filter by
   tag. They are stored in `Documents/JunoMos/Presets`. Many use the extras (mono basses and
@@ -138,4 +139,5 @@ and the gotchas.
 ## Licence
 
 GNU Affero General Public License v3.0, see [LICENSE](LICENSE). JUCE is used under its AGPLv3
-option. The display font in `site/fonts` is Michroma, under the SIL Open Font License.
+option. The panel's typeface in `plugin/fonts` is Lexend and the display font in `site/fonts` is
+Michroma, both under the SIL Open Font License.

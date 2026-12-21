@@ -41,6 +41,7 @@ namespace help
             { "ENV, GATE", "ENV shapes the level of each note with the envelope. GATE is simply on while the key is down, "
                            "which leaves the envelope to the filter." },
             { "LEVEL", "The volume of the preset, 2 dB a step. Above 7 a big chord can clip." },
+            { "Meter", "What leaves the synth. The top light means it is at full scale: turn LEVEL down." },
         };
 
         constexpr HelpLine envLines[] {
@@ -79,8 +80,9 @@ namespace help
         constexpr HelpLine benderLines[] {
             { "DCO", "How far the lever bends the pitch: a whole tone at 6, a fifth at 10." },
             { "VCF", "How far the lever moves the cutoff." },
+            { "MOD", "Vibrato, as deep as the wheel is turned. It moves with the modulation wheel of your keyboard." },
             { "LFO TRIG", "Brings the LFO in while it is held, with TRIG MODE at MAN." },
-            { "LEVER", "Springs back to the middle. The pitch wheel of your keyboard is this lever; its modulation wheel adds vibrato." },
+            { "LEVER", "Springs back to the middle. It moves with the pitch wheel of your keyboard." },
         };
 
         constexpr HelpLine voiceLines[] {
@@ -161,7 +163,8 @@ namespace
     }
 }
 
-HelpMark::HelpMark (const Help& help)
+HelpMark::HelpMark (const Help& help, const Accent& accentToUse)
+    : accent (accentToUse)
 {
     setComponentID (juce::String ("help:") + help.id);
     setTitle (juce::String ("About ") + help.title);
@@ -174,16 +177,16 @@ void HelpMark::paint (juce::Graphics& g)
 
     if (over)
     {
-        g.setColour (colour::lettering);
+        g.setColour (accent.name);
         g.fillEllipse (circle);
     }
     else
     {
-        g.setColour (colour::lettering.withAlpha (0.8f));
+        g.setColour (accent.rule);
         g.drawEllipse (circle, 1.2f);
     }
 
-    g.setColour (over ? colour::body : colour::lettering);
+    g.setColour (over ? colour::body : accent.name);
     g.setFont (lettering (10.5f));
     g.drawText ("?", getLocalBounds(), juce::Justification::centred, false);
 }
@@ -212,10 +215,10 @@ HelpCard::HelpCard()
     setInterceptsMouseClicks (false, false);
 }
 
-void HelpCard::setHelp (const Help& help, juce::Colour bandColour)
+void HelpCard::setHelp (const Help& help, const Accent& accentToUse)
 {
     title = help.title;
-    band = bandColour;
+    accent = &accentToUse;
 
     const int inner = width - 2 * cardPadding;
     int y = bandHeight + cardPadding;
@@ -246,16 +249,20 @@ void HelpCard::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds();
 
+    const auto card = bounds.toFloat().reduced (0.6f);
     g.setColour (cardFill);
-    g.fillRect (bounds);
-    g.setColour (band);
-    g.fillRect (bounds.withHeight (bandHeight));
-    g.fillRect (bounds.withTop (bounds.getBottom() - footHeight));
-    g.setColour (colour::frame);
-    g.drawRect (bounds.withTrimmedTop (bandHeight).withTrimmedBottom (footHeight).expanded (0, 1), 1);
+    g.fillRoundedRectangle (card, sectionCorner);
 
-    g.setColour (colour::lettering);
-    g.setFont (lettering (13.0f).withExtraKerningFactor (0.08f));
+    juce::Path top;
+    top.addRoundedRectangle (card.getX(), card.getY(), card.getWidth(), static_cast<float> (bandHeight), sectionCorner, sectionCorner, true, true, false, false);
+    g.setColour (accent->band);
+    g.fillPath (top);
+    g.setColour (accent->frame);
+    g.fillRect (card.getX(), static_cast<float> (bandHeight) - 0.4f, card.getWidth(), 1.0f);
+    g.drawRoundedRectangle (card, sectionCorner, 1.2f);
+
+    g.setColour (accent->name);
+    g.setFont (lettering (13.5f).withExtraKerningFactor (0.07f));
     g.drawText (title, bounds.withHeight (bandHeight).reduced (cardPadding, 0), juce::Justification::centredLeft, false);
 
     const float left = static_cast<float> (cardPadding);

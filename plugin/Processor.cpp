@@ -146,7 +146,8 @@ void JunoMosProcessor::prepareToPlay (double sampleRate, int)
     engine.setPatch (readPatch());
     engine.setPerformance (readPerformance());
     setLatencySamples (engine.latency());
-    wheelBend = 0.0f;
+    pitchWheel.store (0.0f);
+    modWheel.store (0.0f);
 }
 
 double JunoMosProcessor::getTailLengthSeconds() const
@@ -291,7 +292,8 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
     const float panelLever = panelBend.load (std::memory_order_relaxed);
     const bool panelButton = panelLfoTrigger.load (std::memory_order_relaxed);
-    engine.setBend (static_cast<double> (wheelBend + panelLever));
+    engine.setBend (static_cast<double> (pitchWheel.load (std::memory_order_relaxed) + panelLever));
+    engine.setModWheel (static_cast<double> (modWheel.load (std::memory_order_relaxed)));
     engine.setLfoTrigger (panelButton);
 
     int position = 0;
@@ -333,15 +335,17 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             // buttons on the panel are the user's hand and stay as they are.
             engine.setHoldPedal (false);
             engine.setPressure (0.0);
+            modWheel.store (0.0f, std::memory_order_relaxed);
             engine.setModWheel (0.0);
-            wheelBend = 0.0f;
+            pitchWheel.store (0.0f, std::memory_order_relaxed);
             engine.setBend (static_cast<double> (panelLever));
         }
         else if (message.isPitchWheel())
         {
             // The pitch wheel is the bender lever.
-            wheelBend = static_cast<float> (message.getPitchWheelValue() - 8192) / 8192.0f;
-            engine.setBend (static_cast<double> (wheelBend + panelLever));
+            const float bend = static_cast<float> (message.getPitchWheelValue() - 8192) / 8192.0f;
+            pitchWheel.store (bend, std::memory_order_relaxed);
+            engine.setBend (static_cast<double> (bend + panelLever));
         }
         else if (message.isChannelPressure())
         {
@@ -350,7 +354,9 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         else if (message.isControllerOfType (1))
         {
             // The modulation wheel: vibrato, as deep as it is turned.
-            engine.setModWheel (message.getControllerValue() / 127.0);
+            const float turned = static_cast<float> (message.getControllerValue()) / 127.0f;
+            modWheel.store (turned, std::memory_order_relaxed);
+            engine.setModWheel (static_cast<double> (turned));
         }
     }
 
@@ -366,7 +372,9 @@ void JunoMosProcessor::render (juce::AudioBuffer<float>& buffer, int start, int 
 
     if (buffer.getNumChannels() > 1)
     {
-        engine.process (left, buffer.getWritePointer (1) + start, count);
+        auto* right = buffer.getWritePointer (1) + start;
+        engine.process (left, right, count);
+        outputView.write (left, right, count);
         return;
     }
 
@@ -381,6 +389,7 @@ void JunoMosProcessor::render (juce::AudioBuffer<float>& buffer, int start, int 
         for (int i = 0; i < piece; ++i)
             left[i] = 0.5f * (left[i] + right[static_cast<size_t> (i)]);
 
+        outputView.write (left, left, piece);
         left += piece;
         count -= piece;
     }

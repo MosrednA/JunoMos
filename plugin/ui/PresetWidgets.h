@@ -31,12 +31,16 @@ public:
     void setWord (const juce::String&);
     void setCap (juce::Colour);
 
+    /** Another cap, with light in it or not. */
+    void setLit (juce::Colour, bool lit);
+
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
 
 private:
     juce::String word;
     std::optional<Symbol> symbol;
     juce::Colour cap;
+    bool lit = false;
 };
 
 /** A small flat label to click: lit while it is switched on. */
