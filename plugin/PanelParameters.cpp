@@ -12,7 +12,7 @@ namespace
     template <double Patch::* field>
     constexpr PanelParameter slider (const char* id) noexcept
     {
-        return { id, 0.0f, 10.0f,
+        return { id, 0.0f, 10.0f, true,
                  [] (const Patch& patch) noexcept { return static_cast<float> (patch.*field); },
                  [] (Patch& patch, float value) noexcept { patch.*field = static_cast<double> (value); } };
     }
@@ -20,7 +20,7 @@ namespace
     template <bool Patch::* field>
     constexpr PanelParameter button (const char* id) noexcept
     {
-        return { id, 0.0f, 1.0f,
+        return { id, 0.0f, 1.0f, false,
                  [] (const Patch& patch) noexcept { return patch.*field ? 1.0f : 0.0f; },
                  [] (Patch& patch, float value) noexcept { patch.*field = value >= 0.5f; } };
     }
@@ -30,7 +30,7 @@ namespace
     template <auto field>
     constexpr PanelParameter positions (const char* id, int count) noexcept
     {
-        return { id, 0.0f, static_cast<float> (count - 1),
+        return { id, 0.0f, static_cast<float> (count - 1), false,
                  [] (const Patch& patch) noexcept { return static_cast<float> (static_cast<int> (patch.*field)); },
                  [] (Patch& patch, float value) noexcept
                  {

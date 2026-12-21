@@ -99,6 +99,13 @@ public:
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void render (juce::AudioBuffer<float>&, int start, int count) noexcept;
+
+    /** Takes the panel for the block that starts, and says whether a slider
+        travels during it. */
+    bool readTravel() noexcept;
+
+    /** The panel this far into the block, 0 to 1. */
+    junomos::Patch travellingPatch (float progress) const noexcept;
     void rememberPreset (const juce::String& name, bool factory);
     junomos::Performance readPerformance() const noexcept;
     junomos::SongClock readSongClock() const;
@@ -107,6 +114,18 @@ private:
 
     /** The parameters' values, in the order of panelParameters(). */
     std::vector<const std::atomic<float>*> panelValues;
+
+    /** A slider's way through the block being rendered. A host's automation
+        only leaves its last value of each block, so the values between that
+        one and the one before are drawn as a straight line. */
+    struct Travel
+    {
+        float from = 0.0f;
+        float to = 0.0f;
+    };
+
+    /** In the order of panelParameters(). */
+    std::vector<Travel> travels;
 
     /** HOLD, then the arpeggio's six parameters. */
     std::array<const std::atomic<float>*, 8> playingValues {};

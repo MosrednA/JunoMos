@@ -134,9 +134,9 @@ const Preset* PresetLibrary::find (const juce::String& name, bool factory) const
     return nullptr;
 }
 
-juce::File PresetLibrary::fileFor (const juce::String& name) const
+juce::File PresetLibrary::unusedFileFor (const juce::String& name) const
 {
-    return userFolder.getChildFile (juce::File::createLegalFileName (name) + fileExtension);
+    return userFolder.getNonexistentChildFile (juce::File::createLegalFileName (name), fileExtension);
 }
 
 juce::Result PresetLibrary::write (const juce::File& file, const juce::String& name, junomos::TagSet tags,
@@ -170,11 +170,15 @@ juce::Result PresetLibrary::save (const juce::String& name, junomos::TagSet tags
     if (find (trimmed, true) != nullptr)
         return juce::Result::fail ("A factory preset is already called that.");
 
-    // One that differs only in capitals is the same preset: keep one file.
-    if (const auto* existing = find (trimmed, false); existing != nullptr && existing->file != fileFor (trimmed))
-        existing->file.deleteFile();
+    // Another instance may have saved something under this name.
+    refresh();
 
-    const auto result = write (fileFor (trimmed), trimmed, tags, patch);
+    // One that differs only in capitals is the same preset and keeps its
+    // file. Any other name gets a file of its own: "Bass/1" and "Bass1" are
+    // the same as file names.
+    const auto* existing = find (trimmed, false);
+    const auto file = existing != nullptr ? existing->file : unusedFileFor (trimmed);
+    const auto result = write (file, trimmed, tags, patch);
     refresh();
     return result;
 }
@@ -186,6 +190,7 @@ juce::Result PresetLibrary::update (const Preset& preset, const juce::String& na
 
     // `preset` may be one of ours, and is gone after the folder is read again.
     const auto oldFile = preset.file;
+    const auto oldName = preset.name;
     const auto patch = preset.patch;
     const auto trimmed = name.trim();
 
@@ -195,10 +200,12 @@ juce::Result PresetLibrary::update (const Preset& preset, const juce::String& na
     if (find (trimmed, true) != nullptr)
         return juce::Result::fail ("A factory preset is already called that.");
 
+    refresh();
+
     if (const auto* other = find (trimmed, false); other != nullptr && other->file != oldFile)
         return juce::Result::fail ("Another preset is already called that.");
 
-    const auto newFile = fileFor (trimmed);
+    const auto newFile = trimmed.equalsIgnoreCase (oldName) ? oldFile : unusedFileFor (trimmed);
     const auto result = write (newFile, trimmed, tags, patch);
 
     if (result.wasOk() && newFile != oldFile)

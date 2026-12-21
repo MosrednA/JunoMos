@@ -168,6 +168,11 @@ them up to date; nothing here was tuned by ear yet.
   not for Harpsichord, the organs and Arp Pluck, whose arpeggio would follow the last key);
   aftertouch on a few brass sounds, leads and Warm Pad; DRIFT 2 to 4 on the warm pads and the
   strings. A key struck as hard as possible plays as it did before the velocity was added.
+- **DRIFT on twenty more** (2026-12-21, picked by the user from a list of options, not yet
+  judged by ear): 2.5 on the pads and brass that had none, 1.5 on keys and plucked strings.
+  2.5 moves a channel's cutoff by up to 0.04 octave either way; the recordings of the
+  instrument allow about 0.05 between channels. `renders/video/drift/index.html` (made by `make.py` beside it) plays nine
+  of them without, as built, and with twice as much.
 - **Sixteen built on the extras**, at the end of the list: Unison Lead, Wide Stack, Unison
   Bass and Detuned Brass (UNISON); Glide Lead and Theremin (MONO with a long glide); Slide
   Bass, Talking Bass and Growl Bass (MONO with velocity, ENV 2 or DRIVE at 10); Plucked Pad and
@@ -176,9 +181,26 @@ them up to date; nothing here was tuned by ear yet.
   Tide (LFO at 1, a wave in 9 s, DRIFT 5) and Worn Strings (DRIFT 8, the chorus's hiss at the
   instrument's level, DEPTH 7). They also use the ends of the sliders that the older ones did
   not: releases of 8 and more, the slow LFO.
-- **Level.** One voice, or six on one key, never adds up to a chord, so the MONO and UNISON
-  presets have VCA LEVEL at 8.5 to 9.5 where the others have 7.4: up to 4 dB more. On renders
-  of one note their peaks stay more than 15 dB under full scale.
+- **Twelve on LFO 2 and ENV 2** (2026-12-21), after the instrument's 56 so that no number
+  moves. On the song's tempo: Gated Pad, Dotted Pulse, Four Bar Sweep, Panned Keys, Random
+  Sixteenths, Triplet Wobble, Pumping Bass, Spinning Organ (LFO RATE, two bars up and down)
+  and Resonant Tide. On ENV 2: Late Brass (the filter opens after the note), Struck Strings
+  (it closes under a held level) and Cloud Bank (long tails, for 12 VOICES; a preset cannot
+  set VOICES itself).
+- **Level** (2026-12-21). VCA LEVEL was set from a measurement: a chord of four (one key for
+  MONO and UNISON) at velocity 0.79, K-weighted, the loudest 125 ms, which is fairer to
+  plucks than the usual 400 ms. The aim is -22 dB; the instrument's own patches have their
+  median at -24.5 and were left alone. Init Saw, the default panel, was left alone too.
+
+  | | Before: quietest, median, loudest | After |
+  | --- | --- | --- |
+  | POLY, our 80 | -36.0, -22.6, -15.9 dB | -30.9, -22.0, -21.8 dB |
+  | MONO and UNISON, our 80 | -40.5, -30.0, -22.4 dB | -37.1, -29.0, -21.9 dB |
+
+  Pads went down by up to 6 dB. Plucks and most basses stand at LEVEL 10 and are still
+  quieter: one voice through a low filter has no more to give. Rubber Bass, Acid Bass and
+  Pluck Bass, the quietest, got DRIVE 7.5 as well, about 2.5 dB. The highest peak of a chord
+  of four at full velocity is -9.9 dBFS.
 - **Not in the 56 patches of the instrument's memory** (the tag JUNO-60): they use no extra,
   and a test holds them to it.
 - **Tags.** Mono, Unison and Velocity say what a preset asks of the hands; a test holds every
@@ -187,8 +209,6 @@ them up to date; nothing here was tuned by ear yet.
 - **Checked by measurement:** velocity 1.0, 0.5, 0.2 on Touch Piano gives 0, -4.5, -9.3 dB
   and a centre of gravity of 990, 700, 490 Hz; Tide's cutoff goes round in about 9 s; Slow
   Opener's filter is open after 3 s; Worn Strings leaves -94 dB of hiss after the release.
-
-- **LFO 2 is in none of them yet** (2026-12-21).
 
 ## Where the ideas came from
 

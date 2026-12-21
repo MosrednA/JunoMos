@@ -26,7 +26,7 @@ the permanent ids below. `README.md` is the front page for whoever finds the rep
 | Path | What |
 | --- | --- |
 | `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `lfo.h` LFO and its delay, `lfo2.h` the second LFO (an extra), `output.h` HPF and level VCA, `chorus.*`, `engine.*` six voices, key assignment, hold and the wiring, `arpeggio.h` the arpeggiator, `decimator.*`, `patch.h` the panel and what the hands set while playing, `panel_laws.h` what the sliders do along their travel where that was measured on an instrument (`SliderLaw` in `math.h` joins the five measured places), `measure.h` scope and counter for tests. |
-| `dsp/include/junomos/presets.h`, `dsp/src/presets.cpp` | Eighty of our own settings, then the 56 original JUNO-60 patches. Preserve the transcription. Straight sliders, LFO RATE and RELEASE come from the cassette. ATTACK, DECAY, LFO DELAY and switches follow the chart. |
+| `dsp/include/junomos/presets.h`, `dsp/src/presets.cpp` | Eighty of our own settings, the 56 original JUNO-60 patches (81 to 136), then twelve more of our own. New ones go at the end: the benchmark tools count on the numbers. Preserve the transcription. Straight sliders, LFO RATE and RELEASE come from the cassette. ATTACK, DECAY, LFO DELAY and switches follow the chart. |
 | `dsp/tests` | Catch2 tests, many of them the service procedure's own checks. |
 | `dsp/tools/render.cpp` | Offline render to WAV. `--preset N` starts from a factory preset. |
 | `dsp/tools/calibrate.cpp` | Prints what the service procedure would read from the filter. |
@@ -35,6 +35,7 @@ the permanent ids below. `README.md` is the front page for whoever finds the rep
 | `tools/factory_benchmark.py`, `tools/factory_player.html`, `tools/refine_scores.py` | Local SynthMania A/B benchmark of the 56 originals. Reuse frozen [v3 scores](docs/factory-benchmark.md#frozen-scores-v3) in `renders/video/*.score`. Reselecting them or using `--transcribe` changes the benchmark. Keep media and results local. |
 | `tools/cassette_benchmark.py` | [Group 1 cassette and CV experiments](docs/factory-benchmark.md#cassette-and-control-voltages) on the 47 ranked scores, from before the filter was moved (2026-12-21). The current thresholds are hypotheses. |
 | `plugin` | Processor (parameters, MIDI, state, presets), the panel (`Panel.*`, laid out once at 1228 x 777) and the window that shows it larger or smaller (`Editor.*`; `WindowScale.*` remembers the size per computer); the panel's controls are in `plugin/ui`. `PanelParameters.*` is the one table that says where each parameter sits in a patch; `PresetLibrary.*` reads and writes the user's presets (`Documents/JunoMos/Presets/*.junomospreset`). |
+| `plugin/tests/plugin_tests.cpp` | Catch2 tests of the shell (`junomos_plugin_tests`): preset files and automated sliders. |
 | `site` | The download page for friends, https://mosredna.eu/scratch/junomos/ (unlisted, no login): `index.html` (with the tags for link previews), the icon, the brushed metal (`grain.webp`: white noise smoothed along each line; an SVG turbulence filter leaves upright bands), the install note that goes into the zip, and `build.ps1`. It looks like the panel: its colours, frames and logo come from `plugin/ui/Style.h` and `Logo.cpp`. |
 | `docs/filter.md` | How the filter was read from the notes, modelled and trimmed, and what is still a guess. |
 | `docs/chorus-and-lfo.md` | The same for the HPF, level VCA, chorus, LFO and bender. |
@@ -55,6 +56,8 @@ cmake -S . -B build-dsp -A x64 -DJUNOMOS_BUILD_PLUGIN=OFF -DFETCHCONTENT_SOURCE_
 cmake --build build-dsp --config Release -- -m '-v:m'
 build-dsp\dsp\Release\junomos_dsp_tests.exe
 ```
+
+The tests take a minute; `--shard-count 6 --shard-index 0` to `5`, side by side, about 40 s.
 
 Everything, a few minutes the first time:
 
@@ -130,7 +133,7 @@ Codex was right, Gemini was not).
 
 Done: DSP core with the filter, DCO, envelope, VCA, six voices with cyclic key assignment,
 oversampling; HPF, level VCA and chorus; LFO with delay, PWM modes and bender; tests; render and
-calibration tools; the plugin with its panel; 136 factory presets with tags (eighty of our own and the 56
+calibration tools; the plugin with its panel; 148 factory presets with tags (92 of our own and the 56
 patches of the instrument's own memory), user presets
 and a browser for them; a "?" in every section that explains its controls on rollover; a
 panel in the look the user brought as a picture (2026-12-21, `docs/panel.md`); a
@@ -139,7 +142,7 @@ window that is dragged by its corner from 0.7 to 2 times the panel's size and re
 and the arpeggio, which can follow the host's tempo; the extras
 in the bottom row, where the on-screen keyboard was until the user had it taken out (VOICE:
 mono, unison, up to twelve voices, legato, portamento, drift; TOUCH: velocity and aftertouch;
-LFO 2 with the song's tempo and one target from a list (2026-12-21, no factory preset uses it yet); VCF: drive and ENV 2,
+LFO 2 with the song's tempo and one target from a list (2026-12-21); VCF: drive and ENV 2,
 an envelope of the filter's own; CHORUS: depth and hiss). The chorus is fitted to recordings
 of an instrument (rates, delays per line, level and tone of the delayed copy, hiss) and its
 delay lines clip when driven hard. The sliders' courses follow recordings of the same
@@ -149,7 +152,9 @@ the low end); the factory presets
 were rewritten for it, and what friends saved before is not converted (see the gotcha below).
 The first 64 factory presets were given the extras where they fit and sixteen were added that
 are built on them (2026-12-21, `docs/extras.md`); the tags Mono, Unison and Velocity find
-them. The 56 patches of the instrument's memory were added the same day; recordings of them
+them. Later that day our presets were brought to one loudness, twenty more got DRIFT and
+twelve were added on LFO 2 and ENV 2 (`docs/extras.md`, "In the factory presets"); the user
+has yet to judge the DRIFT by ear in `renders/video/drift/index.html`. The 56 patches of the instrument's memory were added the same day; recordings of them
 (synthmania.com) are what the LFO's depth sliders were checked against. The user has
 started comparing the originals in the local player. See the [factory sound handover](docs/factory-handover.md)
 for the attack correction and the first listening pages. From that comparison the filter was
@@ -261,8 +266,9 @@ No delay or reverb: the user has other plugins for those.
   byte, not a taste; do not round it. They are quieter than our own presets
   and use no extras; that is the point of them. Some play the filter alone (72, 74, 78): a
   test or render must let the filters ring for half a second before the first key.
-- A MONO or UNISON factory preset has VCA LEVEL around 9.5, not 7.4: one voice never adds up
-  to a chord. Switched to POLY by a player it is 4 dB hotter than the rest. A preset tagged
+- Our presets' VCA LEVEL comes from measured loudness (`docs/extras.md`, "Level"). Most MONO
+  and UNISON ones stand at 10: one voice never adds up to a chord. Switched to POLY by a
+  player they are hotter than the rest. A preset tagged
   Mono, Unison or Velocity must be that (`preset_tests.cpp`).
 - The LFO's depth sliders (DCO and VCF) do nothing under 1.24 and little in their lower
   half, as on the instrument: vibrato sits at 1.5 to 2, and 5 is already a semitone each way.
@@ -273,6 +279,10 @@ No delay or reverb: the user has other plugins for those.
 - CHORUS with I and II both in is a fast, shallow wobble (9.6 Hz, about 21 cents, nearly
   mono), not the wide slow sweep of I or II. That is the schematic, not a bug; the user heard
   it on Warm Pad, saw the measurement and chose to keep it (2026-12-20).
+- JUCE hands over only the last value a host automates in each block, so the processor draws a
+  straight line from the value before (`JunoMosProcessor::readTravel`, set again every 32
+  samples). A slider that moves more than 1 in one block is taken for a step and jumps.
+  The engine itself stays the same for every block size.
 - The host sees one program. Presets are the plugin's own, loaded on the message thread; a
   host program change can arrive on the audio thread, which is why they are not programs.
 - A new parameter of the sound needs a line in `createLayout` and one in `PanelParameters.cpp`,

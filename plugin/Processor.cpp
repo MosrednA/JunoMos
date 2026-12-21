@@ -10,6 +10,13 @@ namespace
     constexpr auto presetNameProperty = "presetName";
     constexpr auto presetFactoryProperty = "presetFactory";
 
+    /** How often a slider that travels is set again, in samples: shorter
+        than the 5 ms the engine takes to follow it. */
+    constexpr int travelStep = 32;
+
+    /** The most a slider travels in a block, in its own units of 0 to 10. */
+    constexpr float longestTravel = 1.0f;
+
     std::unique_ptr<juce::RangedAudioParameter> slider (const char* parameterId, const char* name, float defaultValue)
     {
         return std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { parameterId, 1 }, name,
@@ -126,6 +133,8 @@ JunoMosProcessor::JunoMosProcessor()
     for (const auto& parameter : panelParameters())
         panelValues.push_back (state.getRawParameterValue (parameter.id));
 
+    travels.resize (panelValues.size());
+
     playingValues = { state.getRawParameterValue (id::hold), state.getRawParameterValue (id::arpOn),
                       state.getRawParameterValue (id::arpMode), state.getRawParameterValue (id::arpRange),
                       state.getRawParameterValue (id::arpRate), state.getRawParameterValue (id::arpClock),
@@ -143,7 +152,8 @@ bool JunoMosProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 void JunoMosProcessor::prepareToPlay (double sampleRate, int)
 {
     engine.prepare (sampleRate);
-    engine.setPatch (readPatch());
+    readTravel();
+    engine.setPatch (travellingPatch (1.0f));
     engine.setPerformance (readPerformance());
     setLatencySamples (engine.latency());
     pitchWheel.store (0.0f);
@@ -162,6 +172,39 @@ junomos::Patch JunoMosProcessor::readPatch() const noexcept
 
     for (size_t i = 0; i < parameters.size(); ++i)
         parameters[i].set (patch, panelValues[i]->load (std::memory_order_relaxed));
+
+    return patch;
+}
+
+bool JunoMosProcessor::readTravel() noexcept
+{
+    const auto parameters = panelParameters();
+    bool travelling = false;
+
+    for (size_t i = 0; i < parameters.size(); ++i)
+    {
+        auto& travel = travels[i];
+        travel.from = travel.to;
+        travel.to = panelValues[i]->load (std::memory_order_relaxed);
+
+        // More than this in one block is a step, such as another preset or a
+        // sequence of steps in the song: it has to be there for the first note.
+        if (! parameters[i].slides || std::abs (travel.to - travel.from) > longestTravel)
+            travel.from = travel.to;
+
+        travelling = travelling || ! juce::exactlyEqual (travel.from, travel.to);
+    }
+
+    return travelling;
+}
+
+junomos::Patch JunoMosProcessor::travellingPatch (float progress) const noexcept
+{
+    junomos::Patch patch;
+    const auto parameters = panelParameters();
+
+    for (size_t i = 0; i < parameters.size(); ++i)
+        parameters[i].set (patch, std::lerp (travels[i].from, travels[i].to, progress));
 
     return patch;
 }
@@ -286,7 +329,12 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     juce::ScopedNoDenormals noDenormals;
 
     const int numSamples = buffer.getNumSamples();
-    engine.setPatch (readPatch());
+    const bool travelling = readTravel();
+
+    // A block without sound, or one in which nothing moves, has only the end.
+    if (! travelling || numSamples == 0)
+        engine.setPatch (travellingPatch (1.0f));
+
     engine.setPerformance (readPerformance());
     engine.setSongClock (readSongClock());
 
@@ -298,13 +346,29 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
     int position = 0;
 
+    // Up to a place in the block, with the sliders where they are by then.
+    const auto renderUntil = [&] (int end)
+    {
+        while (position < end)
+        {
+            int next = end;
+
+            if (travelling)
+            {
+                next = juce::jmin (end, (position / travelStep + 1) * travelStep);
+                engine.setPatch (travellingPatch (static_cast<float> (next) / static_cast<float> (numSamples)));
+            }
+
+            render (buffer, position, next - position);
+            position = next;
+        }
+    };
+
     // The block is rendered in stretches between the events, so each one
     // reaches the engine at its own sample.
     for (const auto metadata : midi)
     {
-        const int at = juce::jlimit (position, numSamples, metadata.samplePosition);
-        render (buffer, position, at - position);
-        position = at;
+        renderUntil (juce::jmin (metadata.samplePosition, numSamples));
 
         const auto message = metadata.getMessage();
 
@@ -360,7 +424,7 @@ void JunoMosProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         }
     }
 
-    render (buffer, position, numSamples - position);
+    renderUntil (numSamples);
 
     for (int channel = 2; channel < buffer.getNumChannels(); ++channel)
         buffer.clear (channel, 0, numSamples);

@@ -62,7 +62,8 @@ public:
     juce::Result remove (const Preset& preset);
 
 private:
-    juce::File fileFor (const juce::String& name) const;
+    /** A file named after the preset that no other preset is kept in. */
+    juce::File unusedFileFor (const juce::String& name) const;
     juce::Result write (const juce::File& file, const juce::String& name, junomos::TagSet tags,
                         const junomos::Patch& patch) const;
 

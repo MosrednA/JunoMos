@@ -154,6 +154,10 @@ HOLD, the arpeggio and the bender stay at hand while trying presets. From left t
   EDIT and DELETE are switched off and a line says to use SAVE AS. What the library refuses is
   shown in red in its own words.
 
+Each preset is a file named after it, without the characters a file name cannot have. Two names
+that come down to the same file name ("Bass/1" and "Bass1") get a file each, the second with a
+number; a name that differs only in capitals is the same preset.
+
 Escape, CLOSE in the band and a second click on the display close it; Escape leaves a question
 first. While a name or a question is open the list and the filter are dimmed and do nothing: a
 click there would load another preset over the panel that is being saved.

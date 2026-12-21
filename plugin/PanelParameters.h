@@ -85,6 +85,11 @@ struct PanelParameter
     const char* id;
     float minimum;
     float maximum;
+
+    /** True for a slider, which has every position in between; false for a
+        button or a switch. */
+    bool slides;
+
     float (*get) (const junomos::Patch&) noexcept;
     void (*set) (junomos::Patch&, float) noexcept;
 };

@@ -41,9 +41,9 @@ were measured on recordings of an instrument
   **hiss** (all doing nothing until you turn them up), and vibrato on the modulation wheel, which the
   panel shows as it turns
   ([docs/extras.md](docs/extras.md)).
-- **Eighty factory presets** with tags, and your own presets: save, rename, delete, filter by
+- **Ninety-two factory presets** of our own with tags, and your own presets: save, rename, delete, filter by
   tag. They are stored in `Documents/JunoMos/Presets`. Many use the extras (mono basses and
-  leads, keys that answer to velocity); the tags Mono, Unison and Velocity find those.
+  leads, keys that answer to velocity, pads and basses that move with the song's tempo); the tags Mono, Unison and Velocity find those.
 - **The 56 patches of the JUNO-60's own memory**, set as its factory cassette and its patch
   chart set them, under the tag JUNO-60
   ([where they come from](docs/against-the-instrument.md)).

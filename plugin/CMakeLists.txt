@@ -95,6 +95,18 @@ target_compile_definitions(JunoMos_snapshot
     PRIVATE $<TARGET_PROPERTY:JunoMos,COMPILE_DEFINITIONS>)
 target_compile_features(JunoMos_snapshot PRIVATE cxx_std_20)
 
+# The parts of the shell that a host or a folder of files would show.
+if (BUILD_TESTING)
+    add_executable(junomos_plugin_tests tests/plugin_tests.cpp)
+    target_link_libraries(junomos_plugin_tests PRIVATE JunoMos junomos_dsp Catch2::Catch2)
+    target_include_directories(junomos_plugin_tests
+        PRIVATE $<TARGET_PROPERTY:JunoMos,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(junomos_plugin_tests
+        PRIVATE $<TARGET_PROPERTY:JunoMos,COMPILE_DEFINITIONS>)
+    target_compile_features(junomos_plugin_tests PRIVATE cxx_std_20)
+    add_test(NAME junomos_plugin_tests COMMAND junomos_plugin_tests)
+endif()
+
 # The preset reader, through the tool that loads a preset by name: a file from
 # a later build, with controls and a tag this build does not know, is listed;
 # one whose value for a known control is not a number is not.
