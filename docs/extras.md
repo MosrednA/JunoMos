@@ -168,11 +168,12 @@ them up to date; nothing here was tuned by ear yet.
   not for Harpsichord, the organs and Arp Pluck, whose arpeggio would follow the last key);
   aftertouch on a few brass sounds, leads and Warm Pad; DRIFT 2 to 4 on the warm pads and the
   strings. A key struck as hard as possible plays as it did before the velocity was added.
-- **DRIFT on twenty more** (2026-12-21; offered none, this and twice as much, the user
-  chose this: "B houden"): 2.5 on the pads and brass that had none, 1.5 on keys and plucked strings.
-  2.5 moves a channel's cutoff by up to 0.04 octave either way; the recordings of the
-  instrument allow about 0.05 between channels. `renders/video/drift/index.html` (made by `make.py` beside it) plays nine
-  of them without, as built, and with twice as much.
+- **DRIFT on twenty more** (2026-12-21): 5 on the pads and brass that had none, 3 on keys and
+  plucked strings. The user heard none, half of this and this, and after first keeping the
+  half chose this one ("doe die dubbel drift maar"). 5 moves a channel's cutoff by up to 0.08
+  octave either way, more than the 0.05 between channels that the recordings of the
+  instrument allow: a choice of taste. `renders/video/drift/index.html` (made by `make.py` beside it) plays nine
+  of them without, with half of it, and as built (C).
 - **Sixteen built on the extras**, at the end of the list: Unison Lead, Wide Stack, Unison
   Bass and Detuned Brass (UNISON); Glide Lead and Theremin (MONO with a long glide); Slide
   Bass, Talking Bass and Growl Bass (MONO with velocity, ENV 2 or DRIVE at 10); Plucked Pad and

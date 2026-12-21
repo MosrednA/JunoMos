@@ -74,21 +74,21 @@ namespace
                   .vcfFreq = 2.79, .vcfRes = 6.8, .vcfEnv = 5.97, .vcfKybd = 3.22,
                   .vcaLevel = 5.4,
                   .attack = 8.4, .decay = 6.95, .sustain = 3.5, .release = 5.11, .chorusI = true,
-                  .drift = 2.5 } },
+                  .drift = 5.0 } },
 
         { "Glass Voices", { pad, bright },
           Patch { .lfoRate = 6.0, .lfoDelay = 6.2, .dcoLfo = 1.62, .pwm = 7.7, .pulse = true, .saw = false, .hpf = 2,
                   .vcfFreq = 5.84, .vcfRes = 5.3, .vcfEnv = 1.96, .vcfKybd = 6.78,
                   .vcaLevel = 9.2,
                   .attack = 4.3, .decay = 3.68, .sustain = 8.0, .release = 4.11, .chorusII = true,
-                  .drift = 2.5 } },
+                  .drift = 5.0 } },
 
         { "Brass", { brass, bright, velocity },
           Patch { .vcfFreq = 3.74, .vcfRes = 2.7, .vcfEnv = 4.68, .vcfKybd = 5.45,
                   .vcaLevel = 8.3,
                   .attack = 3.0, .decay = 3.78, .sustain = 6.0, .release = 1.94, .chorusI = true,
                   .velocityVcf = 4.0, .aftertouchVcf = 3.0,
-                  .drift = 2.5 } },
+                  .drift = 5.0 } },
 
         { "Vibrato Lead", { lead, bright, mono },
           Patch { .lfoRate = 6.1, .lfoDelay = 6.2, .dcoLfo = 1.97, .pwm = 3.2, .pulse = true,
@@ -103,7 +103,7 @@ namespace
                   .vcaLevel = 7.4,
                   .attack = 0.3, .decay = 4.78, .sustain = 2.0, .release = 3.21, .chorusI = true,
                   .velocityVca = 4.0, .velocityVcf = 4.0,
-                  .drift = 1.5 } },
+                  .drift = 3.0 } },
 
         { "Organ", { organ, keys },
           Patch { .pulse = true, .saw = false, .sub = 7.0, .hpf = 1,
@@ -159,7 +159,7 @@ namespace
                   .vcfFreq = 6.64, .vcfRes = 4.2, .vcfEnv = 2.33, .vcfKybd = 5.89,
                   .vcaLevel = 6.4,
                   .attack = 5.6, .decay = 4.58, .sustain = 9.0, .release = 5.11, .chorusII = true,
-                  .drift = 2.5 } },
+                  .drift = 5.0 } },
 
         { "Choir Pad", { pad, warm },
           Patch { .lfoRate = 4.3, .pwm = 7.3, .pwmMode = PwmMode::lfo, .pulse = true, .saw = false, .hpf = 1,
@@ -173,7 +173,7 @@ namespace
                   .vcfFreq = 6.84, .vcfRes = 6.4, .vcfEnv = 0.0, .vcfLfo = 2.59, .vcfKybd = 7.68,
                   .vcaLevel = 9.0,
                   .attack = 8.0, .decay = 2.68, .sustain = 10.0, .release = 6.95, .chorusII = true,
-                  .drift = 2.5 } },
+                  .drift = 5.0 } },
 
         { "Twilight Swell", { pad, moving },
           Patch { .sub = 1.7,
@@ -187,7 +187,7 @@ namespace
                   .vcfFreq = 6.94, .vcfRes = 4.2, .vcfPolarity = EnvelopePolarity::inverted, .vcfEnv = 4.68, .vcfKybd = 4.11,
                   .vcaLevel = 4.3,
                   .attack = 6.4, .decay = 6.32, .sustain = 4.0, .release = 4.6, .chorusII = true,
-                  .drift = 2.5 } },
+                  .drift = 5.0 } },
 
         { "Ensemble Pad", { pad, strings, warm },
           Patch { .lfoRate = 4.4, .pwm = 5.6, .pwmMode = PwmMode::lfo, .pulse = true, .sub = 1.7,
@@ -230,7 +230,7 @@ namespace
                   .vcaLevel = 10.0,
                   .attack = 0.3, .decay = 2.68, .sustain = 0.0, .release = 2.52, .chorusI = true,
                   .velocityVca = 4.0, .velocityVcf = 3.0,
-                  .drift = 1.5 } },
+                  .drift = 3.0 } },
 
         { "Eighties Strings", { strings, bright, moving },
           Patch { .lfoRate = 4.6, .pwm = 6.4, .pwmMode = PwmMode::lfo, .pulse = true, .hpf = 1,
@@ -245,14 +245,14 @@ namespace
                   .vcaLevel = 8.0,
                   .attack = 3.7, .decay = 4.08, .sustain = 6.5, .release = 2.4, .chorusI = true,
                   .velocityVca = 3.0, .velocityVcf = 3.0,
-                  .drift = 2.5 } },
+                  .drift = 5.0 } },
 
         { "Stab Brass", { brass, bright, velocity },
           Patch { .vcfFreq = 4.24, .vcfRes = 3.0, .vcfEnv = 5.17, .vcfKybd = 5.89,
                   .vcaLevel = 10.0,
                   .attack = 1.4, .decay = 3.18, .sustain = 4.5, .release = 1.72, .chorusI = true,
                   .velocityVca = 3.0, .velocityVcf = 5.0,
-                  .drift = 2.5 } },
+                  .drift = 5.0 } },
 
         { "Horn Section", { brass, warm, velocity },
           Patch { .lfoRate = 6.0, .lfoDelay = 4.7, .dcoLfo = 1.49, .pwm = 3.2, .pulse = true,
@@ -267,7 +267,7 @@ namespace
                   .vcaLevel = 8.6,
                   .attack = 2.7, .decay = 4.08, .sustain = 5.0, .release = 2.06, .chorusII = true,
                   .velocityVcf = 4.0,
-                  .drift = 2.5 } },
+                  .drift = 5.0 } },
 
         // Keys.
         { "Electric Piano", { keys, warm, velocity },
@@ -276,7 +276,7 @@ namespace
                   .vcaLevel = 8.2,
                   .attack = 0.0, .decay = 5.06, .sustain = 0.0, .release = 3.71, .chorusI = true,
                   .velocityVca = 5.0, .velocityVcf = 6.0,
-                  .drift = 1.5 } },
+                  .drift = 3.0 } },
 
         { "Clav", { keys, pluck, bright, velocity },
           Patch { .pwm = 7.3, .pulse = true, .saw = false, .hpf = 1,
@@ -284,14 +284,14 @@ namespace
                   .vcaLevel = 10.0,
                   .attack = 0.0, .decay = 2.68, .sustain = 0.0, .release = 1.72,
                   .velocityVca = 4.0, .velocityVcf = 5.0,
-                  .drift = 1.5 } },
+                  .drift = 3.0 } },
 
         { "Harpsichord", { keys, bright },
           Patch { .pwm = 6.4, .pulse = true, .hpf = 2,
                   .vcfFreq = 5.14, .vcfRes = 3.4, .vcfEnv = 3.78, .vcfKybd = 7.68,
                   .vcaLevel = 10.0,
                   .attack = 0.0, .decay = 3.18, .sustain = 0.0, .release = 2.72, .chorusII = true,
-                  .drift = 1.5 } },
+                  .drift = 3.0 } },
 
         { "Vibraphone", { keys, pluck, warm, velocity },
           Patch { .pulse = true, .saw = false,
@@ -299,7 +299,7 @@ namespace
                   .vcaLevel = 7.2,
                   .attack = 0.0, .decay = 4.58, .sustain = 0.0, .release = 4.4, .chorusI = true, .chorusII = true,
                   .velocityVca = 5.0, .velocityVcf = 3.0,
-                  .drift = 1.5 } },
+                  .drift = 3.0 } },
 
         { "Music Box", { keys, pluck, bright, velocity },
           Patch { .range = Range::fourFoot, .pulse = true, .saw = false, .hpf = 2,
@@ -307,7 +307,7 @@ namespace
                   .vcaLevel = 10.0,
                   .attack = 0.0, .decay = 4.08, .sustain = 0.0, .release = 4.11, .chorusII = true,
                   .velocityVca = 3.0, .velocityVcf = 2.0,
-                  .drift = 1.5 } },
+                  .drift = 3.0 } },
 
         { "Funky Keys", { keys, bright, velocity },
           Patch { .pwm = 5.6, .pulse = true,
@@ -315,7 +315,7 @@ namespace
                   .vcaLevel = 9.7,
                   .attack = 0.0, .decay = 2.88, .sustain = 1.5, .release = 1.72, .chorusI = true,
                   .velocityVca = 3.0, .velocityVcf = 6.0,
-                  .drift = 1.5 } },
+                  .drift = 3.0 } },
 
         // Plucks.
         { "Arp Pluck", { pluck, bright },
@@ -337,7 +337,7 @@ namespace
                   .vcaLevel = 10.0,
                   .attack = 0.0, .decay = 3.08, .sustain = 0.0, .release = 3.11,
                   .velocityVca = 4.0, .velocityVcf = 3.0,
-                  .drift = 1.5 } },
+                  .drift = 3.0 } },
 
         { "Squelch Pluck", { pluck, moving, velocity },
           Patch { .vcfFreq = 3.3, .vcfRes = 7.5, .vcfEnv = 5.22, .vcfKybd = 5.89,
@@ -584,7 +584,7 @@ namespace
                   .vcaLevel = 8.3,
                   .attack = 0.0, .decay = 5.42, .sustain = 0.0, .release = 4.01, .chorusI = true,
                   .velocityVca = 7.0, .velocityVcf = 8.0,
-                  .drift = 1.5 } },
+                  .drift = 3.0 } },
 
         { "Glass Bells", { keys, pluck, bright, velocity },
           Patch { .range = Range::fourFoot, .pwm = 6.0, .pulse = true, .saw = false, .hpf = 2,
@@ -592,7 +592,7 @@ namespace
                   .vcaLevel = 10.0,
                   .attack = 0.0, .decay = 7.74, .sustain = 0.0, .release = 8.22, .chorusII = true,
                   .velocityVca = 5.0, .velocityVcf = 3.0, .drive = 2.0,
-                  .drift = 1.5 } },
+                  .drift = 3.0 } },
 
         { "Overdrive Organ", { organ, bright },
           Patch { .pulse = true, .saw = false, .sub = 7.0, .hpf = 1,
