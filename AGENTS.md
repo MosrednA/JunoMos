@@ -1,7 +1,7 @@
 # JunoMos
 
-A software synthesiser inspired by the Roland JUNO-60, built from its Service Notes: six voices,
-one DCO with sawtooth, pulse, sub oscillator and noise, a four-pole filter, one envelope. The aim
+A software synthesiser inspired by the Roland JUNO-60, built from its Service Notes: six voices
+(up to twelve as an extra), one DCO with sawtooth, pulse, sub oscillator and noise, a four-pole filter, one envelope. The aim
 is to come close in sound and to keep the panel as simple as the original; modern extras come
 later and stay off the main panel.
 

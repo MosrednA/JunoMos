@@ -499,7 +499,7 @@ void JunoMosPanel::paint (juce::Graphics& g)
 
     g.setColour (panel::colour::letteringSoft);
     g.setFont (panel::lettering (11.5f).withExtraKerningFactor (0.16f));
-    g.drawText ("SIX-VOICE POLYPHONIC SYNTHESIZER", title, juce::Justification::centredRight, false);
+    g.drawText ("POLYPHONIC SYNTHESIZER", title, juce::Justification::centredRight, false);
 
     for (const auto& section : sections)
         if (g.clipRegionIntersects (section.bounds))

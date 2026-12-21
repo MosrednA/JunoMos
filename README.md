@@ -1,6 +1,6 @@
 # JunoMos
 
-A six-voice software synthesiser modelled on the circuits of a 1982 polysynth, the Roland
+A polyphonic software synthesiser modelled on the circuits of a 1982 polysynth, the Roland
 JUNO-60, as read from its service notes: the divide-down oscillator, the four-pole filter, the
 chorus. VST3, AU (macOS) and Standalone.
 

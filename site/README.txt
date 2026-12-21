@@ -1,4 +1,4 @@
-JunoMos - a six-voice synthesiser, test version (Windows 64-bit, VST3)
+JunoMos - a polyphonic synthesiser, test version (Windows 64-bit, VST3)
 
 Install
 1. Close your DAW.

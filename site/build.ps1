@@ -27,7 +27,7 @@ Push-Location $PSScriptRoot
 & ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'color=c=0x1a1c1d:s=1200x630' -i (Join-Path $out 'panel.png') `
     -filter_complex ("[1:v]crop=iw:1064:0:0,scale=1112:-1[p];[0:v][p]overlay=44:150[a];" +
                      "[a]drawtext=fontfile=../plugin/fonts/Lexend-SemiBold.ttf:text='JunoMos':fontcolor=0xeceee9:fontsize=68:x=44:y=42," +
-                     "drawtext=fontfile=../plugin/fonts/Lexend-SemiBold.ttf:text='SIX-VOICE POLYPHONIC SYNTHESIZER':fontcolor=0xa3a5ad:fontsize=22:x=w-tw-44:y=76") `
+                     "drawtext=fontfile=../plugin/fonts/Lexend-SemiBold.ttf:text='POLYPHONIC SYNTHESIZER':fontcolor=0xa3a5ad:fontsize=22:x=w-tw-44:y=76") `
     -frames:v 1 -q:v 3 (Join-Path $out 'og.jpg')
 Pop-Location
 
