@@ -11,8 +11,9 @@ namespace junomos
 
 /** What a patch can be filed under: the kind of sound first, then how it
     comes across, then what it asks of the hands (one voice, all six on one
-    key, or keys that answer to how hard they are struck). A new tag goes at
-    the end: the order is the order of the chips in the browser. */
+    key, or keys that answer to how hard they are struck), and last whether
+    it is one of the 56 patches of the instrument's own memory. A new tag
+    goes at the end: the order is the order of the chips in the browser. */
 enum class Tag
 {
     pad,
@@ -29,10 +30,11 @@ enum class Tag
     moving,
     mono,
     unison,
-    velocity
+    velocity,
+    original
 };
 
-inline constexpr int tagCount = 15;
+inline constexpr int tagCount = 16;
 
 /** The tag as it is shown and as it is written in a preset file. */
 const char* tagName (Tag) noexcept;
@@ -66,9 +68,10 @@ private:
     std::uint32_t bits = 0;
 };
 
-/** A patch that comes with the instrument. These are our own settings of
-    the panel for the kinds of sound the instrument is known for; they are
-    not the patches of its factory memory. */
+/** A patch that comes with the plugin. Most are our own settings of the
+    panel for the kinds of sound the instrument is known for; the ones
+    tagged Tag::original are the 56 patches of the instrument's memory, as
+    its patch chart sets them. */
 struct FactoryPreset
 {
     const char* name;

@@ -177,13 +177,52 @@ starts with were rewritten to sound the same; what a friend saved before is not 
   (commit `9a4eafd`) should it ever be wanted again.
 - **Automation a host has drawn** for one of these sliders sounds different too.
 
+## The instrument's own patches (2026-12-21)
+
+The 56 patches of the JUNO-60's memory are factory presets 81 to 136, under their bank and
+number ("11 Strings 1" to "78 Synthesizer Drum") and the tag JUNO-60 (`dsp/src/presets.cpp`).
+
+- **Where the settings come from.** `patches/Juno60.csv` of junox
+  (https://github.com/pendragon-andyh/junox, GPL-3.0), by the same Andy Harman as the
+  recordings above. It reads like the patch chart of the Owner's Manual: every slider in halves
+  of a division. They are positions of sliders, which is what the laws above are for, so they
+  go onto the panel as they stand. Three things are written differently here: VCA LEVEL runs
+  from -5 to +5 on the chart and from 0 to 10 here (the chart's 0 is 5); the chart has a SUB
+  switch, here SUB at 0 is off; and the chart's "Violine" (41) and "PMW Chorus" (58) are
+  spelled Violin and PWM Chorus.
+- **Left alone.** No extras, no level evened out (a test holds them to it), and the bender
+  panel, which the instrument does not remember, stays as a new panel has it. A chord on them
+  reads -24 to -33 dB RMS where our own presets sit around -20, and none goes over full scale.
+- **The patches that play the filter alone** (72, 74 and 78 have no oscillator and no noise;
+  71, 73, 75 and 76 only noise) need their filters ringing. In a render or a test that strikes
+  a key in the same instant as it sets the patch, the first note of 72 is 17 dB down; half a
+  second later the voices ring, played or not.
+- **Recordings to compare with.** https://www.synthmania.com/juno-60.htm has a take of every
+  one of the 56 (another instrument than the one above; phrases played by hand, MP3). Twelve
+  were fetched to `renders/ref/synthmania` (not in git) and read for what a phrase can show:
+
+| Patch | DCO LFO | Instrument, each way | Model, each way |
+| --- | --- | --- | --- |
+| 41 Violin, notes of 1.2 to 2 s | 2 | 9 to 12 cents, at 6.3 Hz | 42 cents, at 5.5 Hz |
+| 46 Clarinet, notes of 1.6 s | 1.5 | 5 to 6 cents, at 5.2 Hz | 41 cents, at 3.3 Hz |
+| 64 Space Harp, no LFO delay | 2 | 12 cents, at 5.1 Hz | 50 cents, at 4.4 Hz |
+
+  Read with a pitch tracker over the last 60 % of each long note, the model's render of the
+  same patch and note length the same way. The vibrato of these patches is four to seven times
+  too deep in the model; see "Left as it is". The LFO of this second instrument also runs
+  faster at RATE 5 (5.2 Hz where the first reads 3.4) and about the same at 6; one instrument
+  each, and the chart is in halves, so RATE stays where it is.
+- **Not compared**: the tone and the envelopes of each patch against its take. The phrases
+  are not known note for note; that is for the ear.
+
 ## Left as it is
 
 Measured and not changed; nothing here is decided.
 
 - **DCO LFO depth.** The instrument swings 228 cents each way at 10 and 97 at 5; the notes say
   300 at 10 (p. 14) and the model is straight. This instrument may be out of trim, or the
-  slider is not straight.
+  slider is not straight. The takes of the factory patches (above) say the slider is not
+  straight: 12 cents at 2 where the model gives 60.
 - **SUB and NOISE between their ends.** At 5 the instrument is 1.0 dB (SUB) and 1.4 dB (NOISE)
   quieter than half way.
 - **SUSTAIN** at 5 holds 0.44 of the peak, not 0.50.
@@ -199,5 +238,3 @@ Measured and not changed; nothing here is decided.
   takes only show that they are under a few milliseconds.
 - **Not measured**: PWM by the envelope and by the LFO, key assignment, the unison takes (the
   JUNO-60 has no unison; they are in the set for another reason).
-- **Rebuilding the instrument's own factory patches** and comparing them by ear with
-  recordings: no usable recordings were found for it yet.

@@ -21,4 +21,6 @@ Good to know
 - Many presets use the extras in the grey row: basses and leads that play one
   note at a time (the tag MONO), keys that answer to how hard you play
   (VELOCITY). Switch ASSIGN back to POLY to play chords with them.
+- The tag JUNO-60 finds the 56 patches of the original's memory, set as its
+  patch chart sets them. They are quieter than the other presets.
 - This is a work in progress: levels and presets will still change.

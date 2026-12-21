@@ -26,7 +26,7 @@ the permanent ids below. `README.md` is the front page for whoever finds the rep
 | Path | What |
 | --- | --- |
 | `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `lfo.h` LFO and its delay, `output.h` HPF and level VCA, `chorus.*`, `engine.*` six voices, key assignment, hold and the wiring, `arpeggio.h` the arpeggiator, `decimator.*`, `patch.h` the panel and what the hands set while playing, `panel_laws.h` what the sliders do along their travel where that was measured on an instrument (`SliderLaw` in `math.h` joins the five measured places), `measure.h` scope and counter for tests. |
-| `dsp/include/junomos/presets.h`, `dsp/src/presets.cpp` | The factory presets and the tags. Our own settings of the panel, not the instrument's factory memory. |
+| `dsp/include/junomos/presets.h`, `dsp/src/presets.cpp` | The factory presets and the tags: eighty of our own settings of the panel, then the 56 patches of the instrument's memory (tag JUNO-60), which are a transcription and are not to be evened out or improved. |
 | `dsp/tests` | Catch2 tests, many of them the service procedure's own checks. |
 | `dsp/tools/render.cpp` | Offline render to WAV. `--preset N` starts from a factory preset. |
 | `dsp/tools/calibrate.cpp` | Prints what the service procedure would read from the filter. |
@@ -126,7 +126,8 @@ Codex was right, Gemini was not).
 
 Done: DSP core with the filter, DCO, envelope, VCA, six voices with cyclic key assignment,
 oversampling; HPF, level VCA and chorus; LFO with delay, PWM modes and bender; tests; render and
-calibration tools; the plugin with its panel; eighty factory presets with tags, user presets
+calibration tools; the plugin with its panel; 136 factory presets with tags (eighty of our own and the 56
+patches of the instrument's own memory), user presets
 and a browser for them; a "?" in every section that explains its controls on rollover; HOLD
 and the arpeggio, which can follow the host's tempo; the extras
 in a grey bottom row, where the on-screen keyboard was until the user had it taken out (VOICE:
@@ -173,6 +174,10 @@ user has played it and picked. No delay or reverb: the user has other plugins fo
   not be kept the same while this is a beta (the user, 2026-12-21: "Omrekenen hoeft niet, we
   zitten nog diep in de beta"), so do not write a converter for it. There was one for a day
   (`earlier_laws.*`, commit `9a4eafd`); the user had it taken out.
+- The 56 patches tagged JUNO-60 are the instrument's patch chart, slider for slider
+  (`docs/against-the-instrument.md` says where from). They are quieter than our own presets
+  and use no extras; that is the point of them. Some play the filter alone (72, 74, 78): a
+  test or render must let the filters ring for half a second before the first key.
 - A MONO or UNISON factory preset has VCA LEVEL around 9.5, not 7.4: one voice never adds up
   to a chord. Switched to POLY by a player it is 4 dB hotter than the rest. A preset tagged
   Mono, Unison or Velocity must be that (`preset_tests.cpp`).

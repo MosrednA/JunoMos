@@ -87,8 +87,9 @@ opens and closes the browser.
 The browser (`ui/PresetBrowser`) lies over the top row and leaves the bottom row free, so
 HOLD, the arpeggio and the bender stay at hand while trying presets. From left to right:
 
-- **Filter.** ALL, FACTORY or USER, and the fifteen tags as chips (the last three, MONO, UNISON
-  and VELOCITY, say what a preset asks of the hands). Several tags narrow the list to
+- **Filter.** ALL, FACTORY or USER, and the sixteen tags as chips (MONO, UNISON and VELOCITY say
+  what a preset asks of the hands; JUNO-60, the last, finds the 56 patches of the instrument's
+  own memory). Several tags narrow the list to
   the presets that have all of them. CLEAR FILTER appears as soon as anything is set; the count
   below says how many are left.
 - **List.** Name, a USER plate on the user's own, the tags. One click loads; the preset in use

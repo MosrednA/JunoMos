@@ -125,6 +125,8 @@ them up to date; nothing here was tuned by ear yet.
 - **Level.** One voice, or six on one key, never adds up to a chord, so the MONO and UNISON
   presets have VCA LEVEL at 8.5 to 9.5 where the others have 7.4: up to 4 dB more. On renders
   of one note their peaks stay more than 15 dB under full scale.
+- **Not in the 56 patches of the instrument's memory** (the tag JUNO-60): they use no extra,
+  and a test holds them to it.
 - **Tags.** Mono, Unison and Velocity say what a preset asks of the hands; a test holds every
   factory preset to them (`preset_tests.cpp`). A preset whose only extra is aftertouch or
   drift has no tag for it.

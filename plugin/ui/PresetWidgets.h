@@ -66,7 +66,7 @@ public:
 
     static constexpr int columns = 4;
     static constexpr int rows = (junomos::tagCount + columns - 1) / columns;
-    // Four rows of chips since the tags for the extras came (15 tags): 20
+    // Four full rows of chips (16 tags): 20
     // and 3 leave the form room for two lines of what went wrong.
     static constexpr int chipHeight = 20;
     static constexpr int gap = 3;
