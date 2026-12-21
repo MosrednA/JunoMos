@@ -31,7 +31,7 @@ Push-Location $PSScriptRoot
     -frames:v 1 -q:v 3 (Join-Path $out 'og.jpg')
 Pop-Location
 
-Copy-Item (Join-Path $PSScriptRoot 'favicon.svg') $out
+Copy-Item (Join-Path $PSScriptRoot 'favicon.svg'), (Join-Path $PSScriptRoot 'grain.webp') $out
 
 # A demo: rendered by the engine, then brought to the same average level
 # (-20 dB, with the peak kept under -1 dB) and packed.
