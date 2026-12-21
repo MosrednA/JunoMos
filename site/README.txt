@@ -14,6 +14,12 @@ Good to know
   Documents\JunoMos\Presets.
 - ARPEGGIO: switch it ON and hold a chord. CLOCK at INT uses RATE; the other
   positions follow the tempo of your song. GATE sets how long each note lasts.
+  New: MODE at RAND plays the notes in random order.
+- New: LFO 2, in the grey row. Choose what it moves at TO, turn DEPTH up, and
+  set CLOCK to follow the tempo of your song. For a pumping sound: TO at
+  VOLUME, WAVE at SAW UP, CLOCK at 1/4.
+- New: VOICES sets how many notes sound together, 6 to 12. More voices use more
+  of the processor. It is not saved with a preset.
 - From the build of 21 December 2026 the sliders follow recordings of a real
   instrument. Presets and projects saved with an earlier build sound
   different now: this is a test version, and they are not converted.
