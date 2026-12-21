@@ -68,6 +68,13 @@ wants when it sends its test signal through with VCA LEVEL at "approx. 0".
   Q of 0.55, then 10.4 kHz with a Q of 1.29. The direct signal does not pass them, so the
   delayed copy is duller than the direct sound. Into each line: C6 (0.1 uF) onto R14 (100k) to
   the bias trimmer, a high-pass at 16 Hz, then R15 and C7, a low-pass at 7.2 kHz.
+- **Clock.** A line of 256 stages holds 128 samples, so its clock is 128 over the delay: 85 kHz
+  at the shortest and 24 to 25 kHz at the longest. The model samples its input at that clock and
+  gives each sample out as a step one cycle long, whose mean loses the top as sin(x)/x does: the
+  copy grows duller as it lags further. This runs at four times the host's rate (twice from
+  88.2 kHz, once from 176.4 kHz) and is brought back by the voices' decimator. The half millisecond
+  that takes is won back by letting the line take its input in later (`lead`), not by a faster
+  clock, so delay and clock are both right.
 - **Clipping.** The adjustment (p. 19, VR1 and VR2) feeds a 6 V p-p sine with VCA LEVEL near 0
   and centres each line's bias until the sine is clipped neither at the top nor at the bottom:
   so a line clips, evenly, when driven hard. The model bends what goes into the line with a
@@ -128,6 +135,13 @@ to 6 kHz, and the correlation of left and right is 0.21 against 0.21 (I) and 0.9
 that with the chorus off as well, so it is the direct sound or the recording chain, not the
 chorus.
 
+Since 2026-12-21 the lines run on their clock (above), which takes part of that top away, so
+`lineCornerHz` went to 5.5 kHz. Read again: delay 1.66 to 5.25 ms left and 1.67 to 5.48 ms right,
+I + II 3.29-3.61 and 3.40-3.75 ms, the copy +2.6 dB below 1 kHz and -2.9 dB at 5-6 kHz (the
+instrument -2.7 left, -3.0 right). How much duller the longest delay is than the shortest is in
+[the deep dive](factory-deepdive.md#what-is-still-missing): 1.5 dB at 9 to 11 kHz, 1.6 on the
+instrument.
+
 Since the delayed copy is louder, `outputScale` came down from 0.17 to 0.155 to keep the
 loudest chord under full scale (see below).
 
@@ -140,8 +154,8 @@ Guesses and gaps:
 - **The hiss's level** assumes the recording was made with VCA LEVEL near 7. The hiss is off
   unless NOISE is turned up, so that the plugin is silent when nothing plays.
 - **Where the lines clip** (`clipLevel`): an estimate. The recordings are too quiet to show it.
-- Not modelled: the sampling at the clock rate (the analysis above puts the chips near 70 kHz
-  and calls it minor). The delay is an interpolated delay line at the host's rate.
+- **The lines' own loss** (`lineCornerHz`) is a fitted low-pass. In a real line the transfer loss
+  also depends on the clock; the recordings do not ask for that.
 
 ## Output level
 
@@ -194,7 +208,7 @@ the sustain pedal (controller 64) is the pedal in the HOLD jack. All Sound Off (
 chorus lines included; All Notes Off (123) lets the notes go with their release. Reset All
 Controllers (121) puts both wheels and aftertouch back at rest and lets the pedal go. Velocity
 and channel aftertouch do nothing until TOUCH is turned up (`docs/extras.md`); the instrument has
-neither. The plugin reports a tail that follows RELEASE: 57 s with the slider at 10.
+neither. The plugin reports a tail that follows RELEASE, about 55.2 s with the slider at 10.
 
 ## Bender
 

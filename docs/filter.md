@@ -100,6 +100,21 @@ apart: with patch 84 they read 247.4 to 248.6 Hz (4 cents either way) and the sa
 3 %. The resonance trim is the same for all six, because item 8-1 sets each channel to the same
 swing and a different resonance moves the pitch as well.
 
+## Switched mixer
+
+The CPU board on printed p. 9 puts D1 and D2 on the same node before C5.
+`Engine::readPatch` computes the added conductance relative to the parallel load
+of R23, R21, R37 + R24 and the two audio paths through R14 and R5. The noise source
+is assumed stiff. `mixer` in `voice.cpp` uses each negative half-wave to switch in
+its load, including the oscillator's smoothed edges. Each isolated level already
+contains its own load. The correction removes the extra drop on the other sources.
+On waking a voice, C5 starts at the mean over the two sub states and both segments
+of the saw. The gradual onset of D1 loading from SUB 0 to 2 is an estimate.
+
+This approximates the audio load with fixed resistors. It omits diode thresholds,
+source impedance changes and the frequency dependence of C5 in the load calculation.
+The coupling high-pass still follows the mixer. See the [bank and calibration trials](factory-deepdive.md#four-stages).
+
 ## Still a guess
 
 - **Oscillator level into the filter** (`levels::sawPeak` 0.30). Worked out from the mixer
@@ -136,13 +151,18 @@ swing and a different resonance moves the pitch as well.
 - **The top.** The recorded instrument loses 3 dB at 18 kHz against the model's filter wide
   open. That is one low-pass behind the voices now (`output_circuit::topCornerHz`); whether it
   is the chip's own bandwidth or the amplifiers behind it is not known.
-- Not modelled: temperature drift, and component spread beyond the fixed per-voice trims in
-  `voice.cpp`.
+- **Offsets.** The two halves of a differential pair are never quite equal. Each channel has a
+  fixed offset at its four stages, its resonance amplifier and its VCA, drawn with a standard
+  deviation of 2 mV, which gives the second harmonic a recorded instrument's whistles have
+  ([the deep dive](factory-deepdive.md#what-is-still-missing)). `junomos_calibrate` measures the
+  filter without them.
+- Not modelled: temperature drift, and component spread beyond the fixed per-voice trims and
+  offsets in `voice.cpp`.
 
 ## Cost
 
-Six voices at 48 kHz with the chorus take about 7 % of one core (1.4 s for 20 s, measured with
-`junomos_render` on 2026-12-20), and about 19 % with FREQ and RES both at 10, where the filter
+Six voices at 48 kHz with the chorus take about 10 % of one core (2.0 s for 20 s, measured with
+`junomos_render` on 2026-12-21; 1.7 s before the chorus lines ran on their clock), and about 19 % with FREQ and RES both at 10, where the filter
 oscillates above hearing and each sample needs more steps. The filter's solve is most of that.
 It stops at a step of 1e-6; near the answer what is left is of the order of that step squared.
 It has not been optimised further.

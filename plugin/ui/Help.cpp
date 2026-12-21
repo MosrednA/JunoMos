@@ -45,9 +45,9 @@ namespace help
 
         constexpr HelpLine envLines[] {
             { "A", "Attack: how long the note takes to rise, from a click to about 3 seconds." },
-            { "D", "Decay: how long it takes to fall to the sustain level, up to some 20 seconds." },
+            { "D", "Decay sets the time to fall towards sustain. At 7.5 it covers 90% in about 2.9 seconds." },
             { "S", "Sustain: the level that is held while the key is down." },
-            { "R", "Release: how long the note dies away after the key is let go." },
+            { "R", "Release sets how long the note rings after key-up. At 7.5 it falls by 90% in about 2.1 seconds." },
         };
 
         constexpr HelpLine chorusLines[] {

@@ -29,23 +29,68 @@ namespace
         the cutoff in octaves. */
     constexpr double driftPitchCents = 1.5;
     constexpr double driftWanderOctaves = 0.04;
+
+    // Solve the mixer node before C5 (p. 9). The isolated levels already
+    // include each branch's own loading. Only subtract the drop across
+    // the other branches. The waves swing from zero downwards (fig. 2),
+    // so use that reference for the drop and keep the sum centred.
+    double mixer (const VoiceControl& c, DcoWaves waves, double noise) noexcept
+    {
+        const double s = c.subLoad * 0.5 * (1.0 - waves.sub);
+        const double p = c.pulseLoad * 0.5 * (1.0 - waves.pulse);
+        const double unswitched = c.sawLevel * (waves.saw - 1.0) + c.noiseLevel * noise;
+        const double pulse = c.pulseLevel * (waves.pulse - 1.0);
+        const double sub = c.subLevel * (waves.sub - 1.0);
+        const double correction = ((s + p) * unswitched + p * sub + s * pulse) / (1.0 + s + p);
+        return c.sawLevel * waves.saw + c.pulseLevel * waves.pulse + c.subLevel * waves.sub
+               + c.noiseLevel * noise - correction;
+    }
 }
 
 void Voice::prepare (int index) noexcept
 {
-    // PWM is accepted between 47 and 50 % (item 9-1), the sawtooth within
-    // 1 V of 12 V p-p (item 4), and the cutoff and VCA trims are set by
-    // counter and by scope; these values stay inside those margins.
+    // The sawtooth is accepted within 1 V of 12 V p-p (item 4), and the
+    // cutoff and VCA trims are set by counter and by scope; these values
+    // stay inside those margins. Item 9-1 sets channel 1's pulse to 50 %
+    // and accepts 47 to 50 % on the others. The recordings sit closer to
+    // a square than that allows, so the widths are within 0.3 % of 50 %
+    // on either side (docs/factory-deepdive.md, "Waveform converter").
     static constexpr std::array<Trim, 6> trims { {
-        { 0.000, 1.000, 0.000, 1.000, 1.00 },
-        { -0.003, 1.000, 0.012, 0.980, 1.02 },
-        { 0.002, 1.000, 0.020, 1.020, 0.98 },
-        { -0.002, 1.000, 0.005, 0.990, 1.01 },
-        { 0.004, 1.000, 0.028, 1.015, 0.97 },
-        { -0.001, 1.000, 0.015, 0.975, 1.03 },
+        { 0.000, 1.000, -0.0027, 1.000, 1.00 },
+        { -0.003, 1.000, -0.0003, 0.980, 1.02 },
+        { 0.002, 1.000, 0.0013, 1.020, 0.98 },
+        { -0.002, 1.000, -0.0017, 0.990, 1.01 },
+        { 0.004, 1.000, 0.0029, 1.015, 0.97 },
+        { -0.001, 1.000, 0.0003, 0.975, 1.03 },
     } };
 
     trim = trims[static_cast<size_t> (index) % trims.size()];
+
+    // The filter's stages and the VCA are differential pairs whose halves are
+    // never quite equal, which gives them even harmonics. Drawn once, by
+    // chance, with a standard deviation of 2 mV: with that the whistles of
+    // three factory patches have their second harmonic at -47 to -50 dB, as
+    // on a recorded instrument; without it at -59 to -73 dB
+    // (docs/factory-deepdive.md, "The chips have offsets").
+    static constexpr std::array<ChipOffsets, 6> chips { {
+        { { 2.2, -0.2, 0.4, -2.0, -0.7 }, 2.1 },
+        { { 2.3, 2.3, -2.9, -0.4, -0.6 }, -1.3 },
+        { { 2.1, 0.5, 1.0, -2.0, -0.9 }, -1.0 },
+        { { -0.6, 4.9, -0.2, -0.4, -2.7 }, -0.5 },
+        { { -3.6, 0.8, 2.4, 0.9, -0.3 }, 1.9 },
+        { { 1.9, -0.3, -1.7, 0.7, 0.0 }, 1.9 },
+    } };
+
+    constexpr double perMillivolt = 1.0e-3 / (2.0 * vcf_panel::thermalVolts);
+    const ChipOffsets& chip = chips[static_cast<size_t> (index) % chips.size()];
+    Vcf::Offsets filterOffsets = chip.filter;
+
+    for (double& offset : filterOffsets)
+        offset *= perMillivolt;
+
+    vcf.setOffsets (filterOffsets);
+    vcaOffset = perMillivolt * chip.vca;
+    vcaOffsetTrim = tanhFast (vcaOffset);
 
     // Three orders, so that no channel is the brightest, slowest and
     // loudest at once.
@@ -134,33 +179,12 @@ bool Voice::sounding() const noexcept
 void Voice::render (double* mix, const double* noise, int count, const VoiceControl& c) noexcept
 {
     const bool audible = sounding();
-
-    // In the instrument a channel never stops; here one that cannot be heard
-    // is left alone to save the work.
-    if (! audible && ! c.keepFiltersRunning)
+    const bool sleep = ! audible && ! c.keepFiltersRunning;
+    if (sleep)
     {
         dormant = true;
-        return;
-    }
-
-    // The filter follows ENV 2 when it has one, and so does PWM in its ENV
-    // position: the envelope that shapes the tone.
-    const Envelope& toneEnvelope = c.filterEnvelope ? filterEnvelope : envelope;
-
-    if (dormant)
-    {
-        // Start again as the channel would be had it kept running: the
-        // capacitor before the filter charged to the mean of what the mixer
-        // gives now (only the pulse has one), and nothing left over from the
-        // last note in the filter.
-        const double source = c.pwmMode == PwmMode::manual ? 1.0
-                              : (c.pwmMode == PwmMode::lfo ? c.pwmLfoStart : toneEnvelope.level);
-        const double width = std::clamp (0.5 - c.pwmDepth * source + trim.pulseWidth, 0.02, 0.98);
-        inputCoupling = c.pulseLevel * (2.0 * width - 1.0);
-        outputCoupling = 0.0;
-        vcf.reset();
-        primed = false;
-        dormant = false;
+        if (! pitched)
+            return;
     }
 
     // PORTAMENTO: the pitch moves towards the key once per stretch. Without
@@ -174,8 +198,70 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
     // DRIFT's wander: noise through a slow low-pass, once per stretch.
     pitchWander += c.driftCoefficient * (c.driftNormal * driftSource.gaussian() - pitchWander);
     cutoffWander += c.driftCoefficient * (c.driftNormal * driftSource.gaussian() - cutoffWander);
-    const double driftOctaves = c.drift * (driftCutoffOctaves * spread.cutoff + driftWanderOctaves * cutoffWander);
     const double driftCents = c.drift * driftPitchCents * pitchWander;
+
+    // The counter holds 16 bits, so the instrument cannot go under 29 Hz;
+    // its lowest key in the 16' range is 32.7 Hz. A MIDI note below that
+    // plays in the lowest octave that fits, which keeps it in tune.
+    double pitchHz = 440.0 * std::exp2 ((key + c.transpose - 69) / 12.0);
+
+    while (pitchHz < masterOscillatorHz / 65535.0)
+        pitchHz *= 2.0;
+
+    const double nominalIncrement = c.masterHz / (dcoDivisor (pitchHz) * c.sampleRate);
+    // The divider stays on the key's own divisor; PORTAMENTO and UNISON
+    // move the pitch from there, so with neither the key is exactly the
+    // divide-down pitch it always was.
+    const double cents = c.unisonCents * unisonSpread + driftCents;
+    const double offsetStart = std::exp2 ((pitchNoteStart - key) / 12.0 + cents / 1200.0);
+    const double offsetEnd = std::exp2 ((pitchNote - key) / 12.0 + cents / 1200.0);
+    double pitchRatio = c.pitchRatioStart * offsetStart;
+    const double pitchRatioStep = (c.pitchRatioEnd * offsetEnd - pitchRatio) / count;
+
+    auto nextIncrement = [&]() noexcept
+    {
+        pitchRatio += pitchRatioStep;
+        return std::min (nominalIncrement * pitchRatio, 0.45);
+    };
+
+    // The 8253 gates are tied high (CPU board p. 9, IC54/55). Once a
+    // channel has a key, keep counting at its last pitch in silence.
+    // Use the same steps so RELEASE cannot shift the next note's phase.
+    if (sleep)
+    {
+        for (int i = 0; i < count; ++i)
+            dco.advance (nextIncrement());
+
+        return;
+    }
+
+    // The filter follows ENV 2 when it has one, and so does PWM in its ENV
+    // position: the envelope that shapes the tone.
+    const Envelope& toneEnvelope = c.filterEnvelope ? filterEnvelope : envelope;
+
+    if (dormant)
+    {
+        // Start again as the channel would be had it kept running: the
+        // capacitor before the filter charged to the mean of what the mixer
+        // gives now, and nothing left over from the last note in the filter,
+        // which sits where its offsets hold it, with C8 charged to that. A
+        // channel woken without a key is woken by RES: its filter was at rest
+        // without resonance, and the step from there to its new place is what
+        // starts the oscillation, sooner than the noise alone would.
+        // Average the linear ramp over each pulse segment for both sub states.
+        const double source = c.pwmMode == PwmMode::manual ? 1.0
+                              : (c.pwmMode == PwmMode::lfo ? c.pwmLfoStart : toneEnvelope.level);
+        const double width = std::clamp (0.5 - c.pwmDepth * source + trim.pulseWidth, 0.02, 0.98);
+        inputCoupling = 0.0;
+        for (double sub : { -1.0, 1.0 })
+            inputCoupling += 0.5 * (width * mixer (c, { 1.0 - width, 1.0, sub }, 0.0)
+                                   + (1.0 - width) * mixer (c, { -width, -1.0, sub }, 0.0));
+        outputCoupling = c.driveMakeup * vcf.settle (audible ? c.resonance * trim.resonance : 0.0);
+        primed = false;
+        dormant = false;
+    }
+
+    const double driftOctaves = c.drift * (driftCutoffOctaves * spread.cutoff + driftWanderOctaves * cutoffWander);
     const double driftGain = 1.0 + c.drift * driftLevel * spread.level;
     const double envelopeTime = trim.envelopeTime * (1.0 + c.drift * driftEnvelopeTime * spread.envelopeTime);
 
@@ -201,23 +287,6 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
     const double gStep = (gTarget - g) / count;
     const double resonanceStep = (resonanceTarget - resonance) / count;
 
-    // The counter holds 16 bits, so the instrument cannot go under 29 Hz;
-    // its lowest key in the 16' range is 32.7 Hz. A MIDI note below that
-    // plays in the lowest octave that fits, which keeps it in tune.
-    double pitchHz = 440.0 * std::exp2 ((key + c.transpose - 69) / 12.0);
-
-    while (pitchHz < masterOscillatorHz / 65535.0)
-        pitchHz *= 2.0;
-
-    const double nominalIncrement = c.masterHz / (dcoDivisor (pitchHz) * c.sampleRate);
-    // The divider stays on the key's own divisor; PORTAMENTO and UNISON
-    // move the pitch from there, so with neither the key is exactly the
-    // divide-down pitch it always was.
-    const double cents = c.unisonCents * unisonSpread + driftCents;
-    const double offsetStart = std::exp2 ((pitchNoteStart - key) / 12.0 + cents / 1200.0);
-    const double offsetEnd = std::exp2 ((pitchNote - key) / 12.0 + cents / 1200.0);
-    double pitchRatio = c.pitchRatioStart * offsetStart;
-    const double pitchRatioStep = (c.pitchRatioEnd * offsetEnd - pitchRatio) / count;
     double pwmLfo = c.pwmLfoStart;
     const double pwmLfoStep = (c.pwmLfoEnd - c.pwmLfoStart) / count;
 
@@ -234,7 +303,6 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
         g += gStep;
         resonance += resonanceStep;
 
-        pitchRatio += pitchRatioStep;
         pwmLfo += pwmLfoStep;
 
         // The PWM slider scales whatever the mode switch selects (IC18, IC19
@@ -242,11 +310,8 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
         const double pwmSource = c.pwmMode == PwmMode::manual ? 1.0
                                  : (c.pwmMode == PwmMode::lfo ? pwmLfo : toneEnvelope.level);
         const double width = std::clamp (0.5 - c.pwmDepth * pwmSource + trim.pulseWidth, 0.02, 0.98);
-        const double increment = std::min (nominalIncrement * pitchRatio, 0.45);
-
-        const DcoWaves waves = dco.tick (increment, width);
-        double input = c.sawLevel * waves.saw + c.pulseLevel * waves.pulse + c.subLevel * waves.sub
-                       + c.noiseLevel * noise[i];
+        const DcoWaves waves = dco.tick (nextIncrement(), width);
+        double input = mixer (c, waves, noise[i]);
 
         // C5, the capacitor between mixer and filter: takes the pulse's DC away.
         inputCoupling += c.inputCouplingCoefficient * (input - inputCoupling);
@@ -271,13 +336,14 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
         if (c.gateVca)
             vcaControl += gate ? c.gateOpenCoefficient * (1.0 - vcaControl) : -c.gateCloseCoefficient * vcaControl;
         else
-            vcaControl = envelope.level;
+            vcaControl = std::max (0.0, (envelope.level - levels::vcaOpens) / (1.0 - levels::vcaOpens));
 
         if (vcaControl < tiny)
             vcaControl = 0.0;
 
+        // Item 5-2 trims the VCA until its control alone gives no output.
         if (audible)
-            mix[i] += vcaScale * vcaControl * tanhFast (levels::vcaDrive * filtered);
+            mix[i] += vcaScale * vcaControl * (tanhFast (levels::vcaDrive * filtered + vcaOffset) - vcaOffsetTrim);
     }
 }
 

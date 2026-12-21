@@ -3,6 +3,7 @@
 #include "junomos/measure.h"
 #include "junomos/panel_laws.h"
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -93,6 +94,22 @@ namespace
         return std::sqrt (squares / static_cast<double> (signal.size()));
     }
 
+    /** How much of one frequency is in the signal, over a whole number of
+        its cycles. */
+    double amplitude (const std::vector<double>& signal, double hz, double sampleRate)
+    {
+        double sine = 0.0, cosine = 0.0;
+
+        for (size_t i = 0; i < signal.size(); ++i)
+        {
+            const double phase = 2.0 * pi * hz * static_cast<double> (i) / sampleRate;
+            sine += signal[i] * std::sin (phase);
+            cosine += signal[i] * std::cos (phase);
+        }
+
+        return 2.0 * std::hypot (sine, cosine) / static_cast<double> (signal.size());
+    }
+
     double peak (const std::vector<double>& signal, double fromSeconds, double toSeconds, double sampleRate)
     {
         double largest = 0.0;
@@ -154,6 +171,40 @@ TEST_CASE ("items 8-1 and 8-2: every channel is trimmed to 248 Hz and the same s
         INFO (reading.hz << " Hz, " << reading.peakToPeak << " p-p");
         CHECK (std::abs (1200.0 * std::log2 (reading.hz / 248.0)) < 6.0);
         CHECK (std::abs (reading.peakToPeak / readings[0].peakToPeak - 1.0) < 0.06);
+    }
+}
+
+TEST_CASE ("item 9-1: every channel gives a square with PWM at 0", "[engine][calibration]")
+{
+    Patch patch;
+    patch.saw = false;
+    patch.pulse = true;
+    patch.sub = 0.0;
+    patch.pwm = 0.0;
+    patch.vcfFreq = 10.0;
+    patch.vcfRes = patch.vcfEnv = patch.vcfKybd = 0.0;
+    patch.sustain = 10.0;
+    patch.release = 0.0;
+
+    Engine engine;
+    engine.prepare (48000.0);
+    engine.setPatch (patch);
+
+    for (int channel = 0; channel < 6; ++channel)
+    {
+        engine.noteOn (69, 1.0);
+        REQUIRE (engine.channelOf (69) == channel);
+        render (engine, 0.3, 48000.0);
+        const auto signal = render (engine, 0.1, 48000.0);
+        engine.noteOff (69);
+        render (engine, 0.1, 48000.0);
+
+        // The second harmonic of a pulse is cos (pi x width) of its first:
+        // none in a square. The recorded instrument reads 50.3 % on this
+        // key; hold every channel within half a per cent of 50.
+        const double second = amplitude (signal, 880.0, 48000.0) / amplitude (signal, 440.0, 48000.0);
+        INFO ("channel " << channel + 1 << ", second harmonic " << second);
+        CHECK (second < std::sin (pi * 0.005));
     }
 }
 
@@ -335,9 +386,14 @@ TEST_CASE ("item 10: attack at 10 takes about three seconds", "[engine][calibrat
     CHECK (full > 0.04);
 
     // Open-filter ATTACK 10 take, normalized to the peak. The old
-    // steeper rise also passed the 10 to 90 % timing check.
-    CHECK (std::abs (peak (signal, 0.99, 1.0, 48000.0) / full - 0.41) < 0.015);
-    CHECK (std::abs (peak (signal, 1.61, 1.625, 48000.0) / full - 0.61) < 0.015);
+    // steeper rise also passed the 10 to 90 % timing check. The take's
+    // clock starts at the first sound, a little after the key: the VCA
+    // opens when the envelope has passed levels::vcaOpens.
+    const auto first = std::find_if (signal.begin(), signal.end(), [full] (double s) { return std::abs (s) > 0.01 * full; });
+    const double from = static_cast<double> (first - signal.begin()) / 48000.0;
+    CHECK (from < 0.08);
+    CHECK (std::abs (peak (signal, from + 0.99, from + 1.0, 48000.0) / full - 0.41) < 0.015);
+    CHECK (std::abs (peak (signal, from + 1.61, from + 1.625, 48000.0) / full - 0.61) < 0.015);
 
     CHECK (peak (signal, 3.05, 3.15, 48000.0) / full < 0.985);
     CHECK (peak (signal, 3.25, 3.27, 48000.0) / full > 0.995);
@@ -374,6 +430,51 @@ TEST_CASE ("it is silent before the first note and after the last has died away"
     CHECK (peak (render (engine, 0.2, 48000.0), 0.0, 0.2, 48000.0) < 1.0e-5);
     render (engine, 20.0, 48000.0);
     CHECK (peak (render (engine, 0.2, 48000.0), 0.0, 0.2, 48000.0) == 0.0);
+}
+
+TEST_CASE ("a note falls silent as on the recorded instrument", "[engine]")
+{
+    // DECAY and RELEASE at 5 on the dry takes, in seconds from the top (or
+    // from the key) down to -20 and -50 dB. A plain exponential would need
+    // two and a half times as long for the second as for the first; the
+    // instrument needs 1.8.
+    const auto fallsTo = [] (bool release, double decibels)
+    {
+        Patch patch;
+        patch.pulse = true;
+        patch.saw = false;
+        patch.vcfFreq = 10.0;
+        patch.vcfRes = 0.0;
+        patch.vcfEnv = 0.0;
+        patch.attack = 0.0;
+        patch.decay = 5.0;
+        patch.release = 5.0;
+        patch.sustain = release ? 10.0 : 0.0;
+        Engine engine;
+        engine.prepare (48000.0);
+        engine.setPatch (patch);
+        engine.noteOn (69, 1.0);
+
+        if (release)
+        {
+            render (engine, 0.5, 48000.0);
+            engine.noteOff (69);
+        }
+
+        const auto sound = render (engine, 3.0, 48000.0);
+        const double top = peak (sound, 0.0, 0.01, 48000.0);
+        double at = 0.0;
+
+        while (at < 2.9 && peak (sound, at, at + 0.005, 48000.0) > top * std::pow (10.0, decibels / 20.0))
+            at += 0.005;
+
+        return at;
+    };
+
+    CHECK (fallsTo (false, -20.0) == Catch::Approx (0.649).margin (0.02));
+    CHECK (fallsTo (false, -50.0) == Catch::Approx (1.151).margin (0.03));
+    CHECK (fallsTo (true, -20.0) == Catch::Approx (0.635).margin (0.02));
+    CHECK (fallsTo (true, -50.0) == Catch::Approx (1.118).margin (0.03));
 }
 
 TEST_CASE ("the host's block size does not change the sound", "[engine]")
@@ -508,6 +609,61 @@ TEST_CASE ("a note still sounds with FREQ and RES both at 10", "[engine]")
     INFO (plain << " without resonance, " << singing << " with");
     CHECK (singing > 0.2 * plain);
     CHECK (singing < 2.0 * plain);
+}
+
+TEST_CASE ("a silent channel counts from its first key through the next attack", "[engine][dco]")
+{
+    // At 440 Hz, another 25 ms in silence means 11 full cycles. The
+    // saw comes back in phase and the sub reverses. Read both on the
+    // repeated note, well after its attack, over 22 sub periods.
+    auto phases = [] (int extra, double release, int block, double initialSilence)
+    {
+        constexpr double rate = 48000.0;
+        Patch patch;
+        patch.assign = VoiceAssign::mono;
+        patch.saw = true;
+        patch.sub = 10.0;
+        patch.vcfFreq = 10.0;
+        patch.vcfRes = patch.vcfEnv = patch.vcfKybd = 0.0;
+        patch.sustain = 10.0;
+        patch.release = release;
+
+        Engine engine;
+        engine.prepare (rate);
+        engine.setPatch (patch);
+        render (engine, initialSilence, rate, block);
+        engine.noteOn (69, 1.0);
+        render (engine, 0.1, rate, block);
+        engine.noteOff (69);
+        render (engine, (24000 + extra) / rate, rate, block);
+        engine.noteOn (69, 1.0);
+        render (engine, 0.1, rate, block);
+        const auto signal = render (engine, 0.1, rate, block);
+        auto phase = [&] (double hz)
+        {
+            double sine = 0.0, cosine = 0.0;
+            for (size_t i = 0; i < signal.size(); ++i)
+            {
+                const double angle = 2.0 * pi * hz * static_cast<double> (i) / rate;
+                sine += signal[i] * std::sin (angle);
+                cosine += signal[i] * std::cos (angle);
+            }
+            REQUIRE (std::hypot (sine, cosine) > 1.0);
+            return std::atan2 (-sine, cosine);
+        };
+        return std::array { phase (440.0), phase (220.0) };
+    };
+
+    const auto base = phases (0, 0.0, 64, 0.0);
+    for (int extra : { 0, 32, 1200 })
+    {
+        const auto shifted = phases (extra, 1.5, 37, 0.016);
+        for (size_t i = 0; i < base.size(); ++i)
+        {
+            const double expected = 2.0 * pi * (i == 0 ? 440.0 : 220.0) * extra / 48000.0;
+            CHECK (std::abs (std::remainder (shifted[i] - base[i] - expected, 2.0 * pi)) < 0.001);
+        }
+    }
 }
 
 TEST_CASE ("a channel that has been idle wakes without a thump", "[engine]")
@@ -721,8 +877,7 @@ TEST_CASE ("all sound off is silence at once, also for notes that were dying awa
 
 TEST_CASE ("a released note is gone within the tail the instrument reports", "[engine]")
 {
-    CHECK (Engine::tailSeconds (10.0) > 56.0);
-    CHECK (Engine::tailSeconds (10.0) < 58.0);
+    CHECK (Engine::tailSeconds (10.0) == Catch::Approx (24.13).margin (0.01));
 
     for (const double release : { 0.0, 5.0, 7.0 })
     {
@@ -730,6 +885,7 @@ TEST_CASE ("a released note is gone within the tail the instrument reports", "[e
         patch.sustain = 10.0;
         patch.release = release;
         patch.chorusI = true;
+        patch.drift = 10.0;
 
         Engine engine;
         engine.prepare (48000.0);
@@ -746,6 +902,32 @@ TEST_CASE ("a released note is gone within the tail the instrument reports", "[e
         // coupling capacitor of the output letting go of its charge.
         CHECK (peak (render (engine, 0.1, 48000.0), 0.0, 0.1, 48000.0) < 5.0e-5);
     }
+}
+
+TEST_CASE ("the mixer loads the sub when the pulse and saw are in", "[engine][mixer]")
+{
+    // Measure the sub fundamental in the dry Mixdown takes' setup. This
+    // avoids counting the much louder 440 Hz line as part of the sub.
+    auto fundamental = [] (bool mixed)
+    {
+        Patch patch;
+        patch.pulse = patch.saw = mixed;
+        patch.sub = 5.0;
+        patch.vcfFreq = 10.0;
+        patch.vcfRes = patch.vcfEnv = patch.vcfKybd = 0.0;
+        patch.vcaMode = VcaMode::gate;
+        Engine engine;
+        engine.prepare (48000.0);
+        engine.setPatch (patch);
+        engine.noteOn (69, 1.0);
+        render (engine, 0.5, 48000.0);
+        return amplitude (render (engine, 0.5, 48000.0), 220.0, 48000.0);
+    };
+
+    // Recorded drop 3.6 dB, formerly only 1.2 dB in the model.
+    const double drop = 20.0 * std::log10 (fundamental (false) / fundamental (true));
+    CHECK (drop > 1.6);
+    CHECK (drop < 4.0);
 }
 
 TEST_CASE ("the loudest chord of the panel stays under full scale at LEVEL 7", "[engine]")

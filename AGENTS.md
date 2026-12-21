@@ -26,13 +26,13 @@ the permanent ids below. `README.md` is the front page for whoever finds the rep
 | Path | What |
 | --- | --- |
 | `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `lfo.h` LFO and its delay, `output.h` HPF and level VCA, `chorus.*`, `engine.*` six voices, key assignment, hold and the wiring, `arpeggio.h` the arpeggiator, `decimator.*`, `patch.h` the panel and what the hands set while playing, `panel_laws.h` what the sliders do along their travel where that was measured on an instrument (`SliderLaw` in `math.h` joins the five measured places), `measure.h` scope and counter for tests. |
-| `dsp/include/junomos/presets.h`, `dsp/src/presets.cpp` | The factory presets and the tags: eighty of our own settings of the panel, then the 56 patches of the instrument's memory (tag JUNO-60). Those are a transcription and are not to be evened out or improved: the straight sliders are the factory cassette's bytes, the times, the LFO's RATE and DELAY and the switches the patch chart (the comment above them says how). |
+| `dsp/include/junomos/presets.h`, `dsp/src/presets.cpp` | Eighty of our own settings, then the 56 original JUNO-60 patches. Preserve the transcription. Straight sliders, LFO RATE and RELEASE come from the cassette. ATTACK, DECAY, LFO DELAY and switches follow the chart. |
 | `dsp/tests` | Catch2 tests, many of them the service procedure's own checks. |
 | `dsp/tools/render.cpp` | Offline render to WAV. `--preset N` starts from a factory preset. |
 | `dsp/tools/calibrate.cpp` | Prints what the service procedure would read from the filter. |
 | `tools/against_instrument.py` | Measures the model against recordings of a JUNO-60, slider by slider. The `modulation` section checks the attack curve, PWM by ENV and LFO, and filter harmonics. See [measurements and sources](docs/against-the-instrument.md). Needs numpy, scipy and soundfile. |
 | `tools/chorus_fit.py` | Reads the chorus (delay over time, the delayed copy's gain per harmonic) out of a recording of one sustained note; how it was used is in `docs/chorus-and-lfo.md`. Needs numpy and scipy. |
-| `tools/factory_benchmark.py`, `tools/factory_player.html` | Local SynthMania A/B benchmark of the 56 original patches. See [docs/factory-benchmark.md](docs/factory-benchmark.md). Reuse frozen `renders/video/*.score` with `junomos_render --score`. Only use `--transcribe` to replace the performance estimates. Keep media and results local. |
+| `tools/factory_benchmark.py`, `tools/factory_player.html`, `tools/refine_scores.py` | Local SynthMania A/B benchmark of the 56 originals. Reuse frozen [v3 scores](docs/factory-benchmark.md#frozen-scores-v3) in `renders/video/*.score`. Reselecting them or using `--transcribe` changes the benchmark. Keep media and results local. |
 | `tools/cassette_benchmark.py` | [Group 1 cassette and CV experiments](docs/factory-benchmark.md#cassette-and-control-voltages) on the 47 ranked scores, from before the filter was moved (2026-12-21). The current thresholds are hypotheses. |
 | `plugin` | Processor (parameters, MIDI, state, presets), the panel (`Panel.*`, laid out once at 1228 x 777) and the window that shows it larger or smaller (`Editor.*`; `WindowScale.*` remembers the size per computer); the panel's controls are in `plugin/ui`. `PanelParameters.*` is the one table that says where each parameter sits in a patch; `PresetLibrary.*` reads and writes the user's presets (`Documents/JunoMos/Presets/*.junomospreset`). |
 | `site` | The download page for friends, https://mosredna.eu/scratch/junomos/ (unlisted, no login): `index.html` (with the tags for link previews), the icon, the install note that goes into the zip, the display font for the preview picture, and `build.ps1`. |
@@ -161,7 +161,27 @@ the schematic has for GATE only; ENV now reaches the VCA as it is and GATE opens
 0.84 ms (the deep dive's "The first milliseconds"). Then the envelope was bent on
 its way to the filter as its depth VCA does it ("Bouw afvlakking"), VCF ENV became one
 straight line from 1.24, and our own presets had their ENV moved for it.
-The user has not said yet how these last ones sound. Open from their listening: the organs' clicks (a tone at 2 to
+The user still misses body on low Organ 2 notes and Space Harp. The
+[body study](docs/factory-deepdive.md#body-and-articulation) found missing bass notes
+and excess held keys in the benchmark. The [four stages](docs/factory-deepdive.md#four-stages)
+froze v3 scores, added switched mixer loading and separate DECAY and RELEASE curves,
+and moved RELEASE to estimated cassette times. The filter trims stayed unchanged.
+Compare B/C/D on the same performance in `renders/video/evolution/index.html`.
+The [free-running DCO](docs/factory-deepdive.md#free-running-dco) now keeps
+counting in silence after a channel's first note (variant D).
+The [waveform study](docs/factory-deepdive.md#waveform-converter) found a
+positive bias in the six PWM trims, which now sit within 0.3 % of a square (the
+user picked this trial, C). In `renders/video/waveform/index.html` C plays the
+current engine; its timing and saw level trials (D) were not built.
+From [what is still missing](docs/factory-deepdive.md#what-is-still-missing) the user picked
+two, now built: the chorus lines sample at their own clock (the copy duller as it lags
+further) and every channel's filter and VCA have fixed chip offsets of about 2 mV (even
+harmonics). Six voices that differ more is a trial only. The attack was
+checked and does not lack punch. Notes now end as on the instrument: with the VCA at ENV it is
+shut under 0.019 of the envelope (`levels::vcaOpens`), so tails stop instead of fading on.
+The haze between the partials
+of the video is its audio coding, not the instrument.
+Open from their listening: the organs' clicks (a tone at 2 to
 4 kHz of 2 to 3 ms on the recording, a spike under a millisecond in the model; looked into
 and not found, the deep dive's "The organs' click"), Organ 2's brighter held tone, and
 whether our panel's RATE law should follow the cassette's line.
@@ -185,9 +205,14 @@ user has played it and picked. No delay or reverb: the user has other plugins fo
 - The engine renders in pieces of 8 host samples on a fixed grid, whatever the host's block
   size; a key or a parameter change takes effect at the next piece (0.17 ms at 48 kHz). The
   output is bit-identical for every block size, and a test holds it to that.
-- A voice that cannot be heard is not rendered. When it wakes it must start as if it had kept
-  running (`Voice::render`, the `dormant` branch); state left over from the last note is what
-  caused a thump once.
+- A dormant voice skips the waveform and filter work. Once assigned, it advances its
+  DCO and SUB with the same pitch steps, glide and drift as an audible voice.
+  Stopping the counter made the phase of a later note depend on RELEASE. Keep
+  the filter reset and the coupling estimate on waking to avoid a thump.
+  Compare `renders/video/dco/step.html#36` and `renders/video/dco/index.html#15`.
+- A filter with chip offsets does not rest at zero. Wake a channel with `Vcf::settle`, not
+  `reset`, or its first note thumps; woken by RES alone it starts from rest without
+  resonance, and that step is what starts the whistle (78 Synthesizer Drum).
 - Newton on the filter needs its step control. Compare against `Vcf::solveByBisection` when
   changing the solver; plain Newton lost the note with FREQ and RES both at 10.
 - KYBD follows the sounding pitch: with KYBD up, RANGE moves the filter with the oscillator
@@ -203,6 +228,8 @@ user has played it and picked. No delay or reverb: the user has other plugins fo
   and clicks on a low note, as on the instrument. Only GATE has the capacitor (0.84 ms to
   open, 2.64 ms to close). The model had it on both until 2026-12-21, which is what made
   the originals less plucky than the recordings; do not put it back to soften a preset.
+- An envelope under 0.019 is silence at ENV: a low SUSTAIN holds less than its number says (1
+  holds 0.083), and at ATTACK 10 the sound starts 40 ms after the key. Measured on six takes.
 - VCA LEVEL never closes (0.18 at 0) and goes 5.9 dB above LEVEL 7 at 10, where a large chord
   is over full scale: that is the instrument as measured, not a bug.
 - A slider's position is saved in presets and sessions, so changing a slider's law changes
@@ -217,7 +244,8 @@ user has played it and picked. No delay or reverb: the user has other plugins fo
   only numbers.
 - The 56 patches tagged JUNO-60 are the instrument's memory: the factory cassette's bytes
   for the straight sliders, LFO RATE where our panel gives the rate the cassette's byte
-  gives on the instrument (about a unit above the chart), the patch chart for the times,
+  gives on the instrument (about a unit above the chart), RELEASE from the cassette's
+  estimated time, the patch chart for ATTACK and DECAY,
   the LFO's DELAY and the switches (`docs/against-the-instrument.md` says where from). A value such as 4.84 is a
   byte, not a taste; do not round it. They are quieter than our own presets
   and use no extras; that is the point of them. Some play the filter alone (72, 74, 78): a

@@ -44,9 +44,9 @@ public:
         subLevel = 1.0;
     }
 
-    /** `increment` is cycles per sample, `width` the part of the cycle the
-        pulse is high (0.5 for a square, down to 0.05 with PWM at 10). */
-    DcoWaves tick (double increment, double width) noexcept
+    /** One sample of the counter and sub flip-flop, even with the VCA closed.
+        The increment is in cycles per sample and always less than one. */
+    void advance (double increment) noexcept
     {
         phase += increment;
 
@@ -55,6 +55,13 @@ public:
             phase -= 1.0;
             subLevel = -subLevel;
         }
+    }
+
+    /** `width` is the part of the cycle the pulse is high (0.5 for a
+        square, down to 0.05 with PWM at 10). */
+    DcoWaves tick (double increment, double width) noexcept
+    {
+        advance (increment);
 
         DcoWaves waves;
         waves.saw = 1.0 - 2.0 * phase + polyBlep (phase, increment);

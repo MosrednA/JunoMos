@@ -123,11 +123,44 @@ public:
         slow, certain way is taken (see solveByBisection). */
     static constexpr int maxIterations = 40;
 
+    /** What the two inputs of each differential pair differ by inside the
+        chip: the four stages, then the resonance amplifier, in units of the
+        pairs' scale. No pair is perfect; without this the filter is
+        symmetrical and makes no even harmonics of its own. */
+    using Offsets = std::array<double, 5>;
+
+    void setOffsets (const Offsets& values) noexcept { offset = values; }
+
     void reset() noexcept
     {
         output.fill (0.0);
         state.fill (0.0);
         iterations = 0;
+    }
+
+    /** Puts the filter where it comes to rest without a signal, which the
+        offsets hold a little away from zero, and returns its output there.
+        At rest no stage passes current: every pair's input is zero. Stages 2
+        to 4 give their outputs from the first one's, which leaves one
+        equation, solved by Newton's method. */
+    double settle (double resonance) noexcept
+    {
+        const double rho = vcf_circuit::firstStageFeedback;
+        const double beta = vcf_circuit::feedback;
+        const double last = offset[2] - offset[1] - offset[3];
+        double y1 = 0.0;
+
+        for (int i = 0; i < 4; ++i)
+        {
+            const double tr = tanhFast (offset[4] - beta * (last - y1));
+            y1 -= (rho * y1 + resonance * tr + offset[0]) / (rho + resonance * beta * (1.0 - tr * tr));
+        }
+
+        const double y2 = -offset[1] - y1;
+        const double y3 = -offset[2] - y2;
+        output = { y1, y2, y3, -offset[3] - y3 };
+        state = output;
+        return output[3];
     }
 
     /** Integrator gain for a filter tuned to `hz`, as the service procedure
@@ -174,11 +207,11 @@ public:
         {
             ++used;
 
-            const double tr = tanhFast (forward - beta * y4);
-            const double t1 = tanhFast (input + rho * y1 + resonance * tr);
-            const double t2 = tanhFast (y1 + y2);
-            const double t3 = tanhFast (y2 + y3);
-            const double t4 = tanhFast (y3 + y4);
+            const double tr = tanhFast (forward - beta * y4 + offset[4]);
+            const double t1 = tanhFast (input + rho * y1 + resonance * tr + offset[0]);
+            const double t2 = tanhFast (y1 + y2 + offset[1]);
+            const double t3 = tanhFast (y2 + y3 + offset[2]);
+            const double t4 = tanhFast (y3 + y4 + offset[3]);
 
             const double f1 = y1 - state[0] + g * t1;
             const double f2 = y2 - state[1] + g * t2;
@@ -303,10 +336,10 @@ public:
         for (int i = 0; i < bisections; ++i)
         {
             const double guess = 0.5 * (low + high);
-            y[0] = stage (state[0], input + resonance * tanhFast (forward - beta * guess), rho);
-            y[1] = stage (state[1], y[0], 1.0);
-            y[2] = stage (state[2], y[1], 1.0);
-            y[3] = stage (state[3], y[2], 1.0);
+            y[0] = stage (state[0], input + resonance * tanhFast (forward - beta * guess + offset[4]) + offset[0], rho);
+            y[1] = stage (state[1], y[0] + offset[1], 1.0);
+            y[2] = stage (state[2], y[1] + offset[2], 1.0);
+            y[3] = stage (state[3], y[2] + offset[3], 1.0);
 
             if (y[3] > guess)
                 low = guess;
@@ -323,6 +356,7 @@ private:
     static constexpr double tolerance = 1.0e-6;
     static constexpr int bisections = 52;
 
+    Offsets offset {};
     std::array<double, 4> output {};
     std::array<double, 4> state {};
     int iterations = 0;

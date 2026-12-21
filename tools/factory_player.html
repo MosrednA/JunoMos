@@ -141,6 +141,11 @@ function load(p){
  }
  $('.values').innerHTML=['Spectral distance','Envelope r','High power','Side power'].map((name,i)=>
    '<div><small>'+name+'</small><b>'+[p.distance.toFixed(3),p.env_r.toFixed(2),pair(p.high_A,p.high_B),pair(p.side_A,p.side_B)][i]+'</b></div>').join('')
+ if('attack_error' in p){
+   for(const [label,value] of [['Attack error',p.attack_error],['Held error',p.held_error],['Tail error',p.tail_error]]){
+     $('.values').insertAdjacentHTML('beforeend','<div><small>'+label+' ↓</small><b>'+(value==null?'—':value.toFixed(3))+'</b></div>')
+   }
+ }
  $('#caveat').textContent=p.method==='gesture'?
    '~ Approximate gestures. Sweeps and noise obscure the keys. These nine patches are sorted separately.':
    (p.method==='reviewed'?'Manually reviewed voicing. ':'Estimated keys and timing. ')+

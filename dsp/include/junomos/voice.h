@@ -53,6 +53,13 @@ namespace levels
         56k + 10k (trimmer at its middle) across 470 ohm. */
     inline constexpr double vcaDrive = 0.87;
 
+    /** With the switch at ENV the VCA is shut until the envelope passes this
+        part of its height, so a note ends rather than fading for ever.
+        Fitted to eight takes of DECAY and RELEASE on a recorded instrument:
+        0.016 to 0.03, five of them at 0.018 or 0.019
+        (docs/factory-deepdive.md, "The ends of the notes"). */
+    inline constexpr double vcaOpens = 0.019;
+
     /** Noise at the filter input, 83 dB under the sawtooth: what starts
         self-oscillation. An estimate; the notes give no figure. */
     inline constexpr double thermalNoise = 2.0e-5;
@@ -216,6 +223,8 @@ struct VoiceControl
     double pulseLevel = 0.0;
     double subLevel = 0.0;
     double noiseLevel = 0.0;
+    double subLoad = 0.0;
+    double pulseLoad = 0.0;
 
     /** The master oscillator against its nominal pitch, at the start and the
         end of the stretch: the LFO and the bender move all six voices. */
@@ -325,9 +334,17 @@ private:
         double envelopeTime;
     };
 
+    /** The offsets of this channel's chips, in millivolts between the two
+        inputs of a differential pair: the filter's five, then the VCA. */
+    struct ChipOffsets
+    {
+        Vcf::Offsets filter;
+        double vca;
+    };
+
     /** How this channel differs from the others with DRIFT at 10, each -1 to
         1 of the full spread. Our choice: the instrument's channels differ
-        only within the trims above. */
+        only within the trims and the offsets above. */
     struct Spread
     {
         double cutoff;
@@ -340,6 +357,11 @@ private:
     Random thermal;
     Trim trim {};
     Spread spread {};
+
+    /** The VCA's offset in units of its differential pair, and what it alone
+        gives, which the trimmer of item 5-2 takes away. */
+    double vcaOffset = 0.0;
+    double vcaOffsetTrim = 0.0;
 
     int key = 60;
     double velocity = 1.0;
@@ -369,7 +391,8 @@ private:
     double resonance = 0.0;
     bool primed = false;
 
-    /** Not rendered in the last stretch; see render(). */
+    /** The filter and coupling capacitors slept in the last stretch.
+        After the first key the counter keeps running. */
     bool dormant = true;
 
     double inputCoupling = 0.0;

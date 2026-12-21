@@ -66,8 +66,9 @@ Levels against the pulse on its own at 440 Hz, in dB:
 | Sawtooth | -4.3 | -4.7 |
 | SUB 5 / 10 | -7.2 / -0.4 | -6.2 / -0.4 |
 | NOISE 5 / 10 | -15.0 / -7.8 | -13.6 / -7.6 |
-| Pulse + sawtooth | +3.3 | +3.4 |
-| + SUB 10 + NOISE 10 | +4.0 | +4.3 |
+| Pulse + sawtooth | +3.3 | +3.2 |
+| + SUB 10 | +3.8 | +3.8 |
+| + SUB 10 + NOISE 10 | +4.0 | +3.9 |
 
 The sliders' courses:
 
@@ -76,17 +77,17 @@ The sliders' courses:
 | PWM, narrow part of the cycle: instrument | 49.6 % | 45.0 % | 30.7 % | 17.4 % | 5.3 % |
 | model | 50.0 % | 45.0 % | 30.7 % | 17.4 % | 5.0 % |
 | ATTACK, 10 % to 90 %: instrument | 2 ms | 24 ms | 156 ms | 0.49 s | 2.49 s |
-| model | 2 ms | 22 ms | 156 ms | 0.49 s | 2.51 s |
+| model | 2 ms | 22 ms | 154 ms | 0.48 s | 2.48 s |
 | DECAY to 10 %: instrument | 4 ms | 64 ms | 0.65 s | 2.91 s | 11.4 s |
-| model | 3 ms | 64 ms | 0.64 s | 2.46 s | 11.0 s |
-| RELEASE to 10 %: instrument | 3 ms | 62 ms | 0.64 s | 2.07 s | 10.7 s |
-| model | 3 ms | 62 ms | 0.63 s | 2.42 s | 10.9 s |
+| model | 3 ms | 65 ms | 0.65 s | 2.91 s | 11.4 s |
+| RELEASE to 10 %: instrument (read from inside the fall at 7.5 and 10) | 3 ms | 62 ms | 0.64 s | 2.07 s | 10.7 s |
+| model | 3 ms | 61 ms | 0.63 s | 2.04 s | 10.6 s |
 | LFO RATE: instrument | about 0.03 Hz | 0.84 Hz | 3.42 Hz | 11.6 Hz | 22.1 Hz |
 | model | 0.03 Hz | 0.84 Hz | 3.42 Hz | 11.6 Hz | 22.0 Hz |
 | LFO DELAY, vibrato half way in: instrument | | 0.08 s | 0.51 s | 1.31 s | 3.16 s |
-| model | | 0.06 s | 0.40 s | 1.03 s | 2.46 s |
+| model | | 0.06 s | 0.40 s | 1.03 s | 2.47 s |
 | VCA LEVEL against the middle: instrument | -9.2 dB | | 0 | | +10.3 dB |
-| model | -9.8 dB | | 0 | | +9.7 dB |
+| model | -9.7 dB | | 0 | | +9.8 dB |
 
 The model's fastest times read 5, 8 and 7 ms here until 2026-12-21: its VCA followed the
 envelope through the capacitor that the schematic has for GATE only
@@ -115,12 +116,12 @@ The rest:
 | | Instrument | Model |
 | --- | --- | --- |
 | Sawtooth harmonics at 7 / 10.6 / 14.1 / 17.6 kHz, model minus instrument | | -0.1 / 0.0 / +0.2 / +0.4 dB |
-| Low end at HPF 0, as one corner (sag of a 55 Hz pulse) | 13.7 Hz | 13.5 Hz |
+| Low end at HPF 0, as one corner (sag of a 55 Hz pulse) | 13.7 Hz | 13.4 Hz |
 | Noise, density at 2.8 / 5.7 / 11.3 / 16 kHz against 300-1500 Hz | -1.4 / -4.3 / -9.9 / -13.1 dB | -1.8 / -5.0 / -10.7 / -13.6 dB |
 | DCO BEND 5, lever left / right | -124 / +152 cents | -128 / +128 cents |
 | DCO BEND 10 | -749 / +758 cents | -700 / +700 cents |
 | DCO LFO 5 / 10, peak to peak | 194 / 456 cents | 187 / 454 cents |
-| SUSTAIN 5, held level against the peak | 0.44 | 0.50 |
+| SUSTAIN 5, held level against the peak | 0.44 | 0.49 |
 
 ## Envelope shape and filter motion
 
@@ -141,7 +142,7 @@ or preset data changed.
 | Open filter | Instrument | Previous | Current |
 | --- | ---: | ---: | ---: |
 | ATTACK 10, fitted level at 1 s | 40% | 47% | 40% |
-| ATTACK 10, fitted time to top | 3.251 s | 3.366 s | 3.245 s |
+| ATTACK 10, fitted time to top | 3.251 s | 3.366 s | 3.247 s |
 | PWM by ENV at 10, width at 50 ms | 33.6% | 29.6% | 33.5% |
 | Width at 100 ms | 22.1% | 18.3% | 22.4% |
 | Width at 150 ms | 12.9% | 10.6% | 13.3% |
@@ -153,6 +154,12 @@ to the fundamental, `abs(cos(pi * duty))`. Use 20 ms windows aligned to the firs
 2.5% crossing of the fundamental. The LFO range is the 1st to 99th percentile over
 0.05–1.95 s, sensitive to phase. Static manual PWM still matches the middle three
 measured settings to 0.1 percentage point on channel one.
+
+The [waveform study](factory-deepdive.md#waveform-converter) checks this
+against all six channels. Their PWM offsets averaged +1.33 percentage points,
+which the first channel alone hides; they are now within 0.3 points of a square
+on either side. The pitch changes in that study are offline trials. Repeating this page's measurements after
+the free-running DCO change gave the same readings.
 
 For VCF ENV 5 the third harmonic relative to the fundamental at FREQ 2.5 reads
 −16.1 dB at the fundamental's peak and −38.6 dB held on the instrument, against
@@ -172,8 +179,8 @@ by straight lines, or by even factors for times and rates (`SliderLaw` in `math.
 | Control | Was | Instrument | Now |
 | --- | --- | --- | --- |
 | ATTACK at 5, 10 % to 90 % | 26 ms | 156 ms | 156 ms |
-| DECAY at 5, to 10 % | 80 ms | 0.65 s | 0.64 s |
-| DECAY at 10, to 10 % | 6.0 s | 11.4 s | 11.0 s |
+| DECAY at 5, to 10 % | 80 ms | 0.65 s | 0.65 s |
+| DECAY at 10, to 10 % | 6.0 s | 11.4 s | 11.4 s |
 | LFO RATE at 0 / 2.5 / 5 / 7.5 | 0.3 / 5.7 / 11.2 / 16.6 Hz | 0.03 / 0.84 / 3.42 / 11.6 Hz | as the instrument |
 | LFO DELAY at 5 / 7.5, half way in | 0.08 / 0.44 s | 0.51 / 1.31 s | 0.40 / 1.03 s |
 | VCA LEVEL, stops against the middle | -11.7 / +2.5 dB | -9.2 / +10.3 dB | -9.8 / +9.8 dB |
@@ -183,7 +190,7 @@ by straight lines, or by even factors for times and rates (`SliderLaw` in `math.
 | SUB 10 against the pulse | -1.5 dB | -0.4 dB | -0.4 dB |
 | NOISE 10 against the pulse | -9.8 dB, white | -7.8 dB, falling above 4 kHz | -7.6 dB, a low-pass at 4 kHz |
 | Top, sawtooth at 17.6 kHz | 3.2 dB too bright | | a low-pass at 18 kHz, within 0.4 dB |
-| Low end at HPF 0 | 3.7 Hz | 13.7 Hz | 13.5 Hz |
+| Low end at HPF 0 | 3.7 Hz | 13.7 Hz | 13.4 Hz |
 | HPF corners | 235 / 517 / 1102 Hz | 250 / 555 / 1173 Hz | 250 / 550 / 1176 Hz |
 | DCO BEND 5, lever at full | 350 cents | 124 to 152 cents | 128 cents |
 | DCO LFO 1.9 / 5 / 10, each way | 57 / 150 / 300 cents | 18 (the instrument of the factory patches, 39 counts) / 97 / 228 cents | 17 / 93 / 228 cents |
@@ -273,17 +280,35 @@ starts with were rewritten to sound the same; what a friend saved before is not 
   (commit `9a4eafd`) should it ever be wanted again.
 - **Automation a host has drawn** for one of these sliders sounds different too.
 
+### Separate decay and release
+
+The IR3R01 has separate controls through R52 and R53 on printed p. 9. Each time
+to 1% in `panel_laws.h` is twice the rounded dry time to 10%. At zero, use the
+high-frequency slopes from the [organ study](factory-deepdive.md#the-organs-click-and-how-the-envelope-reaches-the-filter).
+The original model fell at 23 dB/ms against about 17 and 14 dB/ms. Scaling its
+2 ms time by 1.4 and 1.6 gives estimated 2.8 and 3.2 ms; now 2.7 and 3.0 for the same
+slopes, since a note ends sooner ([the ends of the notes](factory-deepdive.md#what-is-still-missing)).
+That study also read RELEASE at 7.5 and 10 again from the held level: 2.12 and 11.3 s to 10%,
+where this page's table starts inside the fall. The output window above
+is too long to resolve these directly. ATTACK stays at 1 ms at zero.
+
+Both envelopes use the new laws. The defaults and our 80 presets were moved by
+inverting the new laws at the old times, limited to the panel range and rounded to
+0.01. Previously saved patches and sessions keep their positions and can sound
+different. The [four stages](factory-deepdive.md#four-stages) cover the bank checks.
+
 ## The instrument's own patches (2026-12-21)
 
 The 56 patches of the JUNO-60's memory are factory presets 81 to 136, under their bank and
 number ("11 Strings 1" to "78 Synthesizer Drum") and the tag JUNO-60 (`dsp/src/presets.cpp`).
 
-- **Where the settings come from.** Two sources. The switches, the envelope's times and the
-  LFO's RATE and DELAY are `patches/Juno60.csv` of junox
+- **Where the settings come from.** Two sources. The switches, ATTACK, DECAY and the
+  LFO's DELAY are from `patches/Juno60.csv` of junox
   (https://github.com/pendragon-andyh/junox, GPL-3.0), by the same Andy Harman as the
   recordings above. It reads like the patch chart of the Owner's Manual: every slider in halves
   of a division. They are positions of sliders, which is what the laws above are for, so they
-  go onto the panel as they stand. The other sliders (PWM, SUB, NOISE, the VCF's five, VCA
+  go onto the panel as they stand. RELEASE and LFO RATE use the time and rate estimated
+  from the cassette bytes. The other sliders (PWM, SUB, NOISE, the VCF's five, VCA
   LEVEL, SUSTAIN and the DCO's LFO) are since later that day what the memory itself holds:
   the factory patches' data cassette (group 1, https://www.synthmania.com/juno-60.htm), each
   byte placed where its slider stood, 5 + (byte - 127.5) / 28.6. The chart rounds those to
@@ -325,7 +350,7 @@ Measured and not changed; nothing here is decided.
 
 - **SUB and NOISE between their ends.** At 5 the instrument is 1.0 dB (SUB) and 1.4 dB (NOISE)
   quieter than half way.
-- **SUSTAIN** at 5 holds 0.44 of the peak on the fast-decay take and 0.51 in the model.
+- **SUSTAIN** at 5 holds 0.44 of the peak on the fast-decay take and 0.49 in the model.
 - **ENV on the cutoff.** Read once by hand, from how far the cutoff moves: ENV 5 about 4.5 to
   5 octaves and ENV 10 12 to 13.6 (model 5.9 and 11.7). It seems to start slowly, as the
   LFO's sliders did. The modulation check above measures harmonics, not an absolute span.
@@ -336,9 +361,6 @@ Measured and not changed; nothing here is decided.
   ([factory-deepdive.md](factory-deepdive.md#the-lfo-measured-further-and-built)).
 - **VCF on the bender panel.** At 10 the lever left pulls an open filter down to about
   4.5 kHz; the takes do not allow more than that.
-- **The fast ends**: ATTACK, DECAY and RELEASE at 0 are the specification's 1 ms and 2 ms. The
-  takes read 2, 4 and 3 ms through a window of one cycle of the note, and the model now reads
-  2, 3 and 3 ms through the same window.
 - **VCF on the bender panel** is still straight, as the LFO's slider was.
 - **Not measured**: key assignment, the unison takes (the
   JUNO-60 has no unison; they are in the set for another reason).

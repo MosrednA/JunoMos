@@ -37,22 +37,59 @@ double Chorus::LowPass::process (double input) noexcept
     return v2;
 }
 
-/** Third-order Lagrange interpolation between four samples. */
-double Chorus::read (double delaySamples) const noexcept
+void Chorus::Line::silence() noexcept
 {
-    const int whole = static_cast<int> (delaySamples);
-    const double d = delaySamples - whole;
-    const int base = writeIndex - whole;
+    samples.fill (0.0);
+    held = 0.0;
+    loss = 0.0;
+    first.s1 = first.s2 = 0.0;
+    second.s1 = second.s2 = 0.0;
+    decimator.reset();
+}
 
-    const double y0 = history[static_cast<size_t> ((base + 1) & mask)];
-    const double y1 = history[static_cast<size_t> (base & mask)];
-    const double y2 = history[static_cast<size_t> ((base - 1) & mask)];
-    const double y3 = history[static_cast<size_t> ((base - 2) & mask)];
+double Chorus::Line::advance (double cycles, double lead, double from, double to) noexcept
+{
+    constexpr int mask = chorus_circuit::samplesHeld - 1;
 
-    return y0 * (-d * (d - 1.0) * (d - 2.0) / 6.0)
-           + y1 * ((d + 1.0) * (d - 1.0) * (d - 2.0) / 2.0)
-           + y2 * (-(d + 1.0) * d * (d - 2.0) / 2.0)
-           + y3 * ((d + 1.0) * d * (d - 1.0) / 6.0);
+    // Take in what the clock asks for. The input lies `lead` cycles behind
+    // the output, for the time the filters after the line take here.
+    const double writeTo = readAt + cycles - lead;
+
+    while (nextWrite <= writeTo)
+    {
+        const double since = (writeTo - nextWrite) / (writeTo - writtenTo);
+        samples[static_cast<size_t> (nextWrite & mask)] = to + (from - to) * since;
+        ++nextWrite;
+    }
+
+    writtenTo = writeTo;
+
+    // Give out the sample that came in a full line ago, and hold it.
+    const double readTo = readAt + cycles;
+    double area = 0.0;
+    double left = 1.0;
+
+    while (nextRead <= readTo)
+    {
+        const double since = std::min ((readTo - nextRead) / cycles, left);
+        area += held * (left - since);
+        left = since;
+        held = samples[static_cast<size_t> (nextRead & mask)];
+        ++nextRead;
+    }
+
+    area += held * left;
+    readAt = readTo;
+
+    if (readAt >= chorus_circuit::samplesHeld)
+    {
+        readAt -= chorus_circuit::samplesHeld;
+        writtenTo -= chorus_circuit::samplesHeld;
+        nextRead -= chorus_circuit::samplesHeld;
+        nextWrite -= chorus_circuit::samplesHeld;
+    }
+
+    return area;
 }
 
 void Chorus::prepare (double sampleRate)
@@ -61,20 +98,22 @@ void Chorus::prepare (double sampleRate)
 
     rate = sampleRate;
 
-    const double longest = (std::max (centreSeconds[0] + depthSeconds[0], centreSeconds[1] + depthSeconds[1])) * sampleRate + 8.0;
-    int size = 1;
-
-    while (size < static_cast<int> (longest))
-        size *= 2;
-
-    history.assign (static_cast<size_t> (size), 0.0);
-    mask = size - 1;
+    // The steps of the lines hold frequencies far above the host's, which
+    // the filters after them take down before the decimator does the rest.
+    oversampling = Decimator::factorFor (sampleRate);
+    fineRate = sampleRate * oversampling;
 
     for (auto& line : lines)
     {
-        line.first.set (firstCornerHz, firstQ, sampleRate);
-        line.second.set (secondCornerHz, secondQ, sampleRate);
+        line.first.set (firstCornerHz, firstQ, fineRate);
+        line.second.set (secondCornerHz, secondQ, fineRate);
+        line.decimator.prepare (oversampling);
+        line.readAt = line.writtenTo = 0.0;
+        line.nextRead = line.nextWrite = 1;
     }
+
+    // One sample more: the input is drawn through the sample before last.
+    lateSeconds = (lines[0].decimator.latency() + 1) / sampleRate;
 
     preFirst.set (firstCornerHz, firstQ, sampleRate);
     preSecond.set (secondCornerHz, secondQ, sampleRate);
@@ -84,7 +123,7 @@ void Chorus::prepare (double sampleRate)
     switching = 1.0 - std::exp (-1.0 / (switchSeconds * sampleRate));
     inputCoefficient = 1.0 - std::exp (-2.0 * pi * inputCornerHz / sampleRate);
     couplingCoefficient = 1.0 - std::exp (-2.0 * pi * couplingCornerHz / sampleRate);
-    lineCoefficient = 1.0 - std::exp (-2.0 * pi * lineCornerHz / sampleRate);
+    lineCoefficient = 1.0 - std::exp (-2.0 * pi * lineCornerHz / fineRate);
 
     reset();
     setButtons (false, false);
@@ -102,17 +141,13 @@ void Chorus::reset() noexcept
 
 void Chorus::silence() noexcept
 {
-    std::fill (history.begin(), history.end(), 0.0);
-    writeIndex = 0;
+    recent.fill (0.0);
+    reached = 0.0;
     inputState = 0.0;
     couplingState = 0.0;
 
     for (auto& line : lines)
-    {
-        line.loss = 0.0;
-        line.first.s1 = line.first.s2 = 0.0;
-        line.second.s1 = line.second.s2 = 0.0;
-    }
+        line.silence();
 
     preFirst.s1 = preFirst.s2 = 0.0;
     preSecond.s1 = preSecond.s2 = 0.0;
@@ -140,7 +175,8 @@ void Chorus::setNoise (double share) noexcept
     // Twice the share is the factor in level: the estimate at 0.5, four
     // times it at 1, rising with the square so the knob's low half stays fine.
     const double amount = 2.0 * std::clamp (share, 0.0, 1.0);
-    hiss = chorus_circuit::hissAtFive * amount * amount;
+    // Spread over the whole fine band, of which the host's band is a part.
+    hiss = chorus_circuit::hissAtFive * amount * amount * std::sqrt (static_cast<double> (oversampling));
 }
 
 void Chorus::process (double input, double& left, double& right) noexcept
@@ -178,8 +214,22 @@ void Chorus::process (double input, double& left, double& right) noexcept
     if (std::abs (couplingState) < tiny)
         couplingState = 0.0;
 
-    // What the line holds, clipped evenly at top and bottom.
-    history[static_cast<size_t> (writeIndex)] = clipLevel * tanhFast (inputState / clipLevel);
+    // What the lines are given, clipped evenly at top and bottom, and the
+    // course between the last samples but one: third-order Lagrange.
+    recent = { recent[1], recent[2], recent[3], clipLevel * tanhFast (inputState / clipLevel) };
+    std::array<double, 5> course {};
+    course[0] = reached;
+
+    for (int k = 1; k <= oversampling; ++k)
+    {
+        const double d = static_cast<double> (k) / oversampling;
+        course[static_cast<size_t> (k)] = recent[0] * (-d * (d - 1.0) * (d - 2.0) / 6.0)
+                                          + recent[1] * ((d + 1.0) * (d - 1.0) * (d - 2.0) / 2.0)
+                                          + recent[2] * (-(d + 1.0) * d * (d - 2.0) / 2.0)
+                                          + recent[3] * ((d + 1.0) * d * (d - 1.0) / 6.0);
+    }
+
+    reached = course[static_cast<size_t> (oversampling)];
 
     // The second line gets the oscillator upside down in I and in II, so
     // one delay grows while the other shrinks. With both buttons in the two
@@ -187,26 +237,35 @@ void Chorus::process (double input, double& left, double& right) noexcept
     // right delay correlate at +0.999, where I and II give -1), which is
     // why that mode is heard as mono. How the board does it could not be
     // read from the scan.
-    const double first = read ((centreSeconds[0] + depthSeconds[0] * depth * sweep) * rate);
-    const double second = read ((centreSeconds[1] + (both ? 1.0 : -1.0) * depthSeconds[1] * depth * sweep) * rate);
-    const std::array<double, 2> delayed { first, second };
+    const std::array<double, 2> sweeps { sweep, both ? sweep : -sweep };
     std::array<double, 2> out {};
 
     for (size_t i = 0; i < lines.size(); ++i)
     {
         auto& line = lines[i];
-        line.loss += lineCoefficient * (delayed[i] - line.loss);
+        // Half a cycle more: a sample is held for one, so it is that late on average.
+        const double clockHz = (samplesHeld + 0.5) / (centreSeconds[i] + depthSeconds[i] * depth * sweeps[i]);
+        const double cycles = clockHz / fineRate;
+        const double lead = clockHz * lateSeconds;
+        std::array<double, 4> fine {};
 
-        if (std::abs (line.loss) < tiny)
-            line.loss = 0.0;
+        for (int k = 0; k < oversampling; ++k)
+        {
+            const auto at = static_cast<size_t> (k);
+            line.loss += lineCoefficient * (line.advance (cycles, lead, course[at], course[at + 1]) - line.loss);
 
-        // The hiss is as bright as the filters after the line let it be: on
-        // the recordings it does not lose its top as the signal does.
-        const double noise = hiss > 0.0 ? hiss * hissSources[i].gaussian() : 0.0;
-        out[i] = line.second.process (line.first.process (line.loss + noise));
+            if (std::abs (line.loss) < tiny)
+                line.loss = 0.0;
+
+            // The hiss is as bright as the filters after the line let it be: on
+            // the recordings it does not lose its top as the signal does.
+            const double noise = hiss > 0.0 ? hiss * hissSources[i].gaussian() : 0.0;
+            fine[at] = line.second.process (line.first.process (line.loss + noise));
+        }
+
+        out[i] = line.decimator.process (fine.data());
     }
 
-    writeIndex = (writeIndex + 1) & mask;
     left = input + wet * out[0];
     right = input + wet * out[1];
 }

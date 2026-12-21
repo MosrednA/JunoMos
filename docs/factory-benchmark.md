@@ -41,7 +41,7 @@ replaces the fixed chord and uses the existing 32-sample render grid. The benchm
 adds 500 ms of pre-roll for resonant filters and trims it before comparison. The raw
 `*.render.wav` retains that pre-roll. Archive the CSVs before running again.
 
-Since 2026-12-21 the 56 scores are a second version: the same keys and releases, with a
+The second version of the 56 scores kept the same keys and releases, with a
 held note split where the key was struck again (317 strikes in 37 clips, each one heard by
 Blink and confirmed by a rise of 6 dB or more in the recording;
 [how](factory-deepdive.md#the-scores)). The first version and its results are in
@@ -50,16 +50,48 @@ first version. With the second, the 47 ranked clips have median distance 0.0947 
 0.0954), median frame cosine 0.912 (was 0.902) and median envelope correlation 0.820
 (was 0.810), so compare a trial only against a baseline run on the same scores.
 
+### Frozen scores v3
+
+The active scores are now v3. The second version is archived in `renders/video/scores-v2/`.
+To reproduce the selection locally, use the renderer from `6b27454` and the saved v2,
+`blink/` (corrected for RANGE) and `reviewed/15.score` inputs. Run
+`python -B tools/refine_scores.py` once. It writes the candidates' measurements to
+`scores-v3/selection.csv` and the chosen scores to `scores-v3/`. Review those before
+copying the 56 score files into `renders/video/`. The usual benchmark command above
+uses the active scores without reselecting them. A fresh `--transcribe` alone cannot
+reconstruct these local inputs.
+
+For each pitched clip, match keys and onsets within 80 ms one-to-one, allowing a common
+octave correction either way. Compare v2, corrected Blink, v2 with timing transferred
+only for matching notes, and the reviewed bass part where available. Reject overlapping
+copies of a key or more than six keys down. Maximise frame cosine plus envelope
+correlation minus spectral distance, allowing a loss of at most 0.005 on either
+similarity measure and 0.01 on distance relative to v2. These tolerances are estimates.
+The [four stages](factory-deepdive.md#four-stages) separate that selection gain from DSP.
+
+The player and `metrics.csv` also give the RMS error between stereo level traces in
+10 ms frames. Each trace is divided by its whole-clip RMS. Attack covers the first
+50 ms after any key starts, held covers the remaining time with keys down, and tail
+covers the rest after the first onset, including gaps. A missing phase stays blank.
+These are ensemble levels, so a held bass can contribute to another note's attack.
+
 ## Listening and exports
 
-All five players open directly from disk under `renders/video/`, or over the
+The players open directly from disk under `renders/video/`, or over the
 `listening-pages` entry of `.claude/launch.json` (port 8766), which serves that folder. The pages,
 recordings, scores and study helpers are local and excluded from Git.
-The letters depend on the page. A always plays the recorded instrument.
+The letters depend on the page. A plays the recorded instrument except in the
+RELEASE step test, where all four tracks are model renders.
 
 | Page | What to compare |
 | --- | --- |
 | `index.html` | All 56 patches. B plays the latest factory benchmark render. Only the first 47 enter the ranking. |
+| `waveform/index.html` | [Waveform converter](factory-deepdive.md#waveform-converter) on all 56. B is the free-running DCO. C, the current engine, centres and tightens the PWM trims. D adds pulse timing and 3% more saw level. Try 33, 47, 53, 15 and 64. `changes.csv` covers the player and `trials.csv` the full experiment. |
+| `now/index.html` | The latest step on all 56: the engine before (B) and after (C) [the ends of the notes](factory-deepdive.md#what-is-still-missing). Try 72, 78, 38, 35 and 23. |
+| `analog/index.html` | [What is still missing](factory-deepdive.md#what-is-still-missing) on all 56. B is the engine before, C the current engine with the sampling clock of the chorus lines and chip offsets. D is a trial with channels that differ as well. Try 73, 78, 58, 12 and 64. |
+| `dco/index.html` | [Free-running DCO](factory-deepdive.md#free-running-dco) on all 56. B is the mixer and envelope build. C runs from boot and D after each voice's first key. `phase.csv` includes the six additional starts. |
+| `dco/step.html` | All 56, model only. A/B change RELEASE by one panel step with the old paused counters, C/D with the adopted free-running counters after first key. Try 36 at 6.38 s. |
+| `evolution/index.html` | All 56 patches with the same v3 performance. B is `6b27454`, C adds the switched mixer and D adds the new envelope times. Try 15, 64, 22 and 16. `changes.csv` contains all three sets of readings. |
 | `cassette/index.html` | Eight patches. B is the current baseline at render time. C tests shared panel curves. D uses six cassette values. E uses only cassette FREQ. The CSV also includes a PWM-only trial. |
 | `engine/index.html` | Thirteen clips. For dry attacks B is the previous engine and C the corrected attack. For filter clips B is the corrected engine and C the rejected global FREQ/PWM change. The page's `index.html` was overwritten by mistake on 2026-12-21; its clips and `results.js` were rebuilt with `compare_engine.py` and that morning's renderer (`engine/README.txt`). |
 | `trials/index.html` | Historical four-patch comparison. B predates the attack correction. C uses individual render overrides. |
@@ -67,6 +99,7 @@ The letters depend on the page. A always plays the recorded instrument.
 | `core/index.html` | All 56 patches. B is the latest benchmark render. C keeps the engine and plays the filter where both filmed instruments have it: the cassette's bytes for FREQ, KYBD and VCF ENV, KYBD following RANGE, the filter 0.55 octave lower and VCF ENV with its toe ([why](factory-deepdive.md#the-core-where-the-filter-sits)). |
 | `built/index.html` | All 56 patches. B is the stored benchmark render from before the filter was moved. C is the engine as built on 2026-12-21, presets included ([what](factory-deepdive.md#what-was-built)). Build it with `python renders/video/deepdive2/listen_engine.py`; where a vibrato could be measured it is written under the numbers. |
 | `bend/index.html` | All 56 patches. B is the engine before the envelope was bent on its way to the filter, C the engine with it and with VCF ENV as one straight line ([why](factory-deepdive.md#the-organs-click-and-how-the-envelope-reaches-the-filter)). Built with `python renders/video/deepdive2/listen_env.py`; B is `renders/before-env/junomos_render_before.exe`. |
+| `body/index.html` | [Body and articulation](factory-deepdive.md#body-and-articulation). Seven patches. B plays the frozen score, C a different estimate of the performance, D the same notes as C with temporary panel changes. Start with 15 and 64. Local scripts and results in `renders/body/`. |
 
 Start with `cassette/index.html#47` and switch B/D during a held note.
 Compare B/E on 51 and 16 to hear the trade-off. Use B/C to judge a shared

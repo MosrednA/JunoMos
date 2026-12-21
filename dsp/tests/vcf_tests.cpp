@@ -248,3 +248,95 @@ TEST_CASE ("ordinary signals need few Newton steps", "[vcf]")
 
     CHECK (static_cast<double> (total) / count < 4.0);
 }
+
+TEST_CASE ("chip offsets give the filter's oscillation a second harmonic", "[vcf]")
+{
+    // Harmonic 2 against harmonic 1 of the oscillation at RESO 10, in dB.
+    const auto secondHarmonic = [] (const Vcf::Offsets& offsets)
+    {
+        const double sampleRate = 192000.0;
+        const double hz = 1000.0;
+        const double g = Vcf::integratorGain (hz, sampleRate);
+        Vcf vcf;
+        vcf.setOffsets (offsets);
+        vcf.reset();
+        std::vector<double> tail;
+
+        for (int n = 0; n < 192000; ++n)
+        {
+            const double out = vcf.process (n == 0 ? 0.1 : 0.0, g, vcf_calibration::resonanceAtTen);
+
+            if (n >= 96000)
+                tail.push_back (out);
+        }
+
+        // The pitch as it is, counted, so that the harmonics are read on it.
+        double mean = 0.0;
+
+        for (double value : tail)
+            mean += value / static_cast<double> (tail.size());
+
+        double firstCrossing = -1.0, lastCrossing = 0.0;
+        int periods = -1;
+
+        for (size_t n = 1; n < tail.size(); ++n)
+        {
+            const double before = tail[n - 1] - mean, after = tail[n] - mean;
+
+            if (before < 0.0 && after >= 0.0)
+            {
+                lastCrossing = static_cast<double> (n) - after / (after - before);
+                firstCrossing = firstCrossing < 0.0 ? lastCrossing : firstCrossing;
+                ++periods;
+            }
+        }
+
+        const double turns = periods / (lastCrossing - firstCrossing);
+
+        const auto amplitude = [&] (int harmonic)
+        {
+            double re = 0.0, im = 0.0;
+
+            for (size_t n = 0; n < tail.size(); ++n)
+            {
+                const double angle = 2.0 * pi * harmonic * turns * static_cast<double> (n);
+                const double window = 0.5 - 0.5 * std::cos (2.0 * pi * static_cast<double> (n) / static_cast<double> (tail.size()));
+                re += window * (tail[n] - mean) * std::cos (angle);
+                im += window * (tail[n] - mean) * std::sin (angle);
+            }
+
+            return std::hypot (re, im);
+        };
+
+        return 20.0 * std::log10 (amplitude (2) / amplitude (1));
+    };
+
+    CHECK (secondHarmonic ({}) < -90.0);
+
+    // 2 mV on each pair, the signs mixed.
+    const double offset = 2.0e-3 / 0.052;
+    const double level = secondHarmonic ({ offset, -offset, offset, offset, -offset });
+    INFO (level << " dB");
+    CHECK (level > -60.0);
+    CHECK (level < -35.0);
+}
+
+TEST_CASE ("a filter with offsets starts from where it rests", "[vcf]")
+{
+    const Vcf::Offsets offsets { 0.05, 0.09, -0.06, -0.04, 0.05 };
+
+    for (double resonance : { 0.0, 1.0, 1.9 })
+    {
+        Vcf vcf;
+        vcf.setOffsets (offsets);
+        const double rest = vcf.settle (resonance);
+        const double g = Vcf::integratorGain (500.0, 192000.0);
+
+        for (int n = 0; n < 2000; ++n)
+            REQUIRE (std::abs (vcf.process (0.0, g, resonance) - rest) < 1.0e-6);
+
+        // And the certain way agrees with Newton with the offsets in.
+        const double certain = vcf.solveByBisection (0.4, g, resonance)[3];
+        CHECK (std::abs (vcf.process (0.4, g, resonance) - certain) < 1.0e-6);
+    }
+}

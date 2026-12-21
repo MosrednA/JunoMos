@@ -421,6 +421,48 @@ TEST_CASE ("mode I sweeps the two delay lines against each other", "[chorus]")
                  / (depthSeconds[0] + depthSeconds[1]) < 0.3);
 }
 
+TEST_CASE ("the delayed copy loses its top as the delay grows", "[chorus]")
+{
+    using namespace chorus_circuit;
+
+    // The level of the first line's copy of a sine over 4 ms, around the
+    // shortest and the longest delay of a sweep in I.
+    const auto copyAt = [] (double hz, double turnsOfSweep)
+    {
+        Chorus chorus;
+        chorus.prepare (rate);
+        chorus.setButtons (true, false);
+        const int middle = static_cast<int> ((1.0 + turnsOfSweep) * periodI * rate);
+        const int half = 96;
+        double re = 0.0, im = 0.0;
+
+        for (int n = 0; n < middle + half; ++n)
+        {
+            const double angle = 2.0 * pi * hz * n / rate;
+            const double input = 0.1 * std::sin (angle);
+            double left = 0.0, right = 0.0;
+            chorus.process (input, left, right);
+
+            if (n >= middle - half)
+            {
+                re += (left - input) * std::sin (angle);
+                im += (left - input) * std::cos (angle);
+            }
+        }
+
+        return 20.0 * std::log10 (std::hypot (re, im) / (0.1 * half));
+    };
+
+    // The sweep starts at its lowest and is at its highest half a turn on.
+    // The steps of the line's clock take sinc (f / clock): at 8 kHz that is
+    // 0.1 dB at 85 kHz and 1.5 dB at 25 kHz, and nothing at 500 Hz.
+    const double low = copyAt (500.0, 0.5) - copyAt (500.0, 0.0);
+    const double high = copyAt (8000.0, 0.5) - copyAt (8000.0, 0.0);
+    INFO ("500 Hz " << low << " dB, 8 kHz " << high << " dB");
+    CHECK (std::abs (low) < 0.05);
+    CHECK (high == Catch::Approx (-1.4).margin (0.3));
+}
+
 TEST_CASE ("chorus DEPTH at 0 holds the lines still", "[chorus]")
 {
     const auto measured = echoes (true, false, 0.0, 3.0);

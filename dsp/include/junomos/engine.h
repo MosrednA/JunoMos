@@ -173,6 +173,7 @@ private:
     double filterAttackSlider = -1.0, filterDecaySlider = -1.0, filterReleaseSlider = -1.0;
 
     Smoothed sawLevel, pulseLevel, subLevel, noiseLevel, pwmDepth;
+    Smoothed subLoading, pulseLoading;
     Smoothed cutoffOctaves, envelopeOctaves, keyFollow, resonance, sustain;
     Smoothed lfoCents, lfoOctaves, bendCents, bendOctaves;
     Smoothed hpfCorner, outputGain;

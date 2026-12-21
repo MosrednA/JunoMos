@@ -13,6 +13,10 @@ namespace junomos
 class Decimator
 {
 public:
+    /** How many times over a circuit that makes new frequencies runs at this
+        host rate: four times at 44.1 and 48 kHz, so 176 kHz or more. */
+    static int factorFor (double sampleRate) noexcept { return sampleRate <= 50000.0 ? 4 : (sampleRate <= 100000.0 ? 2 : 1); }
+
     /** `factor` is 1, 2 or 4. Allocates; call it outside the audio thread. */
     void prepare (int factor);
     void reset() noexcept;

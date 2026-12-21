@@ -134,9 +134,9 @@ struct Patch
     double vcaLevel = 7.0;
 
     double attack = 0.0;
-    double decay = 2.7;
+    double decay = 2.68;
     double sustain = 5.0;
-    double release = 1.6;
+    double release = 1.49;
 
     bool chorusI = false;
     bool chorusII = false;
@@ -175,9 +175,9 @@ struct Patch
         VCA; off, the filter follows ENV as on the instrument. */
     bool filterEnvelope = false;
     double filterAttack = 0.0;
-    double filterDecay = 2.7;
+    double filterDecay = 2.68;
     double filterSustain = 5.0;
-    double filterRelease = 1.6;
+    double filterRelease = 1.49;
 
     /** How hard the mixer drives the filter: 5 is the circuit as read, each
         step up or down 2.4 dB. */

@@ -390,19 +390,13 @@ def package_pair(p):
     p.path("pair.js").write_text("document.currentScript.pair=" + json.dumps(pair), encoding="ascii")
 
 
-def compare(p, a, b):
+def metrics(a, b):
+    power = np.sqrt(np.mean(a * a)), np.sqrt(np.mean(b * b))
+    if min(power) <= 0 or not np.isfinite(power).all():
+        raise ValueError("Invalid benchmark audio")
     ba, ea, wa = analyse(a)
     bb, eb, wb = analyse(b)
     sa, sb = spectra(a), spectra(b)
-    power = np.sqrt(np.mean(a * a)), np.sqrt(np.mean(b * b))
-    if min(power) <= 0:
-        raise ValueError(f"No sound for {p.code}")
-    # One common headroom adjustment after matching whole-clip RMS.
-    pair = [a / power[0], b / power[1]]
-    gain = min(0.12, 0.95 / max(abs(x).max() for x in pair))
-    for label, x in zip(("A", "B"), pair):
-        sf.write(p.path(label + ".wav"), x * gain, RATE, subtype="PCM_16")
-    package_pair(p)
     # Cosine in each frame, weighted by energy in the reference. Silence in
     # the model counts against the performance fit.
     norm = np.linalg.norm(sa, axis=1) * np.linalg.norm(sb, axis=1)
@@ -419,6 +413,44 @@ def compare(p, a, b):
         "rms_A": float(20 * np.log10(power[0])),
         "rms_B": float(20 * np.log10(power[1])),
     }
+
+
+def phase_errors(a, b, notes):
+    """Relative RMS error per phase of the performance, in 10 ms frames.
+
+    An attack includes the first 50 ms of any key. A tail starts once all
+    keys are up. Concurrent notes contribute to the same stereo frame.
+    """
+    def levels(x):
+        y = np.sqrt((x.reshape(-1, RATE // 100, 2) ** 2).mean((1, 2)))
+        return y / np.sqrt(np.mean(y ** 2))
+
+    x, y = levels(a), levels(b)
+    t = (np.arange(len(x)) + 0.5) / 100
+    attack = np.zeros(len(x), bool)
+    down = np.zeros(len(x), bool)
+    for on, off, _ in notes:
+        attack |= (t >= on) & (t < on + 0.05)
+        down |= (t >= on) & (t < off)
+
+    def error(mask):
+        if not mask.any():
+            return None
+        return float(np.sqrt(np.mean((x[mask] - y[mask]) ** 2)))
+
+    tail = ~attack & ~down & (t >= min(on for on, _, _ in notes))
+    return dict(attack_error=error(attack), held_error=error(down & ~attack), tail_error=error(tail))
+
+
+def compare(p, a, b):
+    result = metrics(a, b)
+    # One common headroom adjustment after matching whole-clip RMS.
+    pair = [x / np.sqrt(np.mean(x * x)) for x in (a, b)]
+    gain = min(0.12, 0.95 / max(abs(x).max() for x in pair))
+    for label, x in zip(("A", "B"), pair):
+        sf.write(p.path(label + ".wav"), x * gain, RATE, subtype="PCM_16")
+    package_pair(p)
+    return result
 
 
 def estimate(p):
@@ -447,8 +479,12 @@ def benchmark(p):
     a = reference(p)
     b = sf.read(raw, start=RATE // 2, frames=len(a), dtype="float32")[0]
     result = compare(p, a, b)
+    result.update(phase_errors(a, b, notes))
     chords = harmony(notes) if p.code < 71 else []
     method = "reviewed" if p.code in STRINGS else "template" if p.code < 68 else "gesture"
+    refined = OUT / "scores-v3" / p.path("score").name
+    if p.code < 68 and refined.exists() and refined.read_bytes() == p.path("score").read_bytes():
+        method = "v3"
     return dict(
         code=p.code,
         preset=p.number,

@@ -1,9 +1,9 @@
 #pragma once
 
+#include "junomos/decimator.h"
 #include "junomos/math.h"
 
 #include <array>
-#include <vector>
 
 namespace junomos
 {
@@ -106,12 +106,18 @@ namespace chorus_circuit
         the direct signal at low frequencies. */
     inline constexpr double wetLevel = (47.0 / 39.0) * 1.14;
 
-    /** Each delayed copy loses its top as a first-order low-pass at 5.2 kHz
-        would, beyond the filters above: measured on the recordings, where
-        it fits to 0.1 dB up to 6 kHz. The schematic shows no such part; the
-        lines themselves (their transfer losses and sampling) are the likely
-        cause. */
-    inline constexpr double lineCornerHz = 5200.0;
+    /** A line of 256 stages holds 128 samples: two clock phases move a
+        sample on by two stages a cycle (MN3009 data sheet: delay = stages
+        over twice the clock). So the clock is 128 over the delay, 24 to
+        85 kHz over the sweep, and the line gives its samples out as steps
+        that long. */
+    inline constexpr int samplesHeld = 128;
+
+    /** Each delayed copy loses more of its top than the filters above and
+        the steps take: measured on the recordings, where a first-order
+        low-pass fits. The schematic shows no such part; the transfer losses
+        inside the lines are the likely cause. */
+    inline constexpr double lineCornerHz = 5500.0;
 
     /** The lines are switched in by FETs behind 150k and 1 uF (R57, C26);
         the time is taken from those two parts and is approximate. */
@@ -152,22 +158,42 @@ private:
         double s1 = 0.0, s2 = 0.0;
     };
 
-    /** What comes after one delay line: its two filter stages. */
-    struct LineOutput
+    /** One delay line and its two filter stages. It counts in cycles of its
+        own clock: `readAt` is where the clock is, `writtenTo` how far the
+        input has been taken in, and a sample leaves a full line after it
+        came in. */
+    struct Line
     {
+        std::array<double, chorus_circuit::samplesHeld> samples {};
+        double readAt = 0.0;
+        double writtenTo = 0.0;
+        int nextRead = 1;
+        int nextWrite = 1;
+        double held = 0.0; // what the line gives out until the next cycle
         double loss = 0.0; // the line's own roll-off, see lineCornerHz
         LowPass first, second;
+        Decimator decimator;
+
+        void silence() noexcept;
+
+        /** One fine step of the clock, over which the input goes from `from`
+            to `to`. Returns the mean of what the line gives out. */
+        double advance (double cycles, double lead, double from, double to) noexcept;
     };
 
-    double read (double delaySamples) const noexcept;
-
+    /** The lines run this many times over the host rate. */
+    int oversampling = 4;
     double rate = 48000.0;
+    double fineRate = 192000.0;
 
-    /** Both lines get the same signal, so one record of it serves both;
-        each reads it at its own delay. Its length is a power of two. */
-    std::vector<double> history;
-    int mask = 0;
-    int writeIndex = 0;
+    /** How much later than the direct signal the lines' path is by its own
+        filters here; the lines take their input in that much later. */
+    double lateSeconds = 0.0;
+
+    /** The lines' input, the last four host samples, and the value the last
+        fine step between them ended at. */
+    std::array<double, 4> recent {};
+    double reached = 0.0;
     double inputState = 0.0;
     double couplingState = 0.0;
 
@@ -189,7 +215,7 @@ private:
     double lineCoefficient = 0.0;
 
     LowPass preFirst, preSecond;
-    std::array<LineOutput, 2> lines;
+    std::array<Line, 2> lines;
     std::array<Random, 2> hissSources { Random (0xB0B1u), Random (0xB0B2u) };
 };
 

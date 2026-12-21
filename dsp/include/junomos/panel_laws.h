@@ -28,16 +28,15 @@ namespace panel_laws
 
     inline double attackSeconds (double slider) noexcept { return attack.geometric (slider); }
 
-    /** How long decay and release take to come down to 1 % of where they
-        started: twice the time to 10 %, which measured 64 ms, 0.65 s, 2.9 s
-        and 11.4 s for the decay and 62 ms, 0.64 s, 2.1 s and 10.7 s for the
-        release at 2.5, 5, 7.5 and 10. The two share a law here, so each
-        place is the mean of both. The specification's 2 ms to 12 s (p. 1)
-        gives the 2 ms at 0, which is too fast to measure, and its 12 s fits
-        the time to 10 %. */
-    inline constexpr SliderLaw decay { { 0.002, 0.126, 1.28, 4.91, 22.1 } };
+    /** Twice the measured times to 10 % of the level, as the VCA gives it
+        (levels::vcaOpens). D and R reach separate inputs on the IR3R01
+        (p. 9, R52 and R53). The fast ends come from the slopes of the dry
+        pulse above 2.5 kHz (docs/against-the-instrument.md). */
+    inline constexpr SliderLaw decay { { 0.0027, 0.128, 1.3, 5.82, 22.8 } };
+    inline constexpr SliderLaw release { { 0.0030, 0.124, 1.28, 4.24, 22.6 } };
 
     inline double decaySeconds (double slider) noexcept { return decay.geometric (slider); }
+    inline double releaseSeconds (double slider) noexcept { return release.geometric (slider); }
 
     /** How far PWM narrows the pulse, as a part of the cycle. Items 9-1 and
         9-2 of the notes give the ends: a square at 0, 95 % one way at 10.

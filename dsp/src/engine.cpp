@@ -8,12 +8,23 @@ namespace junomos
 
 namespace
 {
+    // Service Notes p. 9: R23, R21 and R37+R24 load the mixer at DC.
+    // C5 connects R14 and R5 to it for audio. D1 and D2 conduct on the
+    // negative halves, through R22+R30 and R25+R28 respectively. All
+    // resistances in kilohms. Treat the noise source as low impedance.
+    constexpr double dcLoad = 1.0 / (1.0 / 10 + 1.0 / 39 + 1.0 / 83);
+    constexpr double filterPath = (vcf_circuit::inputResistor + vcf_circuit::stageShunt) / 1000.0;
+    constexpr double resonancePath = (vcf_circuit::resonanceInputResistor + vcf_circuit::resonanceShunt) / 1000.0;
+    constexpr double acLoad = 1.0 / (1.0 / dcLoad + 1.0 / filterPath + 1.0 / resonancePath);
+    constexpr double subLoad = acLoad / (47 + 33);
+    constexpr double pulseLoad = acLoad / (56 + 39);
+
     constexpr double smoothingSeconds = 0.005;
 
     /** Full scale against the filter's unit. Set so that the loudest thing
         the panel does at LEVEL 7 stays under full scale: six low notes with
         sawtooth, pulse and sub oscillator through the open filter and chorus
-        I, which peak at 0.97 (a test holds it to that). One voice with a
+        I (checked in engine_tests.cpp). One voice with a
         sawtooth then peaks near -27 dBFS. Above LEVEL 7 such a chord goes
         over, as it overdrives what follows the instrument. Was 0.17 until
         the chorus's delayed copy was measured 1.6 dB louder, and 0.155 until
@@ -41,17 +52,20 @@ namespace
     // What the envelope's sliders give is in panel_laws.h.
     using panel_laws::attackSeconds;
     using panel_laws::decaySeconds;
+    using panel_laws::releaseSeconds;
 
-    /** Attack stops at 1. Decay and release are counted to 1 % of the
-        distance to their respective targets. */
+    /** Attack stops at 1. Decay and release have twice the time in which
+        the VCA falls to 10 %, which it does while the envelope is still a
+        little higher. */
     const double attackTimeConstants = std::log (Envelope::attackTarget / (Envelope::attackTarget - 1.0));
-    constexpr double decayTimeConstants = 4.605;
+    const double decayTimeConstants = -2.0 * std::log (levels::vcaOpens + 0.1 * (1.0 - levels::vcaOpens));
 
     // The extras are our own; none of these comes from the notes.
 
     /** PORTAMENTO from 3 ms at 0.1 to 3 s at 10, exponential like the
         envelope's sliders, counted to 1 % of the way left. */
     double glideSeconds (double slider) noexcept { return 0.003 * std::pow (1000.0, slider / 10.0); }
+    constexpr double glideTimeConstants = 4.605; // ln (100)
 
     /** DETUNE at 10 puts the outer voices of UNISON 25 cents either way. */
     constexpr double unisonCentsPerUnit = 2.5;
@@ -92,7 +106,7 @@ namespace
 void Engine::prepare (double sampleRate)
 {
     hostRate = sampleRate;
-    const int oversampling = sampleRate <= 50000.0 ? 4 : (sampleRate <= 100000.0 ? 2 : 1);
+    const int oversampling = Decimator::factorFor (sampleRate);
     voiceRate = sampleRate * oversampling;
     decimator.prepare (oversampling);
     smoothingCoefficient = 1.0 - std::exp (-pieceLength / (smoothingSeconds * hostRate));
@@ -232,6 +246,11 @@ void Engine::readPatch() noexcept
     sawLevel.target = patch.saw ? levels::sawPeak * drive : 0.0;
     pulseLevel.target = patch.pulse ? levels::pulsePeak * drive : 0.0;
     subLevel.target = levels::subPeakAtTen * patch.sub / 10.0 * drive;
+    // Fraction of mixer conductance added when each diode is forward
+    // biased. Ease D1 in over the first fifth of SUB (estimate), so a
+    // vanishing signal cannot switch the other waves abruptly.
+    subLoading.target = subLoad * std::clamp (patch.sub / 2.0, 0.0, 1.0);
+    pulseLoading.target = patch.pulse ? pulseLoad : 0.0;
     noiseLevel.target = levels::noiseAtTen * patch.noise / 10.0 * drive;
     driveMakeup.target = std::pow (drive, -driveMakeupPower);
 
@@ -261,7 +280,7 @@ void Engine::readPatch() noexcept
     wheelCents.target = wheelCentsAtFull * modWheel;
 
     control.glideCoefficient = patch.portamento > 0.0
-                                   ? 1.0 - std::exp (-decayTimeConstants * pieceLength / (glideSeconds (patch.portamento) * hostRate))
+                                   ? 1.0 - std::exp (-glideTimeConstants * pieceLength / (glideSeconds (patch.portamento) * hostRate))
                                    : 1.0;
     filterSustain.target = patch.filterSustain / 10.0;
     drift.target = std::clamp (patch.drift / 10.0, 0.0, 1.0);
@@ -290,7 +309,7 @@ void Engine::readPatch() noexcept
     if (patch.release != releaseSlider)
     {
         releaseSlider = patch.release;
-        control.releaseCoefficient = envelopeCoefficient (decaySeconds (patch.release), decayTimeConstants);
+        control.releaseCoefficient = envelopeCoefficient (releaseSeconds (patch.release), decayTimeConstants);
     }
 
     // ENV 2 has the same sliders, so the same times.
@@ -309,7 +328,7 @@ void Engine::readPatch() noexcept
     if (patch.filterRelease != filterReleaseSlider)
     {
         filterReleaseSlider = patch.filterRelease;
-        control.filterReleaseCoefficient = envelopeCoefficient (decaySeconds (patch.filterRelease), decayTimeConstants);
+        control.filterReleaseCoefficient = envelopeCoefficient (releaseSeconds (patch.filterRelease), decayTimeConstants);
     }
 }
 
@@ -608,10 +627,11 @@ void Engine::allSoundOff() noexcept
 
 double Engine::tailSeconds (double releaseSlider) noexcept
 {
-    // A voice stops at 1e-5 of its level (voice.cpp), which takes 2.5 times
-    // as long as the 1 % the slider's time is counted to. The slowest channel
-    // is 3 % slower; the filters behind the voices add a few milliseconds.
-    return 2.5 * 1.03 * decaySeconds (releaseSlider) + 0.05;
+    // At ENV the VCA shuts when the envelope passes levels::vcaOpens; at
+    // GATE it shuts sooner. The slowest channel is 3 % slower, and up to 12 %
+    // more with DRIFT; the filters behind the voices add a few milliseconds.
+    const double timeConstants = -std::log (levels::vcaOpens) / decayTimeConstants;
+    return 1.03 * 1.12 * timeConstants * releaseSeconds (releaseSlider) + 0.05;
 }
 
 int Engine::channelOf (int note) const noexcept
@@ -659,7 +679,8 @@ void Engine::renderPiece() noexcept
     followPerformance();
     readPatch();
 
-    const std::array<Smoothed*, 24> smoothed { &sawLevel, &pulseLevel, &subLevel, &noiseLevel, &pwmDepth,
+    const std::array<Smoothed*, 26> smoothed { &sawLevel, &pulseLevel, &subLevel, &noiseLevel, &pwmDepth,
+                                                &subLoading, &pulseLoading,
                                                 &cutoffOctaves, &envelopeOctaves, &keyFollow, &resonance,
                                                 &sustain, &lfoCents, &lfoOctaves, &bendCents, &bendOctaves,
                                                 &hpfCorner, &outputGain, &unisonCents, &velocityToLevel,
@@ -712,6 +733,8 @@ void Engine::renderPiece() noexcept
     control.pulseLevel = pulseLevel.value;
     control.subLevel = subLevel.value;
     control.noiseLevel = noiseLevel.value;
+    control.subLoad = subLoading.value;
+    control.pulseLoad = pulseLoading.value;
     control.cutoffOctaves = cutoffOctaves.value;
     control.envelopeOctaves = envelopeOctaves.value;
     control.keyFollow = keyFollow.value;

@@ -50,20 +50,23 @@ TEST_CASE ("the envelope's sliders give the times of the recorded instrument", "
     CHECK (within (panel_laws::attackSeconds (7.5) * riseOfAttack, 0.509, 0.02));
     CHECK (within (panel_laws::attackSeconds (10.0) * riseOfAttack, 2.546, 0.02));
 
-    // Between what the decay and what the release measured.
-    CHECK (panel_laws::decaySeconds (5.0) / 2.0 > 0.635);
-    CHECK (panel_laws::decaySeconds (5.0) / 2.0 < 0.647);
-    CHECK (panel_laws::decaySeconds (10.0) / 2.0 > 10.7);
-    CHECK (panel_laws::decaySeconds (10.0) / 2.0 < 11.5);
+    // Fall to 10 % on the separate dry D and R takes.
+    CHECK (within (panel_laws::decaySeconds (5.0) / 2.0, 0.65, 0.01));
+    CHECK (within (panel_laws::releaseSeconds (5.0) / 2.0, 0.64, 0.01));
+    CHECK (within (panel_laws::decaySeconds (7.5) / 2.0, 2.91, 0.01));
+    CHECK (within (panel_laws::releaseSeconds (7.5) / 2.0, 2.12, 0.01));
+    CHECK (within (panel_laws::decaySeconds (10.0) / 2.0, 11.4, 0.01));
+    CHECK (within (panel_laws::releaseSeconds (10.0) / 2.0, 11.3, 0.01));
 
-    // The fast ends are the specification's.
     CHECK (panel_laws::attackSeconds (0.0) == 0.001);
-    CHECK (panel_laws::decaySeconds (0.0) == 0.002);
+    CHECK (panel_laws::decaySeconds (0.0) == 0.0027);
+    CHECK (panel_laws::releaseSeconds (0.0) == 0.0030);
 
     for (double slider = 0.0; slider < 10.0; slider += 0.25)
     {
         CHECK (panel_laws::attackSeconds (slider + 0.25) > panel_laws::attackSeconds (slider));
         CHECK (panel_laws::decaySeconds (slider + 0.25) > panel_laws::decaySeconds (slider));
+        CHECK (panel_laws::releaseSeconds (slider + 0.25) > panel_laws::releaseSeconds (slider));
     }
 }
 

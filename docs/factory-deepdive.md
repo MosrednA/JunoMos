@@ -1,7 +1,7 @@
 # Why some factory patches differ from the video
 
-Status: built into the engine and the presets
-Last verified: 2026-12-21, on top of `e6a7d34` (attack correction included)
+Status: built through the chorus clock, chip offsets and notes' ends of [what is still missing](#what-is-still-missing). The timing, reset and saw level trials of the [waveform converter](#waveform-converter) are offline, and so is the rest of that last section.
+Last verified: 2026-12-21, on top of `6b27454`
 Follows: [factory-benchmark.md](factory-benchmark.md) and [factory-handover.md](factory-handover.md)
 
 The question was where the outliers of the benchmark come from: settings, code, engine,
@@ -652,8 +652,8 @@ of the first 2.5 ms of three chords of Organ 2, against the level of the held no
 
 The instrument's click is a short tone at 2 to 4 kHz with little above 6 kHz; the
 model's is a spike that is flat to 14 kHz, 12 dB weaker at 2 to 4 kHz and 4 to 9 dB
-stronger above 6 kHz. On the two notes of Organ 2 that start alone (keys 62 and 66, at
-3.30 and 3.63 s of the clip) the recording holds -18 to -25 dB between 1 and 3 kHz for
+stronger above 6 kHz. On the two upper notes of Organ 2 (keys 62 and 66, at
+3.30 and 3.63 s, with [bass underneath](#body-and-articulation)) the recording holds -18 to -25 dB between 1 and 3 kHz for
 about 3 ms, and as long again where the chorus's copy arrives, and then falls 10 dB a
 millisecond in every band at once; the model stands at -15 dB in every band in its
 first millisecond and falls 10 to 15 dB a millisecond from there. In the filter's
@@ -801,6 +801,524 @@ and 3, Bass 2, Pizzicato 1, Phase Combination, Reed 2; the largest fall is 0.022
 spectral distance of the outliers does not move (English Horn 0.666, Funny Cat 0.467,
 Oboe 0.375, Clavichord 2 0.317 to 0.322): they do not come from the MIDI.
 
+## Body and articulation
+
+Follow-up on `6b27454` (2026-12-21). The player is `renders/video/body/index.html`.
+This first study used the original scores, presets and engine. The local study in `renders/body/`
+compares all 56 clips from the bend player (`bank.py`). Only the 47 pitched scores enter
+the second transcription trial (`allblink.py` and `better.py`). All takes use the same
+SynthMania recording. Both transcriptions are estimates from that recording.
+
+**Change only the performance first.** A is the recording. B uses the frozen score.
+C uses Blink except on 15, where it keeps the upper notes and reconstructs the bass
+from Blink and the low peaks in the audio. The numbers are Hellinger distance (lower
+is closer) and correlation of the 20 ms RMS levels (higher is closer).
+
+| Patch | Distance B → C | Correlation B → C |
+| --- | --- | --- |
+| 15 Organ 2 | 0.280 → 0.126 | 0.586 → 0.770 |
+| 64 Space Harp | 0.102 → 0.052 | 0.709 → 0.929 |
+| 38 Glockenspiel | 0.129 → 0.061 | 0.794 → 0.945 |
+| 31 Bass 1 | 0.130 → 0.122 | 0.763 → 0.954 |
+| 32 Bass 2 | 0.077 → 0.092 | 0.764 → 0.933 |
+| 33 Clavichord 1 | 0.119 → 0.128 | 0.765 → 0.938 |
+| 47 Oboe | 0.142 → 0.136 | 0.824 → 0.965 |
+
+Replacing every score with Blink would hurt Organ 3 (0.065 → 0.519) and Reed 3
+(0.060 → 0.542). Check the octave against both the oscillator and its sub. Check
+attacks independently of how long the recorded note rings.
+
+**Organ 2.** At 1.92 and 3.22 s, 37 and 73 Hz sound together where the score misses
+key 38. Replacing the bass part brings the deficit in 30–120 Hz from 3.69 to 0.91 dB
+(stereo energy relative to 30 Hz–16 kHz). The two attacks at 3.30 and 3.63 s discussed
+above have bass underneath. They can still show the bright attack.
+
+On six low Gs, the sub at 49 Hz relative to 98 Hz is **stronger** in the model.
+Summing stereo power in ±11 Hz bands in 90 ms Hann windows centred at 1.405, 2.763,
+4.000, 5.232, 6.505 and 7.772 s gives −3.5 dB recorded and −0.9 dB in C. Across
+eight pre-rolls spaced 243.75 ms apart the model gives −1.13 to −0.75 dB.
+DRIVE 3.5 alone gives a median −2.28 dB and raising RES by 0.7 alone gives −2.47 dB.
+D combines both with DECAY 1.5, giving −3.88 dB and bringing the whole clip's
+1–2 kHz deficit from 3.76 to 0.51 dB. It still misses individual harmonics and
+the level correlation falls to 0.760. This does not settle the cause of the click.
+
+On printed p. 9 the switched SUB and pulse branches (TR4/D1/R22 and TR2/D2/R25)
+meet the saw and noise before C5. In `6b27454` their gains were independent.
+Test whether the node's loading changes with the switches by measuring odd sub
+harmonics on the isolated and mixed dry takes. Then fit input level and BA662 feedback
+together against the IR3109 response at several input levels. A uniform RES increase
+of 0.7 across 27 patches with RES between 0.9 and 8.5 helped 13 and hurt 12
+(two unchanged to three decimals, `res.csv`, preliminary bass score on 15).
+On the C performances, D with that increase brings Bass 1 to 0.098 and Oboe to 0.189.
+
+**Space Harp.** C has 26 attacks in two runs where B has 44 and holds some keys past
+17 s. The 30–120 Hz deficit falls from 2.21 to 0.59 dB. In eight pre-rolls it stays
+between 0.44 and 0.73 dB. The stereo RMS from 12.5 to 16.3 s falls 1.74 dB/s on
+the recording, 0.19 in B, 3.25 in C, 2.40 in D (RELEASE 9.5) and 1.77 at 10.
+In the shorter gap at 6.4–7.6 s, D is closer than 10. The original key releases
+and any recording fades are unknown. Check the IR3R01's separate D and R inputs
+(printed p. 9, R52 and R53) against several tails and the dry takes before
+replacing their shared time curve or interpreting the cassette's release byte 240.
+
+**Chorus.** Across 27 chorus patches (C on 15 and 64, B elsewhere), the median
+recording/model difference in side power as a fraction of stereo power is −0.09 dB
+at 40–250 Hz. It is +0.31 dB at 4–8 kHz (19 clips with enough signal) and +1.13 dB
+at 8–14 kHz (12 clips, all positive). `chorus.py` requires left channel band power
+within 37 dB of total on both takes. Check the delayed line's high end separately
+from the recording chain. This comparison alone cannot isolate the BBD.
+
+## Four stages
+
+The local player `renders/video/evolution/index.html` compares the recording (A) with
+three builds on identical notes (B, C, D). Its `changes.csv` includes every patch.
+Raw results, experimental renderers and scripts stay under `renders/lab/`.
+The following are unweighted mean Hellinger distances, smaller being closer. The 47
+pitched clips exclude nine approximate gestures. The other JUNO-60 has 41 short
+turns covering 29 patches, averaged first within each patch. Both sets informed
+the choice of model, so these are comparisons on known recordings.
+
+| Stage | All 56 | Pitched 47 | Other 29 |
+| --- | ---: | ---: | ---: |
+| Earlier scores v2, `6b27454` | 0.126609 | 0.090650 | 0.172542 |
+| 4 · v3 scores frozen, same engine (B) | 0.119584 | 0.082280 | 0.172542 |
+| 1 · switched mixer (C) | 0.119102 | 0.081693 | 0.171949 |
+| 2 · keep existing filter after six trials | 0.119102 | 0.081693 | 0.171949 |
+| 3 · separate D and R, cassette R (D) | 0.118426 | 0.080776 | 0.170936 |
+
+**4. Performance.** [Score selection](factory-benchmark.md#frozen-scores-v3) kept 27
+scores, took 20 octave-checked Blink scores, transferred timing on eight and used
+the reviewed left hand on 15. The nine gestures stayed fixed. On the 47 the mean
+frame cosine rose from 0.911 to 0.928 and envelope correlation from 0.802 to 0.893.
+This is the effect of scoring the same recording used to select the performances.
+Only the rows after B measure sound changes.
+
+**1. Mixer.** [Switched loading](filter.md#switched-mixer) moved 16 clips closer
+and six further away, with 34 unchanged within 0.00001. On the dry A4 takes,
+compare the 220 Hz sub line alone and with the pulse and saw switched on.
+At SUB 5 it loses 3.61 dB on the instrument, 1.18 dB in B and 2.07 dB in C.
+At SUB 10 the losses are 2.14, 1.13 and 1.58 dB. A stronger approximation using
+the DC load hurt the second bank, especially 61. The retained approximation still
+underestimates the interaction. The second bank's shape error rose from 3.797
+to 3.810 dB despite the small improvement in spectral distance.
+
+**2. Filter.** Recalibrate input and maximum feedback as a pair, adjusting pitch and
+output level per service items 5-1, 8-1 and 8-2. At input changes of −16.9%, −7.6%,
++8.4% and +15.5%, maximum feedback was 2.220, 2.250, 2.310 and 2.340 and the mean
+over 56 was 0.119614, 0.119279, 0.119181 and 0.119445. Each lost to C. A steeper
+RES middle (0.98 and 4.35 at 2.5 and 5) at nominal and −7.6% input gave 0.118974
+and 0.119090. Both lost on the second bank (0.172424 and 0.172037) and hurt Oboe.
+Keep the original trim. The calibration tool reads 0.6282 p-p for the pulse and
+0.6293 p-p at 247.94 Hz for the reference oscillation.
+
+**3. Envelope.** Use [two measured curves](against-the-instrument.md#separate-decay-and-release)
+for both envelopes. With the old chart positions alone this gave 0.119699 over 56.
+For RELEASE, map Group 1 column 5 (zero-based) to seconds to 1% by linear
+interpolation in log time, then invert the measured RELEASE curve and round
+to 0.01 panel units. The knots are estimates shared by all patches.
+
+| Byte | 0 | 120 | 180 | 240 | 255 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Seconds | 0.0032 | 0.126 | 1.28 | 16.6 | 21.4 |
+
+The ends are since then 0.0030 and 22.6 ("The ends of the notes", below).
+
+The ends come from the dry takes. The middle two approximate the chart's 2.5
+and 5 using the earlier pooled times. The 240 estimate uses 40 dB divided by
+2.41 dB/s on Space Harp's first tail. Key-up timing and recording fades remain
+uncertain. At 12.5–16.3 s the other tail falls 1.74 dB/s on the recording,
+3.25 in B and 2.37 in D. R moves from 9 to 9.61. Its 30–120 Hz share is still
+0.86 dB low, against 0.59 in B.
+
+Keep the chart for ATTACK and DECAY. A byte law for ATTACK hurt English Horn.
+Using DECAY bytes as well as RELEASE gave 0.119029 over 56 after rounding
+(0.170274 on the second bank). It also halved the setting of DECAY on both
+organs, making the 1–2 kHz deficit of Organ 2 worse at 5.28 dB. Using the chart
+for DECAY gave the best overall result on the 56 and reduced the second bank's
+shape error to 3.760 dB. On Organ 2 the deficit is now 3.01 dB against 3.76 in
+B, while the 30–120 Hz share is 0.94 dB low against 0.91. The short click and
+the held harmonics remain open.
+
+**Checks.** B to D improved 33 of 56 (29 of 47). Piano 2, Brass and Wah Brass
+gained most. Space Sound 3, Xylophone and Phase Brass lost most. Organ 3 also
+moved away (0.0741 to 0.0801). Mean attack, held and tail errors fell from
+0.4514, 0.3401 and 0.1923 to 0.4352, 0.3357 and 0.1840. Whole-clip envelope
+correlation fell slightly over 56 (0.8686 to 0.8679) and rose on the 47 (0.8928
+to 0.8945). A change of 0.004 in D or R can move an individual result a lot,
+especially 36. The [DCO study](#free-running-dco) below isolates the cause.
+Averaging the exact settings and all four combinations of ±0.004 gave 0.120508,
+0.119968 and 0.119290 over 56 in B, C and D. The mean improved in every paired
+B/D run. All 136 chord renders were finite and below full scale. The largest
+absolute RMS change on the first 80 was 0.44 dB. Those have no reference clip.
+
+## Free-running DCO
+
+Experiment and implementation, 2026-12-21. The mixer and envelope build D
+above is B in this comparison. The production engine now uses D below.
+[Roland's Service Notes](https://notebook.zoeblade.com/Downloads/Documentation/Roland/Juno-60_service_notes.pdf#page=3)
+show the 8253 GATE inputs on IC54/55 tied high on the CPU board (printed p. 9).
+The key gates are separate, through IC50. Printed pp. 14–15 show a master clock,
+per-channel divisors and the flip-flop for SUB. Printed p. 21 shows Mode 3.
+This supports continued counting. The schematic does not establish the
+power-on divisor or the exact sequence of firmware writes on key changes.
+The trials keep the existing instantaneous pitch change on reassignment.
+
+### What was tested
+
+- **B, previous.** `Voice::render` returns once the voice falls silent unless
+  `keepFiltersRunning` is set. The oscillator keeps the phase it reached at that
+  point. Thus the time spent in the release decides where the next note begins.
+- **C, from boot.** The oscillator advances even during the initial silence,
+  assuming key 60 with RANGE before the first assignment.
+- **D, after first key.** Keep the original starting phase until each voice
+  has played, then continue on its last key. Both trials advance the sub
+  flip-flop on every wrap and use the exact same pitch steps as audible
+  samples. Idle filters still sleep as before. On our 80 presets the tests
+  also advance glide and drift during these intervals. Both are off on the 56.
+
+At 48 kHz, delay the repeated A4 on the same mono channel by one renderer block
+(32 samples) following silence. With B, the phase measured on the second note
+stays fixed. With C and D, the saw shifts 105.6° and the sub 52.8°, exactly the
+expected rotations at 440 Hz and 220 Hz. A delay of 4800 samples returns both
+to the same phase. The offline control reproduced B sample for sample on all 56.
+
+### Closeness to the recordings
+
+Mean spectral distance on the frozen v3 performances. The other instrument
+uses the same 41 turns over 29 patches as above. The last three columns use
+six additional sets of starting phases, shared between B, C and D for each run,
+including both polarities of SUB. They exclude the standard start.
+
+| Engine | 56 | Pitched 47 | Other 29 | Six starts 56 | Six starts 47 | Six starts 29 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| B | 0.118426 | 0.080776 | 0.170936 | 0.120780 | 0.083678 | 0.171445 |
+| C | 0.121166 | 0.084042 | 0.172913 | 0.121600 | 0.084655 | 0.171380 |
+| D | 0.118344 | 0.080679 | 0.169366 | 0.121501 | 0.084538 | 0.172441 |
+
+At the standard start D brings 14 closer and 19 further away, with 23 unchanged
+within 0.00001. In the six paired trials, D wins on the 56 twice. Across these
+six starts, 32 patches change the sign of their result. Only 51 improves on
+every start. The mean attack level error for the six runs is 0.4345 in B,
+0.4333 in C and 0.4356 in D. No consistent overall improvement in tone.
+An extra control running all six filters continuously from boot gave 0.121117
+on the 56 against C's 0.121166. It cost about ten times as much as B in a
+mostly silent 12 s offline render including file I/O.
+
+15 Organ 2 improves in five of six B/D pairs (mean 0.12552 to 0.12266).
+Its 1–2 kHz power share is still about 3.2 dB low in both, and the 30–120 Hz
+share is 0.97 and 0.95 dB low. 64 Space Harp is sample-identical in B and D
+at all seven starts. The release keeps the voices running through the gaps.
+36 Pizzicato Sound 2 moves from 0.10555 to 0.07291 on the standard start,
+but wins only three of the six extra pairs.
+
+### Sensitivity to envelope controls
+
+The mean per-patch range of reference distances over the five D/R settings
+from the previous study falls from 0.004652 in B to 0.000180 in D (96%).
+On 36 the range falls from 0.036652 to 0.000076. A separate test changes
+only RELEASE by one real panel step (+0.01, or −0.01 at 10). Compare each
+render directly to its own unmodified sound. The mean distance between
+settings drops from 0.010218 to 0.000845 over the 56 and from 0.011291 to
+0.000124 over the 47. For 36, RELEASE 4.30 to 4.31, it falls from 0.03325
+to 0.00016. The first large difference in B begins at 6.64 s.
+
+On all 136 presets play the six keys 40, 47, 52, 56, 59, 64 at 0.5–0.8 s
+and 3.2–3.8 s. B and D are bit-identical before the repeat. The repeat
+changes on 65 of our 80 and 35 of the 56 (peak difference above 0.000001).
+All samples are finite and peaks stay below full scale. The largest absolute
+level change on the second passage is 3.28 dB on our 67 and 1.51 dB on
+factory preset 89. These are checks on level and repeatability. The first
+80 have no matching recording.
+
+We chose D for continuity during silence and predictable editing. In
+`Voice::render` a dormant channel with a previous key now advances pitch,
+glide, drift and the sub flip-flop through the same increments as an audible
+channel. It skips waveform and filter processing. The existing exception for
+self-oscillating filters still runs the entire channel. No assumed power-on
+pitch was added. A regression test measures both phases across initial
+silence, different release times and host blocks, including an extra 11
+cycles that reverse SUB. The Release build matched prototype D sample for
+sample on 56 primary clips, 41 secondary clips and all 136 repeated chords.
+
+The [players](factory-benchmark.md#listening-and-exports)
+and `renders/video/dco/phase.csv` are local. Under `renders/lab/` the prototype
+is in `counter/dsp`, with `ctr.exe` using CTR_MODE 0/1/2 for B/C/D, 3 for the
+continuous filter control, and CTR_SEED 0 for standard or 1–6 for extra starts.
+`phasebank.py`, `phase_report.py`, `proof.py`, `ctr_sensitivity.py`, `detent.py`
+and `retrigger.py` hold the comparisons.
+
+## Waveform converter
+
+Offline trials, 2026-12-21, against the local Release renderer with the
+free-running counters above. All 97 reference renders from the unmodified
+control match that renderer sample for sample. The 56 preset settings,
+performance v3, output chain and the second set of 41 turns stay fixed.
+
+### Reading the converter
+
+On the [CPU board, printed p. 9](https://notebook.zoeblade.com/Downloads/Documentation/Roland/Juno-60_service_notes.pdf#page=3),
+follow channel one from the 8253. C6 (270 pF) couples its edge to the reset
+network around TR5. IC16 (half a TL082), R36 (200 kΩ) and C7 (1 nF) form
+the ramp generator. The held key voltage sets its slope. TP3 is the saw.
+IC45 compares that ramp with the held PWM voltage from IC40 at C13.
+TR2 and D2 switch the pulse branch. SUB is divided from the counter,
+so changing a comparator crossing need not move SUB. See also
+[printed pp. 14–15, figures 1–3](https://notebook.zoeblade.com/Downloads/Documentation/Roland/Juno-60_service_notes.pdf#page=8).
+
+The [dry takes](against-the-instrument.md#the-recordings) give nine
+key/RANGE combinations for each of saw and pulse, five manual PWM settings
+and one pulse+saw mix. Measure 1.2 s after skipping 0.3 s. Project harmonics
+on a Hann window at the fitted pitch. Estimate duty by crossing the midpoint
+of the 0.5 and 99.5 percentiles after 12× interpolation. The recording has
+opposite polarity to the renderer, evident both in the relative phase of
+the saw's second harmonic and the direction manual PWM moves. Compare the
+recording's low fraction with the renderer's high fraction.
+
+At nominal square, that fraction reads 50.21% at 55 Hz, 50.34% at 440 Hz,
+52.46% at 1760 Hz and 53.42% at 3520 Hz. The second harmonic is respectively
+−41.0, −39.1, −22.5 and −20.1 dB relative to the fundamental. The model's
+first voice gives 50% and almost no second harmonic. Fitting duty minus 0.5
+against frequency through zero gives **10.54 µs**. A fit with a free intercept
+gives 10.19 µs and 50.08%. The two takes near 220 Hz already differ by
+0.28 percentage point. These are effective timings on one instrument. A
+reset interval, threshold, ramp amplitude, channel trim and comparator
+recovery are confounded. The [TL082 slew specification](https://www.ti.com/lit/ds/symlink/tl082.pdf#page=16)
+alone cannot predict this delay.
+
+### What the trials change
+
+- **Timing** adds `10.5e-6 * f` to the model's pulse width at instantaneous
+  oscillator frequency f in Hz. On channel one this cuts mean absolute duty
+  error at nominal square from 0.99 to 0.20 percentage point. At the four
+  nonzero manual settings the error rises from 0.08 to 0.41 point.
+- **Anchored timing** uses `f - 440 * min(1, pwmDepth / 0.05)` in place
+  of f. This preserves the A4 calibration from the first nonzero measured
+  setting onwards. The transition and its extension to LFO and ENV are
+  estimates. Both timing trials keep the existing width limits.
+- **Reset** holds the top of the ramp for a fraction `a = min(0.2, 10.5e-6 * f)`
+  of the cycle, then uses the original slope. The centred saw becomes
+  `(1-a)² - 2 max(phase-a, 0)` with its edge correction scaled by `1-a`.
+  The dormant mixer uses the integral over each segment. This deliberately
+  attributes the full timing estimate to a plateau to test its effect.
+  Saw H2–H5 already match within 0.055 dB mean absolute error. This moves
+  that to 0.052 dB and barely moves the bank.
+- **Saw gain** raises the saw 3% before mixing. Across the nine takes, the
+  mean absolute error of its fundamental relative to the A4 pulse drops
+  from 0.267 to 0.080 dB. The exact gain may vary by instrument.
+- **Trims** replace the six offsets `[0, 1.2, 2.0, 0.5, 2.8, 1.5]` in
+  percentage points by `0.2 * (offset - mean)`. This tests a smaller spread
+  around zero. The factors are estimates. Two controls isolate the mean
+  and the spread. No recording identifies the six physical voices individually.
+
+Across all six model voices, compare each with the same dry reference at
+each setting. The combined trial moves mean absolute duty error from 1.22
+to 0.35 percentage point at nominal square and from 1.29 to 0.18 at nonzero
+manual PWM. At A4 the reference reads 50.34%, the current voices 50.00–52.80%
+and the combined trial 50.19–50.76%. These are fits to the dry recordings.
+The factory performances below are a separate check.
+
+### Waveform results
+
+Mean spectral distance, lower is closer. The 47 pitched patches are a subset
+of the 56. The other 29 come from the second JUNO, averaging turns per patch.
+Counts in the last column use an absolute tolerance of 0.00001 on the 56.
+IDs match the local `trials.csv`. The current engine is **B** in this player.
+
+| ID | Trial | 56 | Pitched 47 | Other 29 | Closer / further |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 0 | B, free-running | 0.118344 | 0.080679 | 0.169366 | – |
+| 1 | Timing | 0.118835 | 0.081227 | 0.170632 | 4 / 27 |
+| 2 | Reset | 0.118344 | 0.080679 | 0.169366 | 0 / 0 |
+| 3 | Timing + reset | 0.118835 | 0.081227 | 0.170632 | 4 / 27 |
+| 4 | Saw gain | 0.118257 | 0.080590 | 0.169127 | 10 / 10 |
+| 5 | Timing + saw gain | 0.118754 | 0.081147 | 0.170394 | 8 / 33 |
+| 9 | Anchored timing | 0.118075 | 0.080392 | 0.169248 | 17 / 14 |
+| 13 | Anchored timing + saw gain | 0.117985 | 0.080306 | 0.169008 | 21 / 21 |
+| 32 | Centre only | 0.116426 | 0.078679 | 0.166206 | 24 / 8 |
+| 64 | Reduce spread only | 0.118454 | 0.080723 | 0.168603 | 14 / 17 |
+| 16 | C, centred and tighter trims | 0.116586 | 0.078863 | 0.165739 | 26 / 6 |
+| 17 | C + timing | 0.117009 | 0.079263 | 0.166268 | 24 / 8 |
+| 21 | C + timing + saw gain | 0.116925 | 0.079161 | 0.166025 | 28 / 14 |
+| 25 | C + anchored timing | 0.116361 | 0.078626 | 0.165431 | 25 / 7 |
+| 29 | D, C + anchored timing + saw gain | 0.116270 | 0.078517 | 0.165187 | 29 / 13 |
+
+Most of the gain comes from removing the **mean offset** of +1.33 percentage
+points. Reducing just the spread around the old mean loses slightly on the
+first instrument. Adding the full timing offset to existing trims also loses.
+The best combination improves the average on both instruments. It brings
+20 of the other 29 closer and 6 further away. These measurements were used
+to compare variants, so they do not establish the true circuit parameters.
+
+Six additional paired starts from the DCO study, excluding the default.
+
+| ID | 56 | Pitched 47 | Other 29 |
+| ---: | ---: | ---: | ---: |
+| 0 | 0.121501 | 0.084538 | 0.172441 |
+| 4 | 0.121395 | 0.084419 | 0.172193 |
+| 13 | 0.121097 | 0.084086 | 0.172095 |
+| 16 | 0.119711 | 0.082652 | 0.168779 |
+| 29 | 0.119287 | 0.082192 | 0.168215 |
+
+All four trials beat B on all three means at every extra start. In trial 29,
+19 patches improve every time and 10 lose every time. Even excluding the two
+largest default gains, 33 Clavichord 1 and 68 Space Sound 2 (a gesture),
+mean distance drops by 0.001585 over the remaining 54 across the six starts.
+Listen also to 47 Oboe (closer), 53 Phase Combination and 67 Mysterious
+Invention (further away).
+
+- **15 Organ 2** uses pulse and SUB. Across six starts, B to D moves the
+  1–2 kHz power share from 3.20 to 2.92 dB below the reference. The 30–120 Hz
+  deficit stays around 0.95 dB. Distance rises from 0.12266 to 0.12343,
+  worse on every start. The trim change alone gets the 1–2 kHz deficit down
+  to 2.87 dB. A useful next test would isolate the pulse/SUB balance during
+  the filter attack and the held note separately.
+- **64 Space Harp** uses saw alone. More saw raises its raw level by 0.255 dB
+  at the standard start. With level removed the six-start distance stays
+  0.05236 and the 30–120 Hz share stays about 0.77 dB low. The plateau
+  trial changes the standard distance by just 0.000006. For this sound
+  compare the low note against overlapping releases and the chorus return.
+
+Each of the 14 experiments also rendered both chords on all 136 presets.
+Every sample was finite, all peaks below full scale. In trial 29, 77 of
+our 80 and 44 of the 56 change above 0.000001 peak difference, with at most
+0.49 dB absolute RMS change over the two chords. This is a regression check.
+Only the 56 have matching performances.
+
+**Built: C, the trims alone** (the user's choice, 2026-12-21). It has about 85 % of
+the gain of D on the 56 with nothing but six other numbers, and 6 patches further
+away rather than 13. D also needs the anchored timing, whose transition is an
+estimate. `Voice::prepare` holds the offsets to four decimals: −0.27, −0.03, 0.13,
+−0.17, 0.29 and 0.03 percentage point. The build reads 0.116581, 0.078859 and
+0.165733 on the three means, against 0.116586, 0.078863 and 0.165739 for trial 16.
+Item 9-1 of the notes sets channel 1 to 50 % and accepts 47–50 % on the others.
+These widths stay closer to a square than that and may fall 0.3 point on its
+other side. A test holds all six within half a point.
+
+The other trials stay offline. The [player](factory-benchmark.md#listening-and-exports)
+and both CSVs are in `renders/video/waveform/`. Under `renders/lab/`,
+`config_wave.py` generates the isolated DSP copy. `wcontrol.exe` uses WAVE
+for the trial ID and CTR_SEED for the start. `wavedry.py`, `voices.py`,
+`wcontrol.py`, `wallcontrol.py` and `wreport.py` hold the measurements.
+For example, `python -B renders/lab/wcontrol.py 0 0 16 29` reruns C and D at
+the standard start. Media, builds and experiment scripts stay local.
+
+## What is still missing
+
+Studied 2026-12-21 on the engine with the free-running DCO and trims C. The user:
+"kijken hoe we het nog iets analoger en echter kunnen laten klinken". The chorus lines' clock and
+the chips' offsets are built, and so are the ends of the notes; the rest are offline trials and leads.
+Scripts are in `renders/lab/analog/`. Over the 47 pitched patches the mean tone is within
+0.7 dB of the recording in every third octave from 60 Hz to 10 kHz (`residual.py`), so
+what is missing is in time and between voices, not in the overall tone.
+
+**The haze is the video's.** Spectrograms side by side (`look.py`) show the recording filled in
+between its partials where the model is black. Putting the model through AAC at 192 kb/s and
+Opus at the source's 138 kb/s fills it in as well: Strings 1 has its valleys (150-400 Hz) at
+-81 dB, -50 after the coding and -45 on the recording. The dry 24-bit takes have them at -80
+to -100 dB. Do not build noise to match the video. Compare coded with coded when a
+small difference counts (`coded.py`): the trims C and the trials keep their results.
+
+**Built: the chorus lines are sampled** (the user: "Bouw 1 en 2", 2026-12-21). Read at three
+parts of the sweep, the delayed copy loses its top as the delay grows (`bbd.py`, dry saw,
+chorus I, left):
+
+| Long against short delay (dB) | 4-5.5 kHz | 5.5-7 kHz | 7-9 kHz | 9-11 kHz |
+| --- | ---: | ---: | ---: | ---: |
+| Instrument | -0.3 | -0.5 | -1.0 | -1.6 |
+| Model before | 0.0 | 0.0 | 0.0 | 0.0 |
+| Model now | -0.3 | -0.6 | -0.9 | -1.5 |
+
+Each line holds 128 samples and gives them out as steps at 128 over the delay, 24 to 85 kHz;
+[the chorus page](chorus-and-lfo.md) says how it runs. Nothing was fitted to get this but the
+static loss, moved from 5.2 to 5.5 kHz. The trial ran its clock too fast, because it took the
+decimator's delay off the line; the engine lets the input lag instead and comes closer (the
+trial read -0.8 and -1.3 in the last two bands). The bank does not tell it apart.
+
+**Built: the chips have offsets.** Three patches that whistle by self-oscillation have a second
+harmonic the symmetrical filter lacked (`b78.py`, the model not coded):
+
+| Second harmonic (dB) | 73 | 74 | 78 |
+| --- | ---: | ---: | ---: |
+| Recording | -49.9 | -47.6 | -48.9 |
+| Model before | -58.7 | -72.9 | -66.2 |
+| Model now | -46.9 | -47.4 | -47.6 |
+
+Each channel has six fixed offsets, drawn once with a standard deviation of 2 mV: four stages,
+the resonance amplifier and the VCA (`Voice::prepare`). What the VCA's offset gives by itself is
+trimmed away, as item 5-2 does. The size is fitted to these three whistles and the draw is
+chance: another instrument has another one, and the recording chain may have a share in it. The
+dry instrument, one channel, is no clear witness: at RES 10 its second harmonic is at -25.6 dB
+(model -29.8, now -24.0), at RES 7.5 at -28.1 (-26.3, now -22.5).
+
+- A filter with offsets does not rest at zero. A sleeping channel therefore wakes where it
+  rests (`Vcf::settle`), or every first note would start with a thump.
+- When RES goes up, that resting place moves, and the step starts the oscillation. 78 Synthesizer
+  Drum's first notes came in 40 ms late without it, waiting for noise to grow. That step, not
+  the harmonic, is what brings it from 0.301 to 0.270 on the benchmark.
+
+The benchmark over both: 56 patches 0.1166 to 0.1160, which is 78 alone; the 47 pitched ones
+0.0789 before and after, the second instrument 0.1657 and 0.1656. No preset's chord changes
+by more than 0.13 dB. Six voices with the chorus take 1.97 s for 20 s, against 1.71 s.
+
+**The voices differ by little.** Within chords the recording spreads 1.9 dB in brightness, but
+notes the scores miss are in that. Lines played one note at a time bound it: Trumpet allows
+about 0.05 octave between channels (`lines.py`). The model has 0.004. In a dry held chord
+five channels can be read apart (`finger.py`): levels within 0.3 dB, pulse widths 0.5 to
+1.8 points from 50 % at 490 to 700 Hz, of which the timing trial would explain 0.5 to 0.7.
+
+**The attack does not lack punch** (2026-12-21, after the two above were built). An earlier reading
+said the recording holds 1.3 to 2.8 dB more body in the first 220 ms. It took only notes after a
+silence, which are mostly single notes, and set the level by whole takes with chords in them. Read
+over every held note (`where.py`), the body (150-800 Hz) is within 0.2 dB in every slot from
+0 to 600 ms. The dry takes agree: the first 140 ms of an attack is within 0.2 dB (`drypunch.py`).
+
+- Chords are not squeezed. Six keys against one are 6.7 to 7.2 dB louder on the dry instrument and
+  7.7 in the model, the same while the sound dies away by 17 dB (`drychord.py`), so it is not
+  compression. In the video a key's own partials are 0.7 dB lower in a chord than alone (quartiles
+  -1.4 to +0.6, `keys.py`).
+- What is left is about 1 dB more at 3-6 kHz through the first 200 ms, both sides coded and only
+  where that band stands within 30 dB of the body (`top.py`; quartiles -0.3 to +3.5).
+- DECAY 1.2 times as long gained on the bank for another reason, the next point.
+
+**Built: the ends of the notes** (the user: "Bouw het in", 2026-12-21). On every dry take of DECAY
+and RELEASE the level follows an exponential that is cut off before it reaches zero. Read from the
+held level (`relfit.py`), all six takes at 5, 7.5 and 10 put the cut between 0.0185 and 0.0192 of
+the envelope, whether the fall lasts one second or twenty, and fit to 0.4 dB down to -54 dB; a
+plain exponential is 1.8 to 3.6 dB off (`vcafit.py`). The cause is not settled: a VCA that needs a
+little control before it opens and an envelope that aims under zero give the same curve.
+
+| Seconds down to | -10 dB | -20 dB | -30 dB | -40 dB | -50 dB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DECAY 5, instrument | 0.324 | 0.649 | 0.900 | 1.069 | 1.151 |
+| Model before | 0.326 | 0.651 | 0.976 | 1.301 | 1.627 |
+| RELEASE 10, instrument | 5.65 | 11.33 | 15.64 | 18.49 | 19.94 |
+| Model now | 5.71 | 11.17 | 15.66 | 18.57 | 19.97 |
+
+The model takes 0.019 off the envelope at the VCA with the switch at ENV (`levels::vcaOpens`);
+GATE has its own path and stays. The times of DECAY and RELEASE keep their meaning, twice the
+time in which the level falls to 10 %, so their time constants are 7 % longer, for the filter's
+envelope as well.
+
+- RELEASE at 7.5 and 10 was too short (4.14 and 21.4 s, now 4.24 and 22.6): the old reading
+  started in the middle of the fall. The originals with RELEASE between 5 and 10 were moved by
+  0.01 to 0.07 to keep the time their byte stands for. The places at 0 went from 2.8 and 3.2 ms
+  to 2.7 and 3.0, which keeps the slopes they were read from.
+- The tail the plugin reports to the host now ends where the sound does: 24 s at RELEASE 10,
+  not 55.
+- An attack is heard a moment after the key: 3 ms at ATTACK 5, 40 ms at 10. The takes cannot show
+  it, because they do not show when the key went down.
+- The benchmark: 56 patches 0.1160 to 0.1159, 47 patches 0.0789 to 0.0787, the second instrument
+  0.1656 both; 34 closer, 21 further, 75 UFO the most (0.014).
+- Our own presets ring about a sixth shorter to -40 dB and hold their level within about 1 dB
+  (`own.py`). Rubber Bass and Slide Bass went from SUSTAIN 1 to 1.2 to keep theirs.
+
+**Little to win.** Products of the keys in a dry chord stand at -68 to -85 dB, where the model
+has none. That is the shared stages bending the sum, too soft to go after first.
+
+`renders/video/now/index.html`: B is the engine with the chorus clock and the offsets, C the engine
+now, with the notes' ends. `renders/video/analog/index.html` has the engine before all three (B),
+the engine with the clock and offsets (C), and the trial with channels that differ (D: 0.03
+octave, 2 % a stage), which is not built.
+
 ## Open
 
 - The LFO's rate along our own panel: the law is one instrument's slider at five places,
@@ -808,13 +1326,10 @@ Oboe 0.375, Clavichord 2 0.317 to 0.322): they do not come from the MIDI.
   patches reaches a rate about a unit sooner. Which of the two a JUNO-60's panel does is
   not settled; a recording of RATE at known places on a second instrument would.
 - The LFO's DELAY from the cassette: its byte runs another course along the slider.
-- A measure for the first 50 ms of a note on the listening pages, beside the distance
-  and the LFO's reading (`onset_bank.py`, `rise.py` and `burst.py` read it, by hand).
 - The organs' clicks: a tone at 2 to 4 kHz of 2 to 3 ms on the recording, a spike under
   a millisecond in the model; cause not found ("The organs' click" above).
 - The envelope's voltage, which sets how far the depth VCA bends it: 10 V is assumed.
   A scope on TP6 of any JUNO-60 would tell.
-- DECAY and RELEASE at 0 are 1.4 and 1.6 times quicker than on the dry takes.
 - 15 Organ 2: why its held tone is brighter on the recording.
 - What test program 84 holds for FREQ. A dump of the ROM, or one self-oscillating note
   from a trimmed instrument with FREQ at a known byte, would turn the half octave from a
@@ -822,12 +1337,10 @@ Oboe 0.375, Clavichord 2 0.317 to 0.322): they do not come from the MIDI.
 - The inverted side of VCF ENV (seven patches): Space Sound 1 comes closer with the bent
   envelope, Mysterious Invention and Effect Sound 2 go further.
 - PWM's manual law above 6.
-- The envelope's times from the cassette: their bytes run
-  another course along the slider (decay reads close to 2 ms times e to the power of
-  0.037 a count), so they need a law in the byte before they can leave the chart.
+- The cassette's ATTACK and DECAY times and an independent check of long RELEASE times.
 - SUSTAIN, SUB and NOISE are straight along the panel in the model and have no dead
   travel; their values in the 56 patches are places on the panel all the same.
 - The second instrument's 29 patches are short turns with automatic notes. They settle
   which way a patch is off, not a law to two decimals.
-- The chorus's tone above 1 kHz: chorus-off patches want the filter about 0.3 unit lower
-  than chorus-on patches, which may be the delayed copy being too dull. Not measured.
+- The chorus's tone above 1 kHz. The [side power comparison](#body-and-articulation)
+  finds a small difference, most clearly above 8 kHz. Its origin is open.
