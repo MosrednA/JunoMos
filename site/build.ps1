@@ -17,14 +17,18 @@ New-Item -ItemType Directory -Force (Join-Path $out 'audio') | Out-Null
 $zip = Join-Path $out $zipName
 Compress-Archive -Path $plugin, (Join-Path $PSScriptRoot 'README.txt') -DestinationPath $zip
 
-# The panel, with a preset that shows something.
-& $snapshot (Join-Path $out 'panel.png') 2 --load 'PWM Pad' arpOn=1 arpClock=4 --play 48,55,60,64 | Out-Null
+# The panel, with a preset that shows something. AVIF: a tenth of the PNG's
+# size, and with colour at full resolution its glowing lines stay sharp.
+$panel = Join-Path $root 'build\panel.png'
+& $snapshot $panel 2 --load 'PWM Pad' arpOn=1 arpClock=4 --play 48,55,60,64 | Out-Null
+
+& ffmpeg -hide_banner -loglevel error -y -i $panel -c:v libaom-av1 -still-picture 1 -crf 18 -cpu-used 4 -pix_fmt yuv444p (Join-Path $out 'panel.avif')
 
 # The picture a chat shows for the link, 1200 by 630: the top two rows of
 # the panel (1064 pixels at scale 2; the extras row would not fit) under its
 # name, in the panel's own typeface.
 Push-Location $PSScriptRoot
-& ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'color=c=0x1a1c1d:s=1200x630' -i (Join-Path $out 'panel.png') `
+& ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'color=c=0x1a1c1d:s=1200x630' -i $panel `
     -filter_complex ("[1:v]crop=iw:1064:0:0,scale=1112:-1[p];[0:v][p]overlay=44:150[a];" +
                      "[a]drawtext=fontfile=../plugin/fonts/Lexend-SemiBold.ttf:text='JunoMos':fontcolor=0xeceee9:fontsize=68:x=44:y=42," +
                      "drawtext=fontfile=../plugin/fonts/Lexend-SemiBold.ttf:text='POLYPHONIC SYNTHESIZER':fontcolor=0xa3a5ad:fontsize=22:x=w-tw-44:y=76") `
