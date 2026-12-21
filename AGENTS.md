@@ -186,10 +186,13 @@ filter stands still and then jumps; that is built (the deep dive's "The filter i
 turns"). Open from their listening: Organ 3's click is still too bright, Organ 2's brighter held tone, and
 whether our panel's RATE law should follow the cassette's line.
 
-Next, in order: trim by ear with the user (the new slider laws, where the chorus's lines clip,
-levels, the presets, the arpeggio's rate scale, the extras); what was measured and left alone
-is listed at the end of `docs/against-the-instrument.md`; then more extras from `docs/ideas.md` once the
-user has played it and picked. No delay or reverb: the user has other plugins for those.
+The user is content with the sound (2026-12-21: "ik denk dat ik nu ok ben met de sound, het is
+een juno6 inspired synth met eigen karakter"). So the engine's sound stands: it is an inspired
+synth with a character of its own, not a copy to be brought ever closer. The open points above,
+in the deep dive and at the end of `docs/against-the-instrument.md` are a record, not a to-do
+list; take one up only when the user asks.
+
+Next: extras from `docs/ideas.md` once the user has played it and picked. No delay or reverb: the user has other plugins for those.
 
 ## Gotchas
 
