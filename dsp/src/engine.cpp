@@ -97,6 +97,18 @@ namespace
         its low-pass. */
     constexpr double driftSeconds = 1.5;
 
+    // LFO 2 with DEPTH at 10, each way unless it says otherwise. On the pitch
+    // the depth is squared, for a fine vibrato at the low end of the slider.
+    constexpr double lfo2Octaves = 4.0;     // on the cutoff
+    constexpr double lfo2Resonance = 0.5;   // of the whole of RES
+    constexpr double lfo2Cents = 1200.0;    // on the pitch
+    constexpr double lfo2Narrows = 0.45;    // of the cycle, one way: from the slider's width to a needle
+    constexpr double lfo2RateOctaves = 2.0; // on the first LFO's speed
+
+    /** Takes the corners off SQUARE, the saws and RANDOM, so that a jump of
+        the volume does not click. */
+    constexpr double lfo2SmoothingSeconds = 0.002;
+
     double onePole (double hz, double sampleRate) noexcept
     {
         return 1.0 - std::exp (-2.0 * pi * hz / sampleRate);
@@ -115,7 +127,7 @@ void Engine::prepare (double sampleRate)
     // the audio thread.
     (void) vcfLoop();
 
-    for (int i = 0; i < voiceCount; ++i)
+    for (int i = 0; i < maxVoices; ++i)
         voices[static_cast<size_t> (i)].prepare (i);
 
     nextChannel = 0;
@@ -144,7 +156,7 @@ void Engine::prepare (double sampleRate)
     holdPedal = false;
     holding = false;
     arpeggiating = false;
-    arpeggiator.reset();
+    arpeggiator = {};
     songClock = {};
     samplesSinceClock = 0;
     songBeat = 0.0;
@@ -182,6 +194,9 @@ void Engine::prepare (double sampleRate)
     pitchRatio = 1.0;
     pwmLfo = 0.5;
 
+    lfo2.reset();
+    lfo2Smoothing = 1.0 - std::exp (-pieceLength / (lfo2SmoothingSeconds * hostRate));
+
     hpf.reset();
     chorus.prepare (sampleRate);
     pending = 0;
@@ -195,6 +210,9 @@ void Engine::setPatch (const Patch& newPatch) noexcept
 void Engine::setPerformance (const Performance& newPerformance) noexcept
 {
     performance = newPerformance;
+
+    // At once and not with the next piece: keys of this moment count on it.
+    followVoices();
 }
 
 void Engine::setSongClock (const SongClock& clock) noexcept
@@ -278,6 +296,10 @@ void Engine::readPatch() noexcept
     velocityToEnvelope.target = std::clamp (patch.velocityVcf / 10.0, 0.0, 1.0);
     pressureOctaves.target = pressureOctavesPerUnit * patch.aftertouchVcf * pressure;
     wheelCents.target = wheelCentsAtFull * modWheel;
+
+    for (int i = 0; i < lfo2TargetCount; ++i)
+        lfo2Depth[static_cast<size_t> (i)].target = static_cast<Lfo2Target> (i) == patch.lfo2Target
+                                                        ? std::clamp (patch.lfo2Depth / 10.0, 0.0, 1.0) : 0.0;
 
     control.glideCoefficient = patch.portamento > 0.0
                                    ? 1.0 - std::exp (-glideTimeConstants * pieceLength / (glideSeconds (patch.portamento) * hostRate))
@@ -452,6 +474,19 @@ void Engine::followPerformance() noexcept
     }
 }
 
+void Engine::followVoices() noexcept
+{
+    const int wanted = std::clamp (performance.voices, voiceCount, maxVoices);
+
+    // With fewer than before, the channels that are left out let go.
+    for (int channel = wanted; channel < voicesInUse; ++channel)
+        if (auto& voice = voices[static_cast<size_t> (channel)]; voice.held())
+            voice.noteOff();
+
+    voicesInUse = wanted;
+    nextChannel %= voicesInUse;
+}
+
 void Engine::followAssign() noexcept
 {
     if (patch.assign == assign)
@@ -520,21 +555,21 @@ void Engine::startPolyVoice (int note) noexcept
     }
 
     // Channels are handed out in turn (Service Notes p. 14, "Key assignment").
-    for (int offset = 0; offset < voiceCount; ++offset)
+    for (int offset = 0; offset < voicesInUse; ++offset)
     {
-        const int channel = (nextChannel + offset) % voiceCount;
+        const int channel = (nextChannel + offset) % voicesInUse;
         auto& voice = voices[static_cast<size_t> (channel)];
 
         if (! voice.held())
         {
             voice.noteOn (note, noteCounter, velocity);
-            nextChannel = (channel + 1) % voiceCount;
+            nextChannel = (channel + 1) % voicesInUse;
             return;
         }
     }
 
-    // All six are down: the seventh key takes the one played first.
-    auto oldest = std::min_element (voices.begin(), voices.end(),
+    // All are down: the next key takes the one played first.
+    auto oldest = std::min_element (voices.begin(), voices.begin() + voicesInUse,
                                     [] (const Voice& a, const Voice& b) { return a.order() < b.order(); });
     oldest->noteOn (note, noteCounter, velocity);
 }
@@ -636,7 +671,7 @@ double Engine::tailSeconds (double releaseSlider) noexcept
 
 int Engine::channelOf (int note) const noexcept
 {
-    for (int i = 0; i < voiceCount; ++i)
+    for (int i = 0; i < maxVoices; ++i)
         if (voices[static_cast<size_t> (i)].held() && voices[static_cast<size_t> (i)].note() == note)
             return i;
 
@@ -695,15 +730,36 @@ void Engine::renderPiece() noexcept
             value->jump();
     }
 
+    for (auto& depth : lfo2Depth)
+    {
+        if (controlPrimed)
+            depth.step (smoothingCoefficient);
+        else
+            depth.jump();
+    }
+
     const double seconds = pieceLength / hostRate;
-    const LfoWave wave = lfo.advance (seconds, Lfo::rateHz (patch.lfoRate));
+
+    if (const double length = Lfo2::cycleBeats (patch.lfo2Clock); length > 0.0)
+        lfo2.follow (songBeat, length);
+    else
+        lfo2.advance (seconds, Lfo2::rateHz (patch.lfo2Rate));
+
+    lfo2Value += (controlPrimed ? lfo2Smoothing : 1.0) * (lfo2.value (patch.lfo2Wave) - lfo2Value);
+
+    const auto depthOn = [this] (Lfo2Target target) noexcept { return lfo2Depth[static_cast<size_t> (target)].value; };
+    const double pitchDepth = depthOn (Lfo2Target::pitch);
+
+    const LfoWave wave = lfo.advance (seconds, Lfo::rateHz (patch.lfoRate)
+                                                   * std::exp2 (lfo2RateOctaves * depthOn (Lfo2Target::lfoRate) * lfo2Value));
     const double open = lfoDelay.advance (seconds, patch.lfoDelay, patch.lfoTrigger == LfoTrigger::manual, lfoButton);
     const double modulation = wave.rounded * open;
 
     // The wheel's vibrato is the hand's: it takes the LFO from before its
     // delay, so it does not wait for DELAY TIME or LFO TRIG.
     const double newPitchRatio = std::exp2 ((lfoCents.value * modulation + bendCents.value
-                                             + wheelCents.value * wave.rounded) / 1200.0);
+                                             + wheelCents.value * wave.rounded
+                                             + lfo2Cents * pitchDepth * pitchDepth * lfo2Value) / 1200.0);
 
     // The PWM switch takes the triangle from before the delay VCA, lifted to
     // one polarity (R109, R110, R113 on panel board A; the schematic draws a
@@ -712,10 +768,20 @@ void Engine::renderPiece() noexcept
     // width.
     const double newPwmLfo = 0.5 + 0.5 * wave.triangle;
 
+    // LFO 2 on the pulse and the volume works one way, down from where the
+    // panel has them.
+    const double down = 0.5 - 0.5 * lfo2Value;
+    const double newNarrowing = lfo2Narrows * depthOn (Lfo2Target::pulseWidth) * down;
+    const double newGain = 1.0 - depthOn (Lfo2Target::volume) * down;
+    const double newPan = depthOn (Lfo2Target::pan) * lfo2Value;
+
     if (! controlPrimed)
     {
         pitchRatio = newPitchRatio;
         pwmLfo = newPwmLfo;
+        lfo2Narrowing = newNarrowing;
+        lfo2Gain = newGain;
+        lfo2Pan = newPan;
         controlPrimed = true;
     }
 
@@ -724,7 +790,10 @@ void Engine::renderPiece() noexcept
     control.pwmLfoStart = pwmLfo;
     control.pwmLfoEnd = pwmLfo = newPwmLfo;
     control.pwmDepth = pwmDepth.value;
-    control.modulationOctaves = lfoOctaves.value * modulation + bendOctaves.value + pressureOctaves.value;
+    control.narrowingStart = lfo2Narrowing;
+    control.narrowingEnd = lfo2Narrowing = newNarrowing;
+    control.modulationOctaves = lfoOctaves.value * modulation + bendOctaves.value + pressureOctaves.value
+                                + lfo2Octaves * depthOn (Lfo2Target::cutoff) * lfo2Value;
     control.unisonCents = unisonCents.value;
     control.velocityToLevel = velocityToLevel.value;
     control.velocityToEnvelope = velocityToEnvelope.value;
@@ -738,12 +807,14 @@ void Engine::renderPiece() noexcept
     control.cutoffOctaves = cutoffOctaves.value;
     control.envelopeOctaves = envelopeOctaves.value;
     control.keyFollow = keyFollow.value;
-    control.resonance = resonance.value;
+    control.resonance = std::clamp (resonance.value
+                                        + lfo2Resonance * vcf_calibration::resonanceAtTen * depthOn (Lfo2Target::resonance) * lfo2Value,
+                                    0.0, vcf_calibration::resonanceAtTen);
     control.sustain = sustain.value;
     control.filterSustain = filterSustain.value;
     control.drift = drift.value;
     control.driveMakeup = driveMakeup.value;
-    control.keepFiltersRunning = resonance.value > 0.85 * vcfLoop().criticalResonance;
+    control.keepFiltersRunning = control.resonance > 0.85 * vcfLoop().criticalResonance;
 
     const int oversampling = decimator.oversampling();
     const int count = pieceLength * oversampling;
@@ -757,8 +828,16 @@ void Engine::renderPiece() noexcept
         noise[static_cast<size_t> (i)] = noiseScale * noiseLow;
     }
 
-    for (auto& voice : voices)
-        voice.render (mix.data(), noise.data(), count, control);
+    for (int channel = 0; channel < maxVoices; ++channel)
+    {
+        auto& voice = voices[static_cast<size_t> (channel)];
+
+        // A channel out of use rings out and then rests.
+        if (channel < voicesInUse || voice.sounding())
+            voice.render (mix.data(), noise.data(), count, control);
+        else
+            voice.rest();
+    }
 
     // The top of the instrument (output_circuit::topCornerHz), here and not
     // behind the decimator so that it is the same curve at every host rate.
@@ -774,16 +853,28 @@ void Engine::renderPiece() noexcept
 
     const double hpfCoefficient = Hpf::coefficient (hpfCorner.value, hostRate);
 
+    const double gainStep = (newGain - lfo2Gain) / pieceLength;
+    const double panStep = (newPan - lfo2Pan) / pieceLength;
+
     for (int i = 0; i < pieceLength; ++i)
     {
+        lfo2Gain += gainStep;
+        lfo2Pan += panStep;
+
         const double summed = decimator.process (mix.data() + i * oversampling);
-        const double levelled = outputGain.value * hpf.process (summed, hpfCoefficient);
+        const double levelled = lfo2Gain * outputGain.value * hpf.process (summed, hpfCoefficient);
 
         double left = 0.0, right = 0.0;
         chorus.process (levelled, left, right);
-        pieceLeft[static_cast<size_t> (i)] = static_cast<float> (left);
-        pieceRight[static_cast<size_t> (i)] = static_cast<float> (right);
+
+        // Behind the chorus, at the same power everywhere: 3 dB up on the
+        // side it is on, silent on the other.
+        pieceLeft[static_cast<size_t> (i)] = static_cast<float> (left * std::sqrt (std::max (0.0, 1.0 - lfo2Pan)));
+        pieceRight[static_cast<size_t> (i)] = static_cast<float> (right * std::sqrt (std::max (0.0, 1.0 + lfo2Pan)));
     }
+
+    lfo2Gain = newGain;
+    lfo2Pan = newPan;
 }
 
 } // namespace junomos

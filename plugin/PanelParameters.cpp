@@ -39,7 +39,7 @@ namespace
                  } };
     }
 
-    constexpr std::array<PanelParameter, 44> parameters { {
+    constexpr std::array<PanelParameter, 49> parameters { {
         positions<&Patch::range> (parameterId::dcoRange, 3),
         slider<&Patch::pwm> (parameterId::dcoPwm),
         button<&Patch::pulse> (parameterId::dcoPulse),
@@ -84,6 +84,11 @@ namespace
         slider<&Patch::drift> (parameterId::drift),
         slider<&Patch::chorusDepth> (parameterId::chorusDepth),
         slider<&Patch::chorusNoise> (parameterId::chorusNoise),
+        positions<&Patch::lfo2Target> (parameterId::lfo2Target, junomos::lfo2TargetCount),
+        slider<&Patch::lfo2Depth> (parameterId::lfo2Depth),
+        positions<&Patch::lfo2Wave> (parameterId::lfo2Wave, 5),
+        positions<&Patch::lfo2Clock> (parameterId::lfo2Clock, 13),
+        slider<&Patch::lfo2Rate> (parameterId::lfo2Rate),
     } };
 }
 

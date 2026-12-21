@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -98,6 +99,29 @@ TEST_CASE ("the three modes play the held keys in their order", "[arpeggio]")
 
     // One key simply repeats.
     CHECK (sequence (keys ({ 60 }), ArpMode::upAndDown, 1, 3) == std::vector<int> { 60, 60, 60 });
+}
+
+TEST_CASE ("RANDOM plays every note, never the same one twice in a row", "[arpeggio]")
+{
+    // Three keys over two octaves: six notes.
+    const auto played = sequence (keys ({ 60, 64, 67 }), ArpMode::random, 2, 1200);
+    std::array<int, 128> times {};
+
+    for (size_t i = 0; i < played.size(); ++i)
+    {
+        ++times[static_cast<size_t> (played[i])];
+        CHECK ((i == 0 || played[i] != played[i - 1]));
+    }
+
+    // About 200 each; five standard deviations is 65.
+    for (const int note : { 60, 64, 67, 72, 76, 79 })
+        CHECK (std::abs (times[static_cast<size_t> (note)] - 200) < 65);
+
+    // The same keys give the same notes after a new start: a bounce repeats.
+    CHECK (sequence (keys ({ 60, 64, 67 }), ArpMode::random, 2, 1200) == played);
+
+    // One key has no other to go to.
+    CHECK (sequence (keys ({ 60 }), ArpMode::random, 1, 3) == std::vector<int> { 60, 60, 60 });
 }
 
 TEST_CASE ("RANGE adds the same keys one and two octaves up", "[arpeggio]")

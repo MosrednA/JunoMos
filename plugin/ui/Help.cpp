@@ -63,7 +63,7 @@ namespace help
 
         constexpr HelpLine arpeggioLines[] {
             { "ON", "Plays the keys you hold one after another." },
-            { "MODE", "Upwards, up and down, or downwards." },
+            { "MODE", "Upwards, up and down, downwards, or in random order, never the same note twice in a row." },
             { "RANGE", "Over one, two or three octaves." },
             { "RATE", "The speed, with CLOCK at INT." },
             { "GATE", "How long each note lasts: short at 0, up to the next note at 10." },
@@ -84,7 +84,9 @@ namespace help
         };
 
         constexpr HelpLine voiceLines[] {
-            { "ASSIGN", "POLY: six notes, a voice each. MONO: one voice. UNI: all six voices on one note." },
+            { "ASSIGN", "POLY: a voice for each note. MONO: one voice. UNI: six voices on one note." },
+            { "VOICES", "In POLY: how many notes sound together. 6 is the instrument. More uses more of the processor, "
+                        "and a big chord gets louder. Not saved with a preset." },
             { "LEGATO", "In MONO and UNI: a key played while another is held moves the pitch without starting the envelope again." },
             { "PORTA", "Glide: how long the pitch takes to reach a new key, up to 3 seconds. 0 jumps." },
             { "DETUNE", "In UNI: how far apart the six voices are tuned." },
@@ -95,6 +97,14 @@ namespace help
             { "VEL VCA", "How much harder keys play louder." },
             { "VEL ENV", "How much harder keys open the filter further with the envelope." },
             { "AFTER VCF", "How far pressing a held key down opens the filter (aftertouch), up to three octaves." },
+        };
+
+        constexpr HelpLine lfo2Lines[] {
+            { "TO", "What it moves. PULSE WIDTH needs the pulse wave, LFO RATE is the speed of the first LFO." },
+            { "WAVE", "RANDOM jumps to a new value every cycle." },
+            { "CLOCK", "INT uses RATE. The other positions follow the tempo of the song: one cycle in that length." },
+            { "RATE", "The speed, with CLOCK at INT: a cycle in 20 seconds at 0, 1 a second at 5, 20 a second at 10." },
+            { "DEPTH", "How far it moves. 0 is off. At 10 the cutoff goes four octaves each way, the pitch one." },
         };
 
         constexpr HelpLine filterExtrasLines[] {
@@ -109,7 +119,7 @@ namespace help
         };
     }
 
-    const Help dco { "dco", "DCO", "The oscillator, one for each of the six voices.", dcoLines };
+    const Help dco { "dco", "DCO", "The oscillator, one for each voice.", dcoLines };
     const Help hpf { "hpf", "HPF", "A high-pass filter behind the voices, in four steps.", hpfLines };
     const Help vcf { "vcf", "VCF", "The low-pass filter, which does most of the talking.", vcfLines };
     const Help vca { "vca", "VCA", "The level of the sound.", vcaLines };
@@ -123,6 +133,7 @@ namespace help
 
     const Help voice { "voice", "VOICE", "How the keys get their voices. Not on the original instrument.", voiceLines };
     const Help touch { "touch", "TOUCH", "How hard you play. At 0 every key plays the same, as on the original.", touchLines };
+    const Help lfo2 { "lfo2", "LFO 2", "A second slow oscillator that you point at one thing. Not on the original instrument.", lfo2Lines };
     const Help filterExtras { "vcfExtras", "VCF", "More for the filter. Not on the original instrument.", filterExtrasLines };
     const Help chorusExtras { "chorusExtras", "CHORUS", "Works while a chorus button is in.", chorusExtrasLines };
 }

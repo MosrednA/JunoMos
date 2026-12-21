@@ -9,15 +9,16 @@ compared with the build before it: identical to the last bit.
 
 The controls sit in the bottom row, the grey one, where the instrument has its keys (the
 on-screen keyboard was taken out at the user's request, 2026-12-20, to make room). They are
-part of a patch and of a preset, unlike HOLD and the arpeggio. Code: `Engine::startVoice` and
+part of a patch and of a preset, unlike HOLD and the arpeggio; only VOICES is not. Code: `Engine::startVoice` and
 the functions after it in `engine.cpp`, the glide, velocity, ENV 2, DRIVE's make-up and DRIFT
-in `Voice::render`, DEPTH and NOISE in `chorus.cpp`.
+in `Voice::render`, DEPTH and NOISE in `chorus.cpp`, LFO 2 in `lfo2.h` and `Engine::renderPiece`.
 
 ## VOICE
 
 | Control | Parameter | What it does |
 | --- | --- | --- |
 | ASSIGN POLY / MONO / UNI | `voiceAssign` | POLY is the instrument: each key its own voice, handed out in turn. MONO plays one voice (channel 0). UNI plays all six on one key. |
+| VOICES 6 / 8 / 10 / 12 | `voices` | POLY: how many voices are handed out. 6 is the instrument. Dimmed outside POLY. See below. |
 | LEGATO | `legato` | MONO and UNI: a key played while another sounds moves the pitch without starting the envelope again. Off, every key starts it from where it is. Dimmed in POLY. |
 | PORTA | `portamento` | How long the pitch takes to glide to a new key: 0 jumps, 0.1 is 3 ms, 10 is 3 s, the same factor for every step of the slider, and counted to 1 % of the way left. Works in all three modes. |
 | DETUNE | `unisonDetune` | UNI: the six voices are spread evenly, the outer two 2.5 cents per step either way (25 cents at 10). Dimmed outside UNI. Default 3. |
@@ -38,6 +39,20 @@ in `Voice::render`, DEPTH and NOISE in `chorus.cpp`.
 - **The arpeggio** plays through MONO and UNI one note at a time. Its notes are not all keys that
   were struck, so they play as hard as the last key was.
 
+## VOICES
+
+Built on 2026-12-21 (the user: "doe 1 en 2 ook maar").
+
+- **Not part of a preset.** It says how someone plays and how much their processor can take, so
+  stepping through presets leaves it alone, like HOLD. The host's project keeps it.
+- **MONO and UNI do not change with it.** UNI is six voices, which its level and DETUNE are set for.
+- **The second six channels** have trims, chip offsets and a DRIFT of their own, within the same
+  margins as the first six.
+- **Level.** A note is as loud as before; more notes together are louder. Twelve low notes with
+  everything on and chorus I at LEVEL 7 peak at 0.40 of full scale.
+- **Cost.** It grows with the voices that sound: 20 s of twelve voices takes 3.7 s, of six 2.0 s.
+- **Turned down while playing,** the channels that are left out let go and ring out.
+
 ## DRIFT
 
 The instrument's channels differ only within their trims (`Voice::prepare`), and its DCO keeps
@@ -52,6 +67,39 @@ rather than noticed, mostly in the filter, the envelopes and the level. With DRI
   stable part of a DCO.
 
 Scaled in a straight line below 10. A six-note chord at 10 is within 1 dB of the level at 0.
+
+## LFO 2
+
+Built on 2026-12-21; the user asked for a second LFO "met songtempo en vrij koppelbaar via
+dropdown". One for all voices, pointed at one thing.
+
+| Control | Parameter | What it does |
+| --- | --- | --- |
+| TO | `lfo2Target` | What it moves, see the table below. |
+| WAVE | `lfo2Wave` | SINE, SAW UP, SAW DOWN, SQUARE, or RANDOM: a new value every cycle. |
+| CLOCK | `lfo2Clock` | INT is its own RATE. The others make a cycle last 4, 2 or 1 bars, 1/2, 1/4 dotted, 1/4, 1/4 triplet, 1/8 dotted, 1/8, 1/8 triplet, 1/16 or 1/32 of the host's song. |
+| RATE | `lfo2Rate` | 0.05 Hz at 0, 1 Hz at 5, 20 Hz at 10, the same factor for every step. Dimmed while CLOCK is not at INT. |
+| DEPTH | `lfo2Depth` | How far. 0, the default, is nothing. |
+
+| TO | At DEPTH 10 | Scale of DEPTH |
+| --- | --- | --- |
+| CUTOFF | 4 octaves each way | straight |
+| RESONANCE | half of RES each way, inside its range | straight |
+| PITCH | an octave each way | squared: 5 is 3 semitones, 1 is 12 cents |
+| PULSE WIDTH | from the width the panel gives to a needle, one way | straight |
+| VOLUME | from the panel's level to silence, one way, before the chorus | straight |
+| PAN | from side to side, behind the chorus, at the same power everywhere | straight |
+| LFO RATE | the first LFO's speed, 2 octaves each way | straight |
+
+- **On the song.** The place in the wave follows from the place in the song, so a cycle starts on
+  its line, a jump or a loop lands right, and RANDOM draws the same values each time the song
+  plays. SINE, SAW DOWN and SQUARE are at their highest on the line, SAW UP at its lowest (on
+  VOLUME that is the pumping of a side chain). A bar counts four quarter notes, whatever the
+  time signature. With the song stopped it runs on at the song's tempo.
+- **It never stops.** No key starts it over, and it has no delay.
+- **Jumps are rounded** over 2 ms, so SQUARE on VOLUME or PAN does not click.
+- **Choosing another target** fades the old one out and the new one in over a few milliseconds.
+- The first LFO, its delay and the modulation wheel are as they were.
 
 ## VCF
 
@@ -102,6 +150,10 @@ or LFO TRIG: the hand decides. With the wheel at rest it adds nothing. The user 
 2026-12-20 over the earlier meaning, where the wheel past half way held LFO TRIG; LFO TRIG is
 now the button beside the bender only.
 
+## The arpeggio's RAND
+
+A fourth position of MODE, also ours: `docs/arpeggio-and-hold.md`.
+
 ## In the factory presets
 
 The first 64 presets were written before the extras. On 2026-12-21 the user asked to bring
@@ -133,6 +185,8 @@ them up to date; nothing here was tuned by ear yet.
 - **Checked by measurement:** velocity 1.0, 0.5, 0.2 on Touch Piano gives 0, -4.5, -9.3 dB
   and a centre of gravity of 990, 700, 490 Hz; Tide's cutoff goes round in about 9 s; Slow
   Opener's filter is open after 3 s; Worn Strings leaves -94 dB of hiss after the release.
+
+- **LFO 2 is in none of them yet** (2026-12-21).
 
 ## Where the ideas came from
 

@@ -30,7 +30,7 @@ namespace help
 {
     extern const Help dco, hpf, vcf, vca, env, chorus;
     extern const Help hold, arpeggio, lfo, bender;
-    extern const Help voice, touch, filterExtras, chorusExtras;
+    extern const Help voice, touch, lfo2, filterExtras, chorusExtras;
 }
 
 /** The "?" at the end of a section's band. */

@@ -37,19 +37,21 @@ Top row, the sound in signal order (brick bands):
 | CHORUS | buttons I and II (`chorusI`, `chorusII`); both lit is the third mode, both dark is off |
 
 Second row, in the order of the instrument's own panel: HOLD (blue band: one button, `hold`),
-ARPEGGIO (blue band: ON `arpOn`, MODE UP / U&D / DOWN `arpMode`, RANGE 1 / 2 / 3 `arpRange`,
-RATE `arpRate`, GATE `arpGate` for the length of each note, CLOCK INT / 1/4 / 1/8 / 1/8T / 1/16 / 1/32 `arpClock`; GATE and CLOCK are ours and not
+ARPEGGIO (blue band: ON `arpOn`, MODE UP / U&D / DOWN / RAND `arpMode`, RANGE 1 / 2 / 3 `arpRange`,
+RATE `arpRate`, GATE `arpGate` for the length of each note, CLOCK INT / 1/4 / 1/8 / 1/8T / 1/16 / 1/32 `arpClock`; GATE, CLOCK and RAND are ours and not
 the instrument's; RATE is dimmed while the steps come from the song), LFO (RATE `lfoRate`, DELAY TIME `lfoDelay`, TRIG MODE AUTO/MAN `lfoTrigMode`),
 then BENDER (blue band: sensitivity sliders DCO `bendDco` and VCF `bendVcf`, the LFO TRIG
 button, the lever). LFO sits in this row because the top row with it would need about 1400
 pixels, or columns too narrow for their lettering.
 
 Bottom row, grey bands: the extras, which the instrument does not have (see
-`docs/extras.md`). VOICE (ASSIGN POLY / MONO / UNI `voiceAssign`, LEGATO `legato`, PORTA
+`docs/extras.md`). VOICE (ASSIGN POLY / MONO / UNI `voiceAssign`, VOICES 6 / 8 / 10 / 12 `voices`, LEGATO `legato`, PORTA
 `portamento`, DETUNE `unisonDetune`, DRIFT `drift`), TOUCH (VEL VCA `velocityVca`, VEL ENV
-`velocityVcf`, AFTER VCF `aftertouchVcf`), VCF (DRIVE `vcfDrive`, ENV 2 `env2On` and its
+`velocityVcf`, AFTER VCF `aftertouchVcf`), LFO 2 (the lists TO `lfo2Target`,
+WAVE `lfo2Wave` and CLOCK `lfo2Clock`, RATE `lfo2Rate`, DEPTH `lfo2Depth`), VCF (DRIVE `vcfDrive`, ENV 2 `env2On` and its
 A D S R `env2Attack` ... `env2Release`) and CHORUS (DEPTH `chorusDepth`, NOISE
-`chorusNoise`). LEGATO is dimmed in POLY, DETUNE outside UNI, ENV 2's sliders while it is off,
+`chorusNoise`). LEGATO is dimmed in POLY, VOICES outside it, DETUNE outside UNI, LFO 2's RATE while CLOCK is
+not at INT, ENV 2's sliders while it is off,
 DEPTH and NOISE while no chorus button is in. The extras moved here from the second row when
 the second set came (2026-12-20); everything that is not the instrument is in this row.
 
@@ -58,7 +60,7 @@ a MIDI keyboard or the host.
 
 The blue bands are for playing, the brick ones for the sound, the grey ones for the extras. HOLD and the arpeggio are
 parameters, so a host saves and automates them, but a preset does not touch them (see
-`docs/arpeggio-and-hold.md`). The extras are part of a patch and of a preset.
+`docs/arpeggio-and-hold.md`). The extras are part of a patch and of a preset, except VOICES.
 
 The lever and the LFO TRIG button are not parameters. The lever writes -1 to 1 to
 `JunoMosProcessor::panelBend` and springs back to 0; the button holds
@@ -91,7 +93,8 @@ it never covers the controls it explains; it takes no clicks and goes when the m
   their lettering with it.
 - `ui/Fader` is a `juce::Slider` drawn by `FaderLook`; the cap is dragged from where it is and
   follows the mouse one to one. `ui/SlideSwitch` binds a choice parameter, first choice at the
-  top. `ui/LedButton` is a button with a light. `ui/BendLever` is the bender. `ui/Glyphs` are
+  top. `ui/DropDown` is for a choice with too many positions for a switch: a small display that
+  opens a list; `addDropDown` stacks three of them in one column. `ui/LedButton` is a button with a light. `ui/BendLever` is the bender. `ui/Glyphs` are
   the printed symbols, `ui/Style.h` the colours and the lettering.
 - A fader must be added to the panel before it gets its bounds, otherwise it is laid out with
   the default look and the cap no longer lines up with the printed scale.
@@ -158,6 +161,7 @@ given, in order and 150 ms apart:
 | `--load <name>` | Loads a preset behind the editor's back, as a host restoring its state does. |
 | `--click <id>` | Clicks the button with that component id. It fails when the button is not shown or is switched off. |
 | `--hover <id>` | Holds the mouse over the "?" of a section, which shows its card. |
+| `--list <id>` | Opens the list of a drop-down (`lfo2Target`, `lfo2Wave`, `lfo2Clock`). The picture is then of the list alone, so make it the last step. |
 | `--type <text>` | Writes into the name field of SAVE AS or EDIT. |
 | `--key <name>` | Presses `up`, `down`, `return` or `escape`. |
 | `--ids` | Prints the preset in use and every id that can be clicked at that moment. |
@@ -185,7 +189,7 @@ The ids: `presetPrevious`, `presetDisplay`, `presetNext`, `presetSave` in the ti
 `formTag:<Tag>`, `questionCancel`, `questionConfirm`. A tag is written as the library names it
 (`Pad`, `FX`, `Motion`). The "?" marks are `help:dco`, `help:hpf`, `help:vcf`, `help:vca`,
 `help:env`, `help:chorus`, `help:hold`, `help:arpeggio`, `help:lfo`, `help:bender`, `help:voice`,
-`help:touch`, `help:vcfExtras` and `help:chorusExtras`.
+`help:touch`, `help:lfo2`, `help:vcfExtras` and `help:chorusExtras`.
 
 A preset file needs no more than a name to be listed, which makes a folder of test presets
 quick to write:

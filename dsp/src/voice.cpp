@@ -55,13 +55,20 @@ void Voice::prepare (int index) noexcept
     // and accepts 47 to 50 % on the others. The recordings sit closer to
     // a square than that allows, so the widths are within 0.3 % of 50 %
     // on either side (docs/factory-deepdive.md, "Waveform converter").
-    static constexpr std::array<Trim, 6> trims { {
+    // The second six are for POLY with more voices than the instrument has.
+    static constexpr std::array<Trim, 12> trims { {
         { 0.000, 1.000, -0.0027, 1.000, 1.00 },
         { -0.003, 1.000, -0.0003, 0.980, 1.02 },
         { 0.002, 1.000, 0.0013, 1.020, 0.98 },
         { -0.002, 1.000, -0.0017, 0.990, 1.01 },
         { 0.004, 1.000, 0.0029, 1.015, 0.97 },
         { -0.001, 1.000, 0.0003, 0.975, 1.03 },
+        { 0.003, 1.000, -0.0012, 1.010, 0.99 },
+        { -0.004, 1.000, 0.0021, 0.985, 1.00 },
+        { 0.001, 1.000, -0.0022, 1.005, 1.03 },
+        { -0.002, 1.000, 0.0008, 1.018, 0.97 },
+        { 0.003, 1.000, 0.0017, 0.978, 1.01 },
+        { 0.000, 1.000, -0.0009, 0.995, 0.98 },
     } };
 
     trim = trims[static_cast<size_t> (index) % trims.size()];
@@ -76,13 +83,19 @@ void Voice::prepare (int index) noexcept
     // three factory patches have their second harmonic at -47 to -50 dB, as
     // on a recorded instrument; without it at -59 to -73 dB
     // (docs/factory-deepdive.md, "The chips have offsets").
-    static constexpr std::array<ChipOffsets, 6> chips { {
+    static constexpr std::array<ChipOffsets, 12> chips { {
         { { 2.2, -0.2, 0.4, -2.0, -0.7 }, 2.1 },
         { { 2.3, 2.3, -2.9, -0.4, -0.6 }, -1.3 },
         { { 2.1, 0.5, 1.0, -2.0, -0.9 }, -1.0 },
         { { -0.6, 4.9, -0.2, -0.4, -2.7 }, -0.5 },
         { { -3.6, 0.8, 2.4, 0.9, -0.3 }, 1.9 },
         { { 1.9, -0.3, -1.7, 0.7, 0.0 }, 1.9 },
+        { { -1.4, 1.6, 0.9, -2.6, 1.1 }, -1.7 },
+        { { 0.7, -2.2, 1.8, 2.4, -1.2 }, 0.8 },
+        { { -2.5, 0.3, -1.1, 1.5, 2.0 }, -2.3 },
+        { { 1.2, 2.9, 0.1, -1.3, 0.6 }, 1.4 },
+        { { -0.9, -1.8, 3.1, 0.2, -2.1 }, -0.6 },
+        { { 3.0, -0.7, -0.5, -1.9, 1.7 }, 2.2 },
     } };
 
     constexpr double perMillivolt = 1.0e-3 / (2.0 * vcf_panel::thermalVolts);
@@ -98,13 +111,19 @@ void Voice::prepare (int index) noexcept
 
     // Three orders, so that no channel is the brightest, slowest and
     // loudest at once.
-    static constexpr std::array<Spread, 6> spreads { {
+    static constexpr std::array<Spread, 12> spreads { {
         { 0.55, -0.4, 0.3 },
         { -0.9, 0.8, -0.6 },
         { 0.2, -1.0, 0.9 },
         { 1.0, 0.1, -0.1 },
         { -0.35, 0.6, -1.0 },
         { -0.6, -0.2, 0.5 },
+        { 0.4, 0.9, -0.3 },
+        { -0.75, -0.6, 0.75 },
+        { 0.8, 0.3, -0.8 },
+        { -0.15, -0.85, 0.15 },
+        { 0.7, 0.45, 1.0 },
+        { -1.0, -0.1, -0.45 },
     } };
 
     spread = spreads[static_cast<size_t> (index) % spreads.size()];
@@ -174,6 +193,12 @@ void Voice::silence() noexcept
     envelope.stop();
     filterEnvelope.stop();
     vcaControl = 0.0;
+}
+
+void Voice::rest() noexcept
+{
+    silence();
+    dormant = true;
 }
 
 bool Voice::sounding() const noexcept
@@ -271,7 +296,7 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
         // Average the linear ramp over each pulse segment for both sub states.
         const double source = c.pwmMode == PwmMode::manual ? 1.0
                               : (c.pwmMode == PwmMode::lfo ? c.pwmLfoStart : tone.level);
-        const double width = std::clamp (0.5 - c.pwmDepth * source + trim.pulseWidth, 0.02, 0.98);
+        const double width = std::clamp (0.5 - c.pwmDepth * source - c.narrowingStart + trim.pulseWidth, 0.02, 0.98);
         inputCoupling = 0.0;
         for (double sub : { -1.0, 1.0 })
             inputCoupling += 0.5 * (width * mixer (c, { 1.0 - width, 1.0, sub }, 0.0)
@@ -306,6 +331,8 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
 
     double pwmLfo = c.pwmLfoStart;
     const double pwmLfoStep = (c.pwmLfoEnd - c.pwmLfoStart) / count;
+    double narrowing = c.narrowingStart;
+    const double narrowingStep = (c.narrowingEnd - c.narrowingStart) / count;
 
     const double attack = std::min (1.0, c.attackCoefficient / envelopeTime);
     const double decay = std::min (1.0, c.decayCoefficient / envelopeTime);
@@ -320,12 +347,13 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
         resonance += resonanceStep;
 
         pwmLfo += pwmLfoStep;
+        narrowing += narrowingStep;
 
         // The PWM slider scales whatever the mode switch selects (IC18, IC19
         // on panel board A): a fixed voltage, the LFO or this voice's envelope.
         const double pwmSource = c.pwmMode == PwmMode::manual ? 1.0
                                  : (c.pwmMode == PwmMode::lfo ? pwmLfo : tone.level);
-        const double width = std::clamp (0.5 - c.pwmDepth * pwmSource + trim.pulseWidth, 0.02, 0.98);
+        const double width = std::clamp (0.5 - c.pwmDepth * pwmSource - narrowing + trim.pulseWidth, 0.02, 0.98);
         const DcoWaves waves = dco.tick (nextIncrement(), width);
         double input = mixer (c, waves, noise[i]);
 

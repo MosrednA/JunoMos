@@ -7,12 +7,15 @@ their sound.
 Built (2026-12-20, the user picked 1 and 3 below): velocity, aftertouch, MONO, UNISON, LEGATO
 and PORTAMENTO, described in `docs/extras.md`. The user had the on-screen keyboard taken out
 for room, so they sit in the bottom row of the main panel rather than on a second panel.
+Built (2026-12-21): a second LFO with the song's tempo and a list of targets, up to twelve
+voices, and RAND for the arpeggio.
 
 ## From the user
 
 - **A second oscillator per voice.**
-- **A modulation matrix**, and perhaps more LFOs or other sources for it.
-- **Perhaps a few more than six voices** ("dat lijkt me geen grote ingreep"). It is small: the
+- **A modulation matrix**, and perhaps more LFOs or other sources for it. The second LFO is
+  built, with one target at a time; the matrix is not.
+- **Built.** **Perhaps a few more than six voices** ("dat lijkt me geen grote ingreep"). It is small: the
   engine has one constant, `Engine::voiceCount`, and every loop and the cyclic key assignment
   already use it. What it needs: a largest number (12, say) with the number in use as a
   setting, six as the default so that the stealing of notes stays as on the instrument; a look
@@ -69,14 +72,14 @@ emulations add the same short list and leave the signal path alone.
 | Velocity | Wanted, as long as it can be switched off | Two amounts, to level and to the filter envelope's amount (not to cutoff: that changes the length of the sweep), both zero by default |
 | Aftertouch | No request found | Comes along with velocity |
 | Drift per voice | Wanted, if subtle; real Junos are stable | Small default. Spread in filter, envelope times and level rather than in pitch, which is the stable part of a DCO. In a service dialog, not on the panel |
-| A second LFO, more shapes, sync | A recurring complaint; in all three kits | One more LFO with a few shapes, tempo sync and a few fixed destinations |
+| A second LFO, more shapes, sync (built) | A recurring complaint; in all three kits | One more LFO with a few shapes, tempo sync and a few fixed destinations |
 | Modulation matrix | One request | Later and small. A fold-out panel hides state: show on the main panel that something in it is active |
 | Second oscillator | Named most often (9 of about 26 threads), but split about evenly; no kit and no Juno emulation builds one | Weigh again once unison exists. If built: tune and mix only, off by default |
 | Drive knob | Not asked for, not warned against | A matter of taste; the default stays the circuit's value |
 | Chorus depth | Nobody asks for depth or rate | What is asked for: a wet level that survives mono, and hiss that can be turned down or off (the model has no hiss yet) |
 
-Asked for and not on the list above: a random mode for the arpeggiator; a number of voices
-that can be set (6 as the default, up to 12); for those who dislike the fast wobble of I + II,
+Asked for and not on the list above: a random mode for the arpeggiator (built); a number of voices
+that can be set (6 as the default, up to 12; built); for those who dislike the fast wobble of I + II,
 a variant with both choruses side by side. Nobody marks a product down for lacking delay or
 reverb.
 

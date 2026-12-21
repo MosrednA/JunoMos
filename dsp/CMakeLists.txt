@@ -25,6 +25,7 @@ if (BUILD_TESTING)
         tests/dco_tests.cpp
         tests/engine_tests.cpp
         tests/extras_tests.cpp
+        tests/lfo2_tests.cpp
         tests/math_tests.cpp
         tests/output_tests.cpp
         tests/panel_laws_tests.cpp

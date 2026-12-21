@@ -31,6 +31,8 @@ target_sources(JunoMos PRIVATE
     WindowScale.h
     ui/BendLever.cpp
     ui/BendLever.h
+    ui/DropDown.cpp
+    ui/DropDown.h
     ui/Fader.cpp
     ui/Fader.h
     ui/Glyphs.cpp

@@ -259,9 +259,14 @@ struct VoiceControl
     double pwmLfoStart = 0.5;
     double pwmLfoEnd = 0.5;
 
+    /** How much further LFO 2 narrows the pulse, in the same part of the
+        cycle. */
+    double narrowingStart = 0.0;
+    double narrowingEnd = 0.0;
+
     double cutoffOctaves = 0.0;
 
-    /** LFO, bender and aftertouch on the cutoff, in octaves. */
+    /** Both LFOs, bender and aftertouch on the cutoff, in octaves. */
     double modulationOctaves = 0.0;
     double envelopeOctaves = 0.0;
     double keyFollow = 0.0;
@@ -332,6 +337,10 @@ public:
 
     /** Stops the voice at once, whatever it was doing. */
     void silence() noexcept;
+
+    /** Takes the channel out of use: silent, and its filter starts afresh
+        with its next key. */
+    void rest() noexcept;
 
     bool held() const noexcept { return gate; }
     bool sounding() const noexcept;

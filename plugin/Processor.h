@@ -98,7 +98,7 @@ private:
     std::vector<const std::atomic<float>*> panelValues;
 
     /** HOLD, then the arpeggio's six parameters. */
-    std::array<const std::atomic<float>*, 7> playingValues {};
+    std::array<const std::atomic<float>*, 8> playingValues {};
 
     /** The pitch wheel as it last arrived, -1 to 1. */
     float wheelBend = 0.0f;

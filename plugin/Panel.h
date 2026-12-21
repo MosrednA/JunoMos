@@ -2,6 +2,7 @@
 
 #include "Processor.h"
 #include "ui/BendLever.h"
+#include "ui/DropDown.h"
 #include "ui/Fader.h"
 #include "ui/Glyphs.h"
 #include "ui/Help.h"
@@ -13,7 +14,7 @@
 /** The front panel. The top row is the sound, in the order the signal takes:
     DCO, HPF, VCF, VCA, ENV, CHORUS. The second row is HOLD, the arpeggio,
     LFO and the bender. The bottom row holds the extras that the instrument
-    does not have: VOICE, TOUCH, VCF and CHORUS. The title bar names the
+    does not have: VOICE, TOUCH, LFO 2, VCF and CHORUS. The title bar names the
     preset in use; its browser opens over the top row. It is laid out once,
     at one size in its own pixels; the window around it (Editor.h) shows it
     larger or smaller. docs/panel.md describes the arrangement. */
@@ -83,6 +84,10 @@ private:
                             panel::Fader::Scale scale = panel::Fader::zeroToTen);
     panel::SlideSwitch& addSwitch (OpenSection&, const char* parameterId, const juce::String& caption,
                                    std::vector<panel::SlideSwitch::Position>);
+
+    /** A choice in one column with others: `row` counts from the top. */
+    void addDropDown (juce::Rectangle<int> column, int row, const char* parameterId, const juce::String& caption,
+                      const juce::StringArray& words);
     panel::LedButton& addButton (juce::Rectangle<int> zone, const juce::String& caption, panel::Glyph, juce::Colour cap);
     panel::LedButton& addToggle (OpenSection&, const char* parameterId, const juce::String& caption, panel::Glyph, juce::Colour cap);
     void link (const panel::Fader&, const panel::SlideSwitch&, int rowTop);
@@ -113,6 +118,8 @@ private:
     panel::Fader* arpRate = nullptr;
     panel::LedButton* legato = nullptr;
     panel::Fader* detune = nullptr;
+    panel::SlideSwitch* voices = nullptr;
+    panel::Fader* lfo2Rate = nullptr;
     std::vector<panel::Fader*> filterEnvelopeFaders;
     std::vector<panel::Fader*> chorusFaders;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> sliderAttachments;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "junomos/math.h"
 #include "junomos/patch.h"
 
 #include <algorithm>
@@ -34,10 +35,10 @@ namespace arpeggio_spec
     inline constexpr double lateKeys = 0.5;
 }
 
-/** Plays the held keys one after another. The order of the three modes and
-    the octaves of RANGE are as the instrument is known to behave; the notes
+/** Plays the held keys one after another. The order of UP, UP & DOWN and
+    DOWN and the octaves of RANGE are as the instrument is known to behave; the notes
     only name the switches (p. 14, table 1). In UP & DOWN the top and bottom
-    notes are played once per turn, an assumption. */
+    notes are played once per turn, an assumption. RANDOM is ours. */
 class Arpeggiator
 {
 public:
@@ -185,7 +186,20 @@ private:
         const int length = count * (range < 1 ? 1 : (range > 3 ? 3 : range));
         int place = 0;
 
-        if (mode == ArpMode::upAndDown)
+        if (mode == ArpMode::random)
+        {
+            // `index` has moved on from the note before: leave that one out,
+            // so that every step is heard as a new note.
+            const int last = index - 1;
+            const bool skip = length > 1 && last >= 0 && last < length;
+            index = static_cast<int> (dice.next() % static_cast<std::uint32_t> (skip ? length - 1 : length));
+
+            if (skip && index >= last)
+                ++index;
+
+            place = index;
+        }
+        else if (mode == ArpMode::upAndDown)
         {
             const int turn = length > 1 ? 2 * length - 2 : 1;
             index %= turn;
@@ -205,6 +219,8 @@ private:
 
         return note;
     }
+
+    Random dice { 0xD1CEu };
 
     double phase = 1.0;
     int index = -1;

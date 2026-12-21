@@ -76,6 +76,12 @@ TEST_CASE ("with the extras at rest, velocity and their other settings change no
     other.filterSustain = 0.0;
     other.filterRelease = 9.0;
 
+    // LFO 2 without depth.
+    other.lfo2Target = Lfo2Target::volume;
+    other.lfo2Wave = Lfo2Wave::random;
+    other.lfo2Clock = Lfo2Clock::sixteenth;
+    other.lfo2Rate = 9.0;
+
     Engine hard, soft;
     hard.prepare (rate);
     soft.prepare (rate);
@@ -92,6 +98,81 @@ TEST_CASE ("with the extras at rest, velocity and their other settings change no
     soft.setPressure (1.0);
 
     CHECK (render (hard, 1.0) == render (soft, 1.0));
+}
+
+TEST_CASE ("VOICES gives POLY up to twelve voices", "[extras][voices]")
+{
+    Performance playing;
+    Engine engine;
+    engine.prepare (rate);
+    engine.setPatch (tone());
+
+    const auto press = [&engine] (int count)
+    {
+        for (int i = 0; i < count; ++i)
+            engine.noteOn (40 + i, 1.0);
+    };
+
+    // The instrument: the seventh key takes the first one's voice.
+    press (7);
+    render (engine, 0.01);
+    CHECK (engine.heldChannels() == 6);
+    CHECK (engine.channelOf (40) == -1);
+
+    engine.allNotesOff();
+    render (engine, 0.2);
+    playing.voices = 12;
+    engine.setPerformance (playing);
+    press (13);
+    render (engine, 0.01);
+    CHECK (engine.heldChannels() == 12);
+    CHECK (engine.channelOf (40) == -1);
+    CHECK (engine.channelOf (52) >= 0);
+
+    // Back to eight: the other four let go, and later keys stay under eight.
+    playing.voices = 8;
+    engine.setPerformance (playing);
+    render (engine, 0.01);
+    CHECK (engine.heldChannels() == 8);
+
+    engine.noteOn (80, 1.0);
+    CHECK (engine.channelOf (80) < 8);
+    CHECK (engine.heldChannels() == 8);
+
+    // UNISON is six voices whatever POLY has.
+    Patch unison = tone();
+    unison.assign = VoiceAssign::unison;
+    engine.setPatch (unison);
+    render (engine, 0.01);
+    CHECK (engine.heldChannels() == 6);
+}
+
+TEST_CASE ("the voices beyond the sixth sound like the others", "[extras][voices]")
+{
+    Performance playing;
+    playing.voices = 12;
+    Engine engine;
+    engine.prepare (rate);
+    engine.setPatch (tone());
+    engine.setPerformance (playing);
+    render (engine, 0.1);
+
+    double quietest = 1.0, loudest = 0.0;
+
+    for (int channel = 0; channel < Engine::maxVoices; ++channel)
+    {
+        engine.noteOn (57, 1.0);
+        CHECK (engine.channelOf (57) == channel);
+        render (engine, 0.2);
+        const auto held = render (engine, 0.3);
+        CHECK (measure (held, rate).hz == Catch::Approx (220.0).epsilon (0.001));
+        quietest = std::min (quietest, rms (held));
+        loudest = std::max (loudest, rms (held));
+        engine.noteOff (57);
+        render (engine, 0.1);
+    }
+
+    CHECK (loudest / quietest < 1.1);
 }
 
 TEST_CASE ("MONO plays one voice and goes back to the key held before", "[extras]")

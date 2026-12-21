@@ -28,6 +28,9 @@ namespace
     constexpr int buttonWidth = 40;
     constexpr int buttonHeight = 56;
     constexpr int buttonCaptionHeight = 14;
+    constexpr int dropDownWidth = 92;
+    constexpr int dropDownHeight = 21;
+    constexpr int dropDownPitch = 50;  // from one to the next below it
     constexpr int leverWidth = 120;
     constexpr int leverHeight = 46;
 
@@ -149,7 +152,7 @@ void JunoMosPanel::buildPlayRow (int left, int top, int right)
 
     auto arpeggio = open (panel::help::arpeggio, panel::colour::bandPlay, close (hold) + sectionGap, top);
     addToggle (arpeggio, "arpOn", "ON", panel::Glyph::none, panel::colour::buttonAmber);
-    addSwitch (arpeggio, "arpMode", "MODE", { { "UP" }, { "U&D" }, { "DOWN" } });
+    addSwitch (arpeggio, "arpMode", "MODE", { { "UP" }, { "U&D" }, { "DOWN" }, { "RAND" } });
     addSwitch (arpeggio, "arpRange", "RANGE", { { "1" }, { "2" }, { "3" } });
     arpRate = &addFader (arpeggio, "arpRate", "RATE");
     addFader (arpeggio, "arpGate", "GATE");
@@ -187,6 +190,7 @@ void JunoMosPanel::buildExtrasRow (int left, int top, int right)
 
     auto voice = open (panel::help::voice, band, left, top);
     addSwitch (voice, "voiceAssign", "ASSIGN", { { "POLY" }, { "MONO" }, { "UNI" } });
+    voices = &addSwitch (voice, "voices", "VOICES", { { "6" }, { "8" }, { "10" }, { "12" } });
     legato = &addToggle (voice, "legato", "LEGATO", panel::Glyph::none, panel::colour::buttonIvory);
     addFader (voice, "portamento", "PORTA");
     detune = &addFader (voice, "unisonDetune", "DETUNE");
@@ -197,7 +201,16 @@ void JunoMosPanel::buildExtrasRow (int left, int top, int right)
     addFader (touch, "velocityVcf", "VEL\nENV");
     addFader (touch, "aftertouchVcf", "AFTER\nVCF");
 
-    auto vcf = open (panel::help::filterExtras, band, close (touch) + sectionGap, top);
+    auto lfo2 = open (panel::help::lfo2, band, close (touch) + sectionGap, top);
+    const auto choices = takeColumn (lfo2, dropDownWidth, {});
+    addDropDown (choices, 0, "lfo2Target", "TO", { "CUTOFF", "RESONANCE", "PITCH", "PULSE WIDTH", "VOLUME", "PAN", "LFO RATE" });
+    addDropDown (choices, 1, "lfo2Wave", "WAVE", { "SINE", "SAW UP", "SAW DOWN", "SQUARE", "RANDOM" });
+    addDropDown (choices, 2, "lfo2Clock", "CLOCK", { "INT", "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4 DOTTED", "1/4", "1/4 T",
+                                                     "1/8 DOTTED", "1/8", "1/8 T", "1/16", "1/32" });
+    lfo2Rate = &addFader (lfo2, "lfo2Rate", "RATE");
+    addFader (lfo2, "lfo2Depth", "DEPTH");
+
+    auto vcf = open (panel::help::filterExtras, band, close (lfo2) + sectionGap, top);
     addFader (vcf, "vcfDrive", "DRIVE");
     addToggle (vcf, "env2On", "ENV 2", panel::Glyph::none, panel::colour::buttonAmber);
     filterEnvelopeFaders = { &addFader (vcf, "env2Attack", "A"), &addFader (vcf, "env2Decay", "D"),
@@ -288,6 +301,19 @@ panel::SlideSwitch& JunoMosPanel::addSwitch (OpenSection& section, const char* p
     return added;
 }
 
+void JunoMosPanel::addDropDown (juce::Rectangle<int> column, int row, const char* parameterId, const juce::String& caption,
+                                const juce::StringArray& words)
+{
+    // The first caption is on the line of the sliders' captions beside it.
+    const auto lettering = column.withY (column.getY() - 4 - captionLine + row * dropDownPitch).withHeight (captionLine);
+    captions.push_back ({ caption, panel::Glyph::none, lettering });
+
+    auto box = std::make_unique<panel::DropDown> (synth.state, parameterId, words);
+    box->setBounds (lettering.translated (0, captionLine + 4).withHeight (dropDownHeight));
+    addAndMakeVisible (*box);
+    controls.push_back (std::move (box));
+}
+
 panel::LedButton& JunoMosPanel::addButton (juce::Rectangle<int> zone, const juce::String& caption, panel::Glyph glyph, juce::Colour cap)
 {
     auto button = std::make_unique<panel::LedButton> (cap);
@@ -370,11 +396,14 @@ void JunoMosPanel::timerCallback()
 void JunoMosPanel::showResting()
 {
     // RATE does nothing while the steps come from the song, LEGATO only
-    // counts with one key at a time, DETUNE only in UNISON.
+    // counts with one key at a time, VOICES in POLY, DETUNE in UNISON.
+    const bool ownLfo2Rate = synth.state.getRawParameterValue ("lfo2Clock")->load() < 0.5f;
     const bool ownRate = synth.state.getRawParameterValue ("arpClock")->load() < 0.5f;
     const int assign = juce::roundToInt (synth.state.getRawParameterValue ("voiceAssign")->load());
     arpRate->setAlpha (ownRate ? 1.0f : restingAlpha);
     legato->setAlpha (assign != 0 ? 1.0f : restingAlpha);
+    lfo2Rate->setAlpha (ownLfo2Rate ? 1.0f : restingAlpha);
+    voices->setAlpha (assign == 0 ? 1.0f : restingAlpha);
     detune->setAlpha (assign == 2 ? 1.0f : restingAlpha);
 
     // ENV 2's sliders only count with it on, the chorus's with a button in.

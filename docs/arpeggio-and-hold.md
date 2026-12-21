@@ -21,6 +21,7 @@ the instrument's known behaviour or an estimate, and is marked as such in the co
 | The slider's scale | Even steps in pitch from 1.5 to 50 Hz: 8.7 Hz at 5 | Only the two ends are given |
 | Gate length | Set by GATE, a slider of ours: a twentieth of a step at 0, half a step at 5, the whole step at 10 (each note lasts until the next starts) | Not given, and the user asked to set it by ear (2026-12-20). Half, the clock's own high time, was the first estimate and is the default |
 | Order | UP: low to high. DOWN: high to low. UP & DOWN: both, the top and bottom note once per turn | The switch names; the ends once is an assumption |
+| RAND | A fourth position, ours and not the instrument's: any of the notes, all as likely, never the same one twice in a row. The draw starts the same with every new instance, so a bounce repeats | The user asked for it (2026-12-21); two repeats in a row sound like a missed step |
 | RANGE | The held keys, then the same keys one and two octaves up | The switch positions 1, 2, 3 |
 | Above the highest note | Notes over 127 fall back an octave | Nothing to play there |
 | HOLD with the arpeggio | Keys played after all were let go replace the held chord | Not given; how a held arpeggio is expected to follow the hands |

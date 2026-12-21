@@ -54,7 +54,11 @@ enum class ArpMode
 {
     up,
     upAndDown,
-    down
+    down,
+
+    /** Any of the notes, never the same one twice in a row. Not on the
+        instrument: an extra. */
+    random
 };
 
 /** What gives the arpeggio its steps: its own RATE, or a note value of the
@@ -71,6 +75,50 @@ enum class ArpClock
     thirtySecond
 };
 
+/** The waves of LFO 2; `random` holds a new value every cycle. */
+enum class Lfo2Wave
+{
+    sine,
+    sawUp,
+    sawDown,
+    square,
+    random
+};
+
+/** How long a cycle of LFO 2 is: its own RATE, or a stretch of the song. */
+enum class Lfo2Clock
+{
+    internal,
+    fourBars,
+    twoBars,
+    bar,
+    half,
+    quarterDotted,
+    quarter,
+    quarterTriplet,
+    eighthDotted,
+    eighth,
+    eighthTriplet,
+    sixteenth,
+    thirtySecond
+};
+
+/** What LFO 2 moves. */
+enum class Lfo2Target
+{
+    cutoff,
+    resonance,
+    pitch,
+    pulseWidth,
+    volume,
+    pan,
+
+    /** The speed of the first LFO. */
+    lfoRate
+};
+
+inline constexpr int lfo2TargetCount = 7;
+
 /** Where the host's song is at the first sample of the next stretch that is
     rendered. Without a host, or with the song stopped, only the tempo
     counts. */
@@ -83,13 +131,17 @@ struct SongClock
     double beatsPerMinute = 120.0;
 };
 
-/** What the hands set while playing: HOLD and the arpeggio. They are not
-    part of a patch. The instrument's CPU reads these switches apart from the
+/** What the hands set while playing: HOLD, the arpeggio and the number of
+    voices. They are not part of a patch. The instrument's CPU reads these switches apart from the
     programmable ones (Service Notes p. 14, table 1), and choosing another
     patch should not stop an arpeggio. */
 struct Performance
 {
     bool hold = false;
+
+    /** How many voices POLY hands out, 6 to 12. The instrument has six; more
+        is an extra. MONO and UNISON do not change with it. */
+    int voices = 6;
 
     bool arpeggio = false;
     ArpMode arpMode = ArpMode::up;
@@ -194,6 +246,14 @@ struct Patch
     /** The hiss of the chorus's delay lines: 5 is an estimate of the
         instrument's, 0 none. */
     double chorusNoise = 0.0;
+
+    /** LFO 2: what it moves, how far (0 is nothing), its wave, and its speed:
+        `lfo2Rate` counts with the clock at `internal`. */
+    Lfo2Target lfo2Target = Lfo2Target::cutoff;
+    double lfo2Depth = 0.0;
+    Lfo2Wave lfo2Wave = Lfo2Wave::sine;
+    Lfo2Clock lfo2Clock = Lfo2Clock::internal;
+    double lfo2Rate = 5.0;
 };
 
 } // namespace junomos

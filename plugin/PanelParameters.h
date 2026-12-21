@@ -65,6 +65,16 @@ namespace parameterId
     inline constexpr auto drift = "drift";
     inline constexpr auto chorusDepth = "chorusDepth";
     inline constexpr auto chorusNoise = "chorusNoise";
+
+    // LFO 2.
+    inline constexpr auto lfo2Target = "lfo2Target";
+    inline constexpr auto lfo2Depth = "lfo2Depth";
+    inline constexpr auto lfo2Wave = "lfo2Wave";
+    inline constexpr auto lfo2Clock = "lfo2Clock";
+    inline constexpr auto lfo2Rate = "lfo2Rate";
+
+    // How many voices POLY has: for playing, not part of a preset.
+    inline constexpr auto voices = "voices";
 }
 
 /** One control of the panel: where its parameter sits in a patch. Values are
@@ -80,6 +90,6 @@ struct PanelParameter
 };
 
 /** Every control that belongs to a patch, in the order the parameters were
-    added. HOLD and the arpeggio are not among them: they are for playing,
-    and a preset leaves them alone. */
+    added. HOLD, the arpeggio and VOICES are not among them: they are for
+    playing, and a preset leaves them alone. */
 std::span<const PanelParameter> panelParameters() noexcept;

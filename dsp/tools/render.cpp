@@ -68,8 +68,11 @@ namespace
     const char* const names = "range pwm pwmmode pulse saw sub noise dcolfo hpf freq res polarity env vcflfo kybd "
                               "gate level a d s r lfo delay trig chorus benddco bendvcf; "
                               "the extras: assign (0 poly, 1 mono, 2 unison) legato porta detune velvca velvcf atvcf "
-                              "env2 (0 off, 1 on) env2a env2d env2s env2r drive drift chdepth chnoise; "
-                              "and for playing: hold arp arpmode (0 up, 1 up and down, 2 down) arprange (1 to 3) arprate arpgate "
+                              "env2 (0 off, 1 on) env2a env2d env2s env2r drive drift chdepth chnoise "
+                              "lfo2depth lfo2rate lfo2to (0 cutoff, 1 resonance, 2 pitch, 3 pulse width, 4 volume, 5 pan, 6 LFO rate) "
+                              "lfo2wave (0 sine, 1 saw up, 2 saw down, 3 square, 4 random) "
+                              "lfo2clock (0 own rate, 1 to 3 are 4, 2, 1 bars, 4 1/2, 5 1/4D, 6 1/4, 7 1/4T, 8 1/8D, 9 1/8, 10 1/8T, 11 1/16, 12 1/32); "
+                              "and for playing: voices (6 to 12) hold arp arpmode (0 up, 1 up and down, 2 down, 3 random) arprange (1 to 3) arprate arpgate "
                               "arpclock (0 own rate, 1 1/4, 2 1/8, 3 1/8T, 4 1/16, 5 1/32; give --tempo too)";
 
     bool setPlaying (junomos::Performance& performance, const std::string& name, double value)
@@ -77,9 +80,10 @@ namespace
         using namespace junomos;
 
         if (name == "hold") performance.hold = value != 0.0;
+        else if (name == "voices") performance.voices = static_cast<int> (value);
         else if (name == "arp") performance.arpeggio = value != 0.0;
         else if (name == "arpmode")
-            performance.arpMode = value <= 0.0 ? ArpMode::up : (value <= 1.0 ? ArpMode::upAndDown : ArpMode::down);
+            performance.arpMode = static_cast<ArpMode> (std::clamp (static_cast<int> (value), 0, 3));
         else if (name == "arprange") performance.arpRange = static_cast<int> (value);
         else if (name == "arprate") performance.arpRate = value;
         else if (name == "arpgate") performance.arpGate = value;
@@ -154,6 +158,11 @@ namespace
         else if (name == "drift") patch.drift = value;
         else if (name == "chdepth") patch.chorusDepth = value;
         else if (name == "chnoise") patch.chorusNoise = value;
+        else if (name == "lfo2depth") patch.lfo2Depth = value;
+        else if (name == "lfo2rate") patch.lfo2Rate = value;
+        else if (name == "lfo2to") patch.lfo2Target = static_cast<Lfo2Target> (std::clamp (static_cast<int> (value), 0, lfo2TargetCount - 1));
+        else if (name == "lfo2wave") patch.lfo2Wave = static_cast<Lfo2Wave> (std::clamp (static_cast<int> (value), 0, 4));
+        else if (name == "lfo2clock") patch.lfo2Clock = static_cast<Lfo2Clock> (std::clamp (static_cast<int> (value), 0, 12));
         else return false;
 
         return true;

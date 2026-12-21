@@ -16,6 +16,8 @@
 //                       be visible and switched on
 //   --hover <id>        holds the mouse over the "?" of a section, which
 //                       shows its explanation (help:dco, help:vcfExtras, ...)
+//   --list <id>         opens the list of a drop-down (lfo2Target, ...); the
+//                       picture is then of the list alone, as the last step
 //   --type <text>       writes into the name field
 //   --key <name>        presses up, down, return or escape
 //   --ids               prints the preset in use and what can be clicked now
@@ -177,6 +179,17 @@ namespace
                 return {};
             }
 
+            if (step.kind == "list")
+            {
+                auto* box = dynamic_cast<juce::ComboBox*> (findShown (editor, step.argument));
+
+                if (box == nullptr)
+                    return "no drop-down with the id " + step.argument;
+
+                box->showPopup();
+                return {};
+            }
+
             if (step.kind == "type")
             {
                 auto* field = dynamic_cast<juce::TextEditor*> (findShown (editor, "presetName"));
@@ -254,7 +267,7 @@ int main (int argc, char* argv[])
     if (argc < 2)
     {
         std::fputs ("usage: JunoMos_snapshot <out.png> [scale] [--presets <folder>] [--window <size>] [parameterId=value] [--load <name>]\n"
-                    "                        [--click <id>] [--hover <id>] [--type <text>] [--key up|down|return|escape] [--ids]\n",
+                    "                        [--click <id>] [--hover <id>] [--list <id>] [--type <text>] [--key up|down|return|escape] [--ids]\n",
                     stderr);
         return 2;
     }
@@ -323,7 +336,11 @@ int main (int argc, char* argv[])
         juce::MessageManager::getInstance()->runDispatchLoop();
 
         const auto file = workingDirectory.getChildFile (juce::String::fromUTF8 (argv[1]));
-        const auto image = editor->createComponentSnapshot (editor->getLocalBounds(), false, scale);
+
+        // The editor is in no window here, so the only one is an open list.
+        auto& desktop = juce::Desktop::getInstance();
+        juce::Component& shown = desktop.getNumComponents() > 0 ? *desktop.getComponent (0) : *editor;
+        const auto image = shown.createComponentSnapshot (shown.getLocalBounds(), false, scale);
 
         if (! script.succeeded())
         {

@@ -4,6 +4,7 @@
 #include "junomos/chorus.h"
 #include "junomos/decimator.h"
 #include "junomos/lfo.h"
+#include "junomos/lfo2.h"
 #include "junomos/math.h"
 #include "junomos/output.h"
 #include "junomos/patch.h"
@@ -27,19 +28,22 @@ namespace junomos
 class Engine
 {
 public:
+    /** The instrument's six channels, and the most that POLY can be given
+        (Performance::voices). UNISON always plays the six. */
     static constexpr int voiceCount = 6;
+    static constexpr int maxVoices = 12;
 
     /** Allocates; call it outside the audio thread. */
     void prepare (double sampleRate);
 
     void setPatch (const Patch&) noexcept;
 
-    /** HOLD and the arpeggio. */
+    /** HOLD, the arpeggio and the number of voices. */
     void setPerformance (const Performance&) noexcept;
 
     /** Where the host's song is at the first sample of the next call to
         process. Call it before every call while the song runs; the arpeggio
-        follows it when its clock is not its own. */
+        and LFO 2 follow it when their clock is not their own. */
     void setSongClock (const SongClock&) noexcept;
 
     /** The pedal in the HOLD jack: the same as the HOLD button. */
@@ -82,7 +86,7 @@ public:
     /** Delay of the output in host samples. */
     int latency() const noexcept { return decimator.latency(); }
 
-    /** Which channel plays `note`, or -1. Channels are 0 to 5; in UNISON
+    /** Which channel plays `note`, or -1. Channels count from 0; in UNISON
         the first of them. */
     int channelOf (int note) const noexcept;
 
@@ -115,6 +119,7 @@ private:
     void readPatch() noexcept;
     void followPerformance() noexcept;
     void followAssign() noexcept;
+    void followVoices() noexcept;
     void startVoice (int note, double velocity) noexcept;
     void releaseVoice (int note) noexcept;
     void startPolyVoice (int note) noexcept;
@@ -128,7 +133,10 @@ private:
     double smoothingCoefficient = 1.0;
     Decimator decimator;
 
-    std::array<Voice, voiceCount> voices;
+    std::array<Voice, maxVoices> voices;
+
+    /** How many of them POLY hands out. */
+    int voicesInUse = voiceCount;
     int nextChannel = 0;
     std::uint64_t noteCounter = 0;
 
@@ -186,6 +194,17 @@ private:
     double bend = 0.0;
     double pitchRatio = 1.0;
     double pwmLfo = 0.5;
+
+    /** LFO 2: its depth on each target (all but one at 0, or on their way
+        there after another was chosen), its wave with the corners taken off,
+        and what it did at the end of the last piece. */
+    Lfo2 lfo2;
+    std::array<Smoothed, lfo2TargetCount> lfo2Depth;
+    double lfo2Smoothing = 1.0;
+    double lfo2Value = 0.0;
+    double lfo2Narrowing = 0.0;
+    double lfo2Gain = 1.0;
+    double lfo2Pan = 0.0;
 
     Hpf hpf;
     Chorus chorus;

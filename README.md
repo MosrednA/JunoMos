@@ -31,10 +31,12 @@ were measured on recordings of an instrument
   an instrument. The filter's steps were found on such recordings, but how long a round takes
   is an estimate, and so, partly, is how far the voices and chips differ
   ([docs/factory-deepdive.md](docs/factory-deepdive.md)).
-- **HOLD**, by button or sustain pedal, and an **arpeggio** (up, down, up and down, one to three
-  octaves) at its own rate or on the song's tempo, with a gate length.
+- **HOLD**, by button or sustain pedal, and an **arpeggio** (up, down, up and down or random, one
+  to three octaves) at its own rate or on the song's tempo, with a gate length.
 - Extras the original did not have, kept to their own grey row: **mono, unison** with detune,
-  **legato and portamento**, **velocity and aftertouch**, a second envelope for the filter,
+  **legato and portamento**, up to **twelve voices**, **velocity and aftertouch**, a **second LFO**
+  that follows the song's tempo and moves the cutoff, resonance, pitch, pulse width, volume, pan
+  or the first LFO's speed, a second envelope for the filter,
   **drive** into the filter, **drift** between the voices, and the chorus's **depth** and
   **hiss** (all doing nothing until you turn them up), and vibrato on the modulation wheel
   ([docs/extras.md](docs/extras.md)).

@@ -73,7 +73,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout JunoMosProcessor::createLayo
     const junomos::Performance playing;
     layout.add (toggle (id::hold, "Hold", playing.hold));
     layout.add (toggle (id::arpOn, "Arpeggio", playing.arpeggio));
-    layout.add (choice (id::arpMode, "Arpeggio Mode", { "Up", "Up & Down", "Down" }, 0));
+    layout.add (choice (id::arpMode, "Arpeggio Mode", { "Up", "Up & Down", "Down", "Random" }, 0));
     layout.add (choice (id::arpRange, "Arpeggio Range", { "1", "2", "3" }, playing.arpRange - 1));
     layout.add (slider (id::arpRate, "Arpeggio Rate", static_cast<float> (playing.arpRate)));
     layout.add (choice (id::arpClock, "Arpeggio Clock", { "Internal", "1/4", "1/8", "1/8 Triplet", "1/16", "1/32" }, 0));
@@ -101,6 +101,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout JunoMosProcessor::createLayo
     layout.add (slider (id::chorusDepth, "Chorus Depth", static_cast<float> (defaults.chorusDepth)));
     layout.add (slider (id::chorusNoise, "Chorus Noise", static_cast<float> (defaults.chorusNoise)));
 
+    // LFO 2, and the number of voices, which belongs to the playing.
+    layout.add (choice (id::lfo2Target, "LFO 2 Target",
+                        { "Cutoff", "Resonance", "Pitch", "Pulse Width", "Volume", "Pan", "LFO Rate" },
+                        static_cast<int> (defaults.lfo2Target)));
+    layout.add (slider (id::lfo2Depth, "LFO 2 Depth", static_cast<float> (defaults.lfo2Depth)));
+    layout.add (choice (id::lfo2Wave, "LFO 2 Wave", { "Sine", "Saw Up", "Saw Down", "Square", "Random" },
+                        static_cast<int> (defaults.lfo2Wave)));
+    layout.add (choice (id::lfo2Clock, "LFO 2 Clock",
+                        { "Internal", "4 Bars", "2 Bars", "1 Bar", "1/2", "1/4 Dotted", "1/4", "1/4 Triplet", "1/8 Dotted",
+                          "1/8", "1/8 Triplet", "1/16", "1/32" },
+                        static_cast<int> (defaults.lfo2Clock)));
+    layout.add (slider (id::lfo2Rate, "LFO 2 Rate", static_cast<float> (defaults.lfo2Rate)));
+    layout.add (choice (id::voices, "Voices", { "6", "8", "10", "12" }, 0));
+
     return layout;
 }
 
@@ -115,7 +129,7 @@ JunoMosProcessor::JunoMosProcessor()
     playingValues = { state.getRawParameterValue (id::hold), state.getRawParameterValue (id::arpOn),
                       state.getRawParameterValue (id::arpMode), state.getRawParameterValue (id::arpRange),
                       state.getRawParameterValue (id::arpRate), state.getRawParameterValue (id::arpClock),
-                      state.getRawParameterValue (id::arpGate) };
+                      state.getRawParameterValue (id::arpGate), state.getRawParameterValue (id::voices) };
 
     rememberPreset (junomos::factoryPresets().front().name, true);
 }
@@ -159,12 +173,12 @@ junomos::Performance JunoMosProcessor::readPerformance() const noexcept
     playing.hold = value (0) >= 0.5f;
     playing.arpeggio = value (1) >= 0.5f;
 
-    const int mode = juce::roundToInt (value (2));
-    playing.arpMode = mode == 0 ? junomos::ArpMode::up
-                                : (mode == 1 ? junomos::ArpMode::upAndDown : junomos::ArpMode::down);
+    // The choices are in the order of the enum.
+    playing.arpMode = static_cast<junomos::ArpMode> (juce::roundToInt (value (2)));
     playing.arpRange = juce::roundToInt (value (3)) + 1;
     playing.arpRate = static_cast<double> (value (4));
     playing.arpGate = static_cast<double> (value (6));
+    playing.voices = 6 + 2 * juce::roundToInt (value (7));
 
     // In the order of the parameter's choices.
     constexpr std::array clocks { junomos::ArpClock::internal, junomos::ArpClock::quarter, junomos::ArpClock::eighth,

@@ -25,7 +25,7 @@ the permanent ids below. `README.md` is the front page for whoever finds the rep
 
 | Path | What |
 | --- | --- |
-| `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `lfo.h` LFO and its delay, `output.h` HPF and level VCA, `chorus.*`, `engine.*` six voices, key assignment, hold and the wiring, `arpeggio.h` the arpeggiator, `decimator.*`, `patch.h` the panel and what the hands set while playing, `panel_laws.h` what the sliders do along their travel where that was measured on an instrument (`SliderLaw` in `math.h` joins the five measured places), `measure.h` scope and counter for tests. |
+| `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `lfo.h` LFO and its delay, `lfo2.h` the second LFO (an extra), `output.h` HPF and level VCA, `chorus.*`, `engine.*` six voices, key assignment, hold and the wiring, `arpeggio.h` the arpeggiator, `decimator.*`, `patch.h` the panel and what the hands set while playing, `panel_laws.h` what the sliders do along their travel where that was measured on an instrument (`SliderLaw` in `math.h` joins the five measured places), `measure.h` scope and counter for tests. |
 | `dsp/include/junomos/presets.h`, `dsp/src/presets.cpp` | Eighty of our own settings, then the 56 original JUNO-60 patches. Preserve the transcription. Straight sliders, LFO RATE and RELEASE come from the cassette. ATTACK, DECAY, LFO DELAY and switches follow the chart. |
 | `dsp/tests` | Catch2 tests, many of them the service procedure's own checks. |
 | `dsp/tools/render.cpp` | Offline render to WAV. `--preset N` starts from a factory preset. |
@@ -41,7 +41,7 @@ the permanent ids below. `README.md` is the front page for whoever finds the rep
 | `docs/against-the-instrument.md` | The model beside recordings of an instrument: what each slider reads on both, what was changed for it (2026-12-21), how earlier patches are moved, and what was measured and left alone. |
 | `docs/factory-deepdive.md` | Why some of the 56 original patches differed from the video, and what was built for it (2026-12-21): KYBD follows the sounding pitch with RANGE in it (the notes, p. 14), the whole filter stands half an octave lower as on both filmed JUNO-60s, the filter's sliders have their dead travel, and the 56 patches hold the cassette's bytes. Also what was ruled out, the check of the scores with Blink, the second JUNO-60, the listening pages, and what the distance does not see: the LFO, which was read note by note and built (its depth sliders start at 1.24; the 56 patches take LFO RATE from the cassette), and the first milliseconds of a note (the VCA's control at ENV and at GATE), the organs' click (the filters are served in turns), and how the depth VCA bends the envelope on its way to the filter. |
 | `docs/arpeggio-and-hold.md` | What the notes say about the arpeggio and HOLD, what is assumed, how they run. |
-| `docs/extras.md` | What the instrument does not have: MONO, UNISON, LEGATO, PORTAMENTO, velocity and aftertouch, and the numbers chosen for them. |
+| `docs/extras.md` | What the instrument does not have: LFO 2, up to twelve VOICES, MONO, UNISON, LEGATO, PORTAMENTO, velocity and aftertouch, and the numbers chosen for them. |
 | `docs/panel.md` | The panel: arrangement, how it is built, how to take a snapshot of it. |
 | `docs/ideas.md` | Ideas for a later version (the user's and suggested ones), and what players ask for and complain about online; the research report behind it is in `reports/`. Nothing in it is decided. |
 | `Juno-60_service_notes.pdf` | The scan. Not in git. Read it with `pdfcraft-cli render <pdf> --page N --dpi 300 --out x.png`; it has no text layer. PDF page 3 is printed page 9 (CPU board), 5 is the chorus board, 8-9 the circuit descriptions, 16-19 the adjustment procedure, 21 the block diagram, 23 and 25 the panel boards. |
@@ -136,7 +136,8 @@ window that is dragged by its corner from 0.7 to 2 times the panel's size and re
 (2026-12-21; tried in the standalone, not yet in a host by the user); HOLD
 and the arpeggio, which can follow the host's tempo; the extras
 in a grey bottom row, where the on-screen keyboard was until the user had it taken out (VOICE:
-mono, unison, legato, portamento, drift; TOUCH: velocity and aftertouch; VCF: drive and ENV 2,
+mono, unison, up to twelve voices, legato, portamento, drift; TOUCH: velocity and aftertouch;
+LFO 2 with the song's tempo and one target from a list (2026-12-21, no factory preset uses it yet); VCF: drive and ENV 2,
 an envelope of the filter's own; CHORUS: depth and hiss). The chorus is fitted to recordings
 of an instrument (rates, delays per line, level and tone of the delayed copy, hiss) and its
 delay lines clip when driven hard. The sliders' courses follow recordings of the same
@@ -275,7 +276,12 @@ No delay or reverb: the user has other plugins for those.
 - A new parameter of the sound needs a line in `createLayout` and one in `PanelParameters.cpp`,
   or it is not read, saved in presets or compared. HOLD and the arpeggio are left out of that
   table on purpose: they are for playing, and a preset must not change them
-  (`JunoMosProcessor::readPerformance`).
+  (`JunoMosProcessor::readPerformance`). VOICES is one of these too.
+- `Engine::voiceCount` is the instrument's six, which UNISON plays; `Engine::maxVoices` is
+  what POLY can be given. A loop over all channels runs to `maxVoices`.
+- LFO 2 has a depth for every target, all but one at 0 (`Engine::lfo2Depth`). A new target needs
+  its place at the end of `Lfo2Target`, of the choices in `createLayout` and of the list in
+  `Panel.cpp`, and `lfo2TargetCount`. The first four choices of `arpMode` are fixed the same way.
 - The engine only knows the song through `Engine::setSongClock`, called before every block with
   the position of the block's first sample. Without that call the arpeggio's CLOCK positions
   run at 120.

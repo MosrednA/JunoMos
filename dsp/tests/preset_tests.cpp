@@ -84,6 +84,7 @@ TEST_CASE ("the patches of the instrument's memory are all there and use nothing
         CHECK (patch.drift == 0.0);
         CHECK (patch.chorusDepth == untouched.chorusDepth);
         CHECK (patch.chorusNoise == 0.0);
+        CHECK (patch.lfo2Depth == 0.0);
         CHECK (! (patch.chorusI && patch.chorusII));
 
         // Not in the instrument's memory.
