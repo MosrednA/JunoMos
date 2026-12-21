@@ -25,9 +25,11 @@ were measured on recordings of an instrument
 - **VCA** by envelope or gate, one **ADSR** envelope, and **chorus** I, II and both.
 - **LFO** with delay and auto or manual trigger, and a **bender** for pitch and filter.
 - **The small faults of the real one**: the six voices differ slightly, each filter and
-  amplifier chip is a little off centre, the chorus's copy gets duller as it lags further, and
-  a note falls silent at the end instead of fading on for ever. The last two were measured on
-  recordings of an instrument; how far the voices and chips differ is partly an estimate
+  amplifier chip is a little off centre, the six filters are updated in turns, so that a filter
+  moves in small steps, the chorus's copy gets duller as it lags further, and a note falls
+  silent at the end instead of fading on for ever. The last two were measured on recordings of
+  an instrument. The filter's steps were found on such recordings, but how long a round takes
+  is an estimate, and so, partly, is how far the voices and chips differ
   ([docs/factory-deepdive.md](docs/factory-deepdive.md)).
 - **HOLD**, by button or sustain pedal, and an **arpeggio** (up, down, up and down, one to three
   octaves) at its own rate or on the song's tempo, with a gate length.

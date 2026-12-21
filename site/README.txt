@@ -19,6 +19,8 @@ Good to know
   different now: this is a test version, and they are not converted.
 - Notes now fall silent at the end as on the real one, so long releases are a
   little shorter than in earlier builds.
+- The filters now move in small steps, one voice after another, as on the real
+  one. You hear it most in the first moment of short, clicky sounds.
 - Hold the mouse over the "?" of a section to read what its controls do.
 - Too large or too small for your screen? Drag the corner at the bottom right.
   The size is remembered.
