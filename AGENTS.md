@@ -153,8 +153,8 @@ were rewritten for it, and what friends saved before is not converted (see the g
 The first 64 factory presets were given the extras where they fit and sixteen were added that
 are built on them (2026-12-21, `docs/extras.md`); the tags Mono, Unison and Velocity find
 them. Later that day our presets were brought to one loudness, twenty more got DRIFT and
-twelve were added on LFO 2 and ENV 2 (`docs/extras.md`, "In the factory presets"); the user
-has yet to judge the DRIFT by ear in `renders/video/drift/index.html`. The 56 patches of the instrument's memory were added the same day; recordings of them
+twelve were added on LFO 2 and ENV 2 (`docs/extras.md`, "In the factory presets"; the user
+kept that DRIFT over none and twice as much, "B houden"). The 56 patches of the instrument's memory were added the same day; recordings of them
 (synthmania.com) are what the LFO's depth sliders were checked against. The user has
 started comparing the originals in the local player. See the [factory sound handover](docs/factory-handover.md)
 for the attack correction and the first listening pages. From that comparison the filter was
