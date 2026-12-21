@@ -10,6 +10,9 @@ If it does not load, install the "Microsoft Visual C++ Redistributable (x64)"
 from Microsoft and scan again.
 
 Good to know
+- New: a new panel. Light means on: what does nothing for now stays dark. The
+  display shows the wave you hear, and BENDER shows where the wheels of your
+  keyboard stand.
 - Click the name in the title bar for the presets. Your own presets are saved in
   Documents\JunoMos\Presets.
 - ARPEGGIO: switch it ON and hold a chord. CLOCK at INT uses RATE; the other

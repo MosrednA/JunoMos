@@ -1,7 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="10" fill="#23252b"/>
-  <rect width="64" height="12" fill="#b9432f"/>
-  <circle cx="32" cy="23" r="4.5" fill="#ff3b30"/>
-  <rect x="17" y="32" width="30" height="24" rx="2" fill="#a9a69d"/>
-  <rect x="17" y="32" width="30" height="20" rx="2" fill="#e6e3da"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-linecap="square" stroke-linejoin="round">
+  <defs><linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="31.5"><stop offset="0" stop-color="#9fe6fb"/><stop offset="1" stop-color="#e3a4f2"/></linearGradient>
+    <linearGradient id="chrome" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="31.5"><stop offset="0" stop-color="#4fb4e4"/><stop offset="0.34" stop-color="#8fd8f4"/><stop offset="0.5" stop-color="#2f5f9e"/><stop offset="0.56" stop-color="#4b3a86"/><stop offset="0.8" stop-color="#a873dd"/><stop offset="1" stop-color="#d9a6f3"/></linearGradient></defs>
+  <rect width="64" height="64" rx="12" fill="#1d1f21"/>
+  <g transform="translate(14 -4.5) scale(1.92)">
+    <path d="M0 24.6L0 26.8Q0 29 3.6 29L14.9 29Q18.5 29 18.5 25.4L18.5 9" stroke="url(#edge)" stroke-width="7"/>
+    <path d="M0 24.6L0 26.8Q0 29 3.6 29L14.9 29Q18.5 29 18.5 25.4L18.5 9" stroke="url(#chrome)" stroke-width="4.6"/>
+  </g>
 </svg>

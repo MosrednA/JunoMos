@@ -139,5 +139,4 @@ and the gotchas.
 ## Licence
 
 GNU Affero General Public License v3.0, see [LICENSE](LICENSE). JUCE is used under its AGPLv3
-option. The panel's typeface in `plugin/fonts` is Lexend and the display font in `site/fonts` is
-Michroma, both under the SIL Open Font License.
+option. The panel's typeface in `plugin/fonts` is Lexend, under the SIL Open Font License.

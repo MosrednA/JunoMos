@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>JunoMos, a six-voice software synthesiser</title>
 <meta name="description" content="A hobby build modelled on the circuits of a 1982 polysynth. Listen to six presets and download the VST3 for Windows.">
-<meta name="theme-color" content="#15161a">
+<meta name="theme-color" content="#1a1c1d">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 
 <!-- What a chat or a feed shows when the link is shared. The addresses must be whole. -->
@@ -23,35 +23,36 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@87..112,400..700&family=Michroma&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300..600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <style>
-  /* The colours are the plugin's own panel. */
+  /* The colours, frames and lights are the plugin's own panel (plugin/ui/Style.h). */
   :root {
-    --case: #15161a;
-    --panel: #23252b;
-    --slot: #101114;
-    --brick: #b9432f;
-    --blue: #2b6a9e;
-    --ivory: #e6e3da;
-    --amber: #cfa52b;
-    --lettering: #efede7;
-    --quiet: #a3a5ad;
-    --led: #ff3b30;
-    --wood: #5b3b24;
-    --display: "Michroma", "Eurostile", "Segoe UI", sans-serif;
-    --body: "Archivo", "Segoe UI", system-ui, sans-serif;
+    --body: #1a1c1d;
+    --section: #1d1f21;
+    --slot: #060708;
+    --line: #45484a;
+    --lettering: #eceee9;
+    --quiet: #a3a7a8;
+    --glass: #0c1a1d;
+    --glass-lit: #14282d;
+    --glass-text: #9debee;
+    --lit-cyan: #7feeee;
+    --glow-cyan: #1fb2d5;
+    --face: "Lexend", "Segoe UI", system-ui, sans-serif;
     --mono: "Share Tech Mono", "Consolas", monospace;
+    /* Brushed metal: noise that is long in one direction. */
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='b' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.006 0.8' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.5 0 0 0 -0.2'/%3E%3C/filter%3E%3Crect width='600' height='300' filter='url(%23b)' opacity='0.2'/%3E%3C/svg%3E");
   }
 
   * { box-sizing: border-box; }
 
-  html { background: var(--case); }
+  html { background: var(--body); color-scheme: dark; }
 
   body {
     margin: 0;
+    background: var(--grain);
     color: var(--lettering);
-    font: 400 1.0625rem/1.6 var(--body);
-    font-stretch: 100%;
+    font: 300 1rem/1.65 var(--face);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -61,31 +62,36 @@
     padding: 0 1.25rem 4rem;
   }
 
-  a { color: var(--lettering); text-underline-offset: 0.2em; }
+  a { color: var(--glass-text); text-underline-offset: 0.2em; }
 
   :focus-visible {
-    outline: 2px solid var(--amber);
-    outline-offset: 3px;
+    outline: 2px solid var(--lit-cyan);
+    outline-offset: 4px;
+    border-radius: 6px;
   }
 
   /* The title bar, as on the plugin. */
   .titlebar {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 1.75rem 0 1.25rem;
+    padding: 1.25rem 0 0.5rem;
   }
 
-  .wordmark {
-    margin: 0;
-    font: 400 1.6rem/1 var(--display);
-    letter-spacing: 0.22em;
+  .wordmark { margin: 0 0 0 -0.6rem; line-height: 0; }
+
+  .wordmark svg {
+    width: 17rem;
+    max-width: 100%;
+    height: auto;
+    overflow: visible;
+    filter: drop-shadow(0 -2px 7px #38b6ff80) drop-shadow(0 3px 8px #c04cff80);
   }
 
   .plate {
-    font: 400 0.62rem/1 var(--display);
-    letter-spacing: 0.3em;
+    font: 600 0.68rem/1.4 var(--face);
+    letter-spacing: 0.18em;
     color: var(--quiet);
     text-align: right;
     text-transform: uppercase;
@@ -97,13 +103,13 @@
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     gap: 2.5rem;
     align-items: end;
-    padding: 2.5rem 0 2.75rem;
+    padding: 2.25rem 0 2.75rem;
   }
 
   .opening h2 {
     margin: 0;
-    font: 400 clamp(1.7rem, 4.2vw, 3rem)/1.18 var(--display);
-    letter-spacing: 0.01em;
+    font: 600 clamp(1.8rem, 4.2vw, 3rem)/1.18 var(--face);
+    letter-spacing: -0.01em;
     text-wrap: balance;
   }
 
@@ -115,92 +121,114 @@
 
   .opening p strong { color: var(--lettering); font-weight: 600; }
 
+  /* A key of the panel with its light on. */
   .cap {
     display: inline-block;
-    padding: 0.95rem 1.5rem 0.9rem;
-    border: 0;
-    border-radius: 4px;
-    background: linear-gradient(#dcb23a, #c1971f);
-    box-shadow: inset 0 1px 0 #f3d67a, inset 0 -3px 0 #8f6d12, 0 3px 0 #0b0b0d, 0 6px 14px #0008;
-    color: #1b1608;
-    font: 400 0.8rem/1.35 var(--display);
-    letter-spacing: 0.14em;
+    padding: 0.95rem 1.6rem;
+    border: 3px solid #050607;
+    border-radius: 9px;
+    background: linear-gradient(#a4f7f6, #6fe0e2);
+    box-shadow: inset 0 0 0 1px #d8ffff99, 0 0 22px 2px #1fb2d580;
+    color: #06282d;
+    font: 600 0.92rem/1.3 var(--face);
+    letter-spacing: 0.08em;
     text-align: center;
     text-decoration: none;
     text-transform: uppercase;
-    cursor: pointer;
+    transition: box-shadow 120ms;
   }
 
-  .cap:hover { background: linear-gradient(#e6bd47, #cba024); }
-  .cap:active { transform: translateY(2px); box-shadow: inset 0 1px 0 #f3d67a, inset 0 -1px 0 #8f6d12, 0 1px 0 #0b0b0d; }
+  .cap:hover { background: linear-gradient(#bffcfb, #84ecee); box-shadow: inset 0 0 0 1px #d8ffff, 0 0 30px 5px #1fb2d5a0; }
+  .cap:active { transform: translateY(1px); }
 
+  /* The display. */
   .fineprint {
-    display: block;
-    margin-top: 0.9rem;
-    font: 400 0.82rem/1.4 var(--mono);
-    color: var(--quiet);
+    display: table;
+    margin-top: 1.1rem;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: linear-gradient(var(--glass), var(--glass-lit));
+    font: 400 0.88rem/1.4 var(--mono);
+    color: var(--glass-text);
+    text-shadow: 0 0 7px #1fb2d5b0;
     letter-spacing: 0.03em;
   }
 
-  /* The instrument between its wooden cheeks. */
   .cabinet {
     margin: 0;
-    padding: 0 14px;
     border-radius: 5px;
-    background:
-      linear-gradient(90deg, var(--wood) 0 14px, transparent 14px calc(100% - 14px), var(--wood) calc(100% - 14px)),
-      var(--slot);
-    box-shadow: 0 24px 60px #0009;
+    overflow: hidden;
+    box-shadow: 0 24px 60px #000a;
   }
 
   .cabinet img { display: block; width: 100%; height: auto; }
 
-  /* A section of the panel: a band with its name, and a line underneath. */
+  /* A section of the panel: a thin frame in its colour, and a band with its
+     name between two lines of light. */
   .section {
-    --band: var(--brick);
+    --frame: #a95c44;
+    --rule: #e08a55;
+    --band: #55301f;
+    --name: #f7c49a;
+    --glow: #ff6a1e;
     margin-top: 1.25rem;
-    background: var(--panel);
-    border-bottom: 3px solid var(--band);
+    border: 1px solid var(--frame);
+    border-radius: 7px;
+    background: linear-gradient(color-mix(in srgb, var(--band) 34%, transparent), transparent 70%), var(--grain), var(--section);
+    overflow: hidden;
   }
 
-  .section.play { --band: var(--blue); }
+  .section.play { --frame: #4a8b9f; --rule: #70b9cd; --band: #1b3f4d; --name: #c9effa; --glow: #1fb2d5; }
+  .section.extra { --frame: #84498f; --rule: #b877be; --band: #412446; --name: #f0caf0; --glow: #c53fce; }
 
   .band {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
     margin: 0;
-    padding: 0.55rem 1rem 0.5rem;
-    background: var(--band);
-    font: 400 0.78rem/1 var(--display);
-    letter-spacing: 0.3em;
-    text-align: center;
+    padding: 0.5rem 1rem;
+    border-bottom: 1px solid var(--frame);
+    background: linear-gradient(color-mix(in srgb, var(--band) 80%, var(--frame)), var(--band));
+    color: var(--name);
+    font: 600 0.88rem/1.3 var(--face);
+    letter-spacing: 0.12em;
     text-transform: uppercase;
+  }
+
+  .band::before,
+  .band::after {
+    content: "";
+    flex: 1;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--rule);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--glow) 60%, transparent);
   }
 
   .inside { padding: 1.75rem clamp(1rem, 3vw, 2.25rem) 2rem; }
 
-  .inside > p { margin: 0 0 1.5rem; color: var(--quiet); max-width: 44em; }
+  .inside > p { margin: 0 0 1.75rem; color: var(--quiet); max-width: 44em; }
 
-  .pair {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.25rem;
-  }
-
-  .pair > .section { margin-top: 1.25rem; }
-
-  /* The demos: panel buttons, each with its lamp. */
+  /* The demos: panel buttons, each with its light. */
   .keys {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 1.5rem 1rem;
+    gap: 1.75rem 1rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
+  .keys li { --lit: #ffdca6; --around: #ff9d3e; }
+  .keys li:nth-child(4n + 2) { --lit: #ff8a3e; --around: #ff6a1e; }
+  .keys li:nth-child(4n + 3) { --lit: #fdd53c; --around: #e6b400; }
+  .keys li:nth-child(4n) { --lit: #7feeee; --around: #1fb2d5; }
+
   .demo {
     display: grid;
     justify-items: center;
-    gap: 0.7rem;
+    gap: 0.75rem;
     width: 100%;
     padding: 0;
     border: 0;
@@ -215,49 +243,54 @@
     width: 11px;
     height: 11px;
     border-radius: 50%;
-    background: #3a1512;
+    background: #3d1712;
     box-shadow: inset 0 0 0 1px #0008;
-    transition: background 80ms, box-shadow 80ms;
   }
 
   .demo[aria-pressed="true"] .lamp {
-    background: radial-gradient(circle at 40% 35%, #ffd0c8, var(--led) 55%);
-    box-shadow: 0 0 10px 2px #ff3b3099;
+    background: radial-gradient(circle at 40% 35%, #ffd0c0, #ff5a3c 55%);
+    box-shadow: 0 0 10px 2px #ff5a3c99;
   }
 
+  /* Off, a cap is grey with a shade of its own colour. */
   .key {
-    width: 62px;
-    height: 62px;
-    border-radius: 3px;
-    background: linear-gradient(#efece4, #d2cfc6);
-    box-shadow: inset 0 1px 0 #fff, inset 0 -4px 0 #a9a69d, 0 3px 0 #0b0b0d;
+    width: 64px;
+    height: 64px;
+    border: 4px solid #050607;
+    border-radius: 9px;
+    background: linear-gradient(#ffffff1f, #0000001f), color-mix(in srgb, var(--lit) 16%, #9c9e9a);
+    box-shadow: inset 0 0 0 1px #ffffff40, 0 0 0 1px #ffffff10;
+    transition: background 80ms, box-shadow 80ms;
   }
 
-  .demo:hover .key { background: linear-gradient(#f7f5ee, #dad7ce); }
+  .demo:hover .key { background: linear-gradient(#ffffff40, #ffffff10), color-mix(in srgb, var(--lit) 34%, #9c9e9a); }
 
-  .demo:active .key,
   .demo[aria-pressed="true"] .key {
-    transform: translateY(2px);
-    box-shadow: inset 0 1px 0 #fff, inset 0 -2px 0 #a9a69d, 0 1px 0 #0b0b0d;
+    background: radial-gradient(#ffffff59, #ffffff00 75%), var(--lit);
+    box-shadow: inset 0 0 0 1px #ffffff80, 0 0 20px 4px color-mix(in srgb, var(--around) 65%, transparent);
   }
 
   .name {
-    font: 400 0.7rem/1.35 var(--display);
-    letter-spacing: 0.1em;
+    font: 600 0.8rem/1.35 var(--face);
+    letter-spacing: 0.05em;
     text-transform: uppercase;
   }
 
   .tags {
     display: block;
     margin-top: 0.3rem;
-    font: 400 0.8rem/1.3 var(--mono);
-    letter-spacing: 0.02em;
+    font: 300 0.8rem/1.4 var(--face);
+    letter-spacing: 0;
     text-transform: none;
+    text-wrap: balance;
     color: var(--quiet);
   }
 
   /* Install: a real order, so numbered. */
   .steps {
+    display: grid;
+    grid-template-columns: 0.7fr 1.3fr 1.2fr;
+    gap: 1rem 2.5rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -266,7 +299,7 @@
 
   .steps li {
     position: relative;
-    padding: 0 0 1rem 2.6rem;
+    padding-left: 2rem;
     counter-increment: step;
   }
 
@@ -274,52 +307,52 @@
     content: counter(step);
     position: absolute;
     left: 0;
-    top: 0.1rem;
-    width: 1.7rem;
-    font: 400 1.25rem/1.2 var(--mono);
-    color: var(--quiet);
-    text-align: right;
+    top: 0;
+    font: 600 1.05rem/1.6 var(--face);
+    color: #a2f1fb;
+    text-shadow: 0 0 9px var(--glow);
   }
 
   code {
-    font: 400 0.92em var(--mono);
-    padding: 0.1em 0.35em;
-    border-radius: 2px;
-    background: var(--slot);
+    font: 400 0.95em var(--mono);
+    padding: 0.12em 0.4em;
+    border-radius: 3px;
+    background: var(--glass);
+    color: var(--glass-text);
     overflow-wrap: anywhere;
   }
 
-  .note { margin: 0.5rem 0 0; color: var(--quiet); font-size: 0.95rem; }
+  .inside > .note { margin: 1.5rem 0 0; max-width: none; color: var(--quiet); font-size: 0.92rem; }
 
-  .facts { margin: 0; padding: 0; list-style: none; }
+  .facts { margin: -0.7rem 0 0; padding: 0; list-style: none; columns: 2; column-gap: 3rem; }
 
   .facts li {
-    padding: 0.55rem 0;
-    border-top: 1px solid #ffffff14;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid #ffffff14;
+    color: #c6cac9;
+    break-inside: avoid;
   }
 
-  .facts li:first-child { border-top: 0; padding-top: 0; }
-
-  .facts b { font-weight: 600; }
+  .facts b { font-weight: 600; color: var(--lettering); }
 
   footer {
     margin-top: 2.5rem;
     color: var(--quiet);
-    font-size: 0.88rem;
+    font-size: 0.86rem;
     max-width: 46em;
   }
 
   @media (max-width: 56rem) {
     .opening { grid-template-columns: 1fr; gap: 1.5rem; padding-top: 1.5rem; }
     .keys { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .pair { grid-template-columns: 1fr; gap: 0; }
+    .steps { grid-template-columns: 1fr; }
+    .facts { columns: 1; }
   }
 
   @media (max-width: 30rem) {
-    .titlebar { flex-direction: column; gap: 0.6rem; }
-    .plate { text-align: left; }
+    .titlebar { flex-direction: column; align-items: start; gap: 0.4rem; }
+    .plate { text-align: left; letter-spacing: 0.12em; }
     .keys { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .cabinet { padding: 0 7px; background: linear-gradient(90deg, var(--wood) 0 7px, transparent 7px calc(100% - 7px), var(--wood) calc(100% - 7px)), var(--slot); }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -331,7 +364,17 @@
 <div class="page">
 
   <header class="titlebar">
-    <h1 class="wordmark">JunoMos</h1>
+    <h1 class="wordmark">
+      <!-- The name as the panel draws it (plugin/ui/Logo.cpp). -->
+      <svg viewBox="0 0 189.5 38" role="img" aria-label="JunoMos" fill="none" stroke-linecap="square" stroke-linejoin="round">
+        <defs><linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="31.5"><stop offset="0" stop-color="#9fe6fb"/><stop offset="1" stop-color="#e3a4f2"/></linearGradient>
+          <linearGradient id="chrome" gradientUnits="userSpaceOnUse" x1="0" y1="6.5" x2="0" y2="31.5"><stop offset="0" stop-color="#4fb4e4"/><stop offset="0.34" stop-color="#8fd8f4"/><stop offset="0.5" stop-color="#2f5f9e"/><stop offset="0.56" stop-color="#4b3a86"/><stop offset="0.8" stop-color="#a873dd"/><stop offset="1" stop-color="#d9a6f3"/></linearGradient>
+          <path id="name" d="M9 24.6L9 26.8Q9 29 12.6 29L23.9 29Q27.5 29 27.5 25.4L27.5 9M34.5 9L34.5 25.4Q34.5 29 38.1 29L49.4 29Q53 29 53 25.4L53 9M60 29L60 9.8Q60 9 60.54 9.59L77.96 28.41Q78.5 29 78.5 28.2L78.5 9M85.5 12.6Q85.5 9 89.1 9L100.4 9Q104 9 104 12.6L104 25.4Q104 29 100.4 29L89.1 29Q85.5 29 85.5 25.4ZM111 29L111 9.8Q111 9 111.49 9.63L119.76 20.37Q120.25 21 120.74 20.37L129.01 9.63Q129.5 9 129.5 9.8L129.5 29M136.5 12.6Q136.5 9 140.1 9L151.4 9Q155 9 155 12.6L155 25.4Q155 29 151.4 29L140.1 29Q136.5 29 136.5 25.4ZM180.5 9L165.6 9Q162 9 162 12.6L162 15.4Q162 19 165.6 19L176.9 19Q180.5 19 180.5 22.6L180.5 25.4Q180.5 29 176.9 29L162 29"/></defs>
+        <use href="#name" stroke="url(#edge)" stroke-width="5"/>
+        <use href="#name" stroke="url(#chrome)" stroke-width="3"/>
+        <use href="#name" stroke="#fff" stroke-opacity="0.6" stroke-width="0.6"/>
+      </svg>
+    </h1>
     <div class="plate">Six-voice polyphonic synthesizer</div>
   </header>
 
@@ -380,62 +423,63 @@
       </div>
     </section>
 
-    <div class="pair">
-      <section class="section play" aria-labelledby="install">
-        <h2 class="band" id="install">Install</h2>
-        <div class="inside">
-          <ol class="steps">
-            <li>Close your DAW.</li>
-            <li>Unzip the download and copy the whole folder <code>JunoMos.vst3</code> to
-              <code>C:\Program Files\Common Files\VST3</code>.</li>
-            <li>Start the DAW and let it scan for plug-ins. It is listed as JunoMos, by MosrednA.</li>
-          </ol>
-          <p class="note">Not in the list? Install the Microsoft Visual C++ Redistributable (x64)
-            from Microsoft and scan again. There is no Mac version.</p>
-        </div>
-      </section>
+    <section class="section play" aria-labelledby="install">
+      <h2 class="band" id="install">Install</h2>
+      <div class="inside">
+        <ol class="steps">
+          <li>Close your DAW.</li>
+          <li>Unzip the download and copy the whole folder <code>JunoMos.vst3</code> to
+            <code>C:\Program Files\Common Files\VST3</code>.</li>
+          <li>Start the DAW and let it scan for plug-ins. It is listed as JunoMos, by MosrednA.</li>
+        </ol>
+        <p class="note">Not in the list? Install the Microsoft Visual C++ Redistributable (x64)
+          from Microsoft and scan again. There is no Mac version.</p>
+      </div>
+    </section>
 
-      <section class="section" aria-labelledby="inside">
-        <h2 class="band" id="inside">On the panel</h2>
-        <div class="inside">
-          <ul class="facts">
-            <li><b>136 presets</b> with tags to filter by: eighty of our own and the 56 of the
-              original. Save, rename and delete your own.</li>
-            <li><b>The 56 patches of the original's memory</b>, from Strings 1 to Synthesizer
-              Drum, set as its factory cassette and its patch chart set them: the tag JUNO-60 finds
-              them.</li>
-            <li><b>A "?" in every section</b> tells you what each control does: hold the mouse
-              over it.</li>
-            <li><b>Any size</b>: drag the corner of the window to make the panel larger or
-              smaller. It remembers.</li>
-            <li><b>A second LFO, new in this build.</b> Point it at the cutoff, resonance, pitch,
-              pulse width, volume, pan or the speed of the first LFO. It runs at its own rate or
-              on the tempo of your song, from four bars to 1/32.</li>
-            <li><b>Up to twelve voices</b>, new too: six as on the original, or 8, 10 or 12 for long
-              pads.</li>
-            <li><b>Arpeggio</b> up, down, both or (new) random, over one to three octaves, at its own rate or on
-              the tempo of your song. GATE sets how long each note lasts.</li>
-            <li><b>Hold</b>, by button or sustain pedal.</li>
-            <li><b>Extras</b> in their own row: mono, unison with detune, legato and portamento,
-              velocity and aftertouch, a second envelope for the filter, drive, drift between the
-              voices. All off until you turn them up, or pick a preset that uses them: the tags
-              Mono, Unison and Velocity find those. The mod wheel gives vibrato.</li>
-            <li><b>Chorus</b> I, II, or both at once, matched to recordings of a real one. Its
-              depth can be turned down, and its hiss turned up.</li>
-            <li><b>Sliders that travel like the real ones.</b> Envelope times, LFO rate, delay
-              and depth, level, cutoff and resonance were measured on recordings of an instrument.
-              Presets and projects saved with an earlier build sound different now.</li>
-            <li><b>The small faults of the real one.</b> The six filters are
-              updated in turns, so each moves in small steps, which brings the click of the organ
-              patches closer to recordings. The chorus's copy gets duller as it lags
-              further, a note falls silent at the end instead of fading on, and the six voices
-              differ slightly.</li>
-            <li><b>No delay or reverb.</b> Use the ones you like.</li>
-            <li><b>Still to come:</b> tuning by ear. Levels and presets will change.</li>
-          </ul>
-        </div>
-      </section>
-    </div>
+    <section class="section extra" aria-labelledby="inside">
+      <h2 class="band" id="inside">On the panel</h2>
+      <div class="inside">
+        <ul class="facts">
+          <li><b>A new panel, new in this build.</b> Light means on: what does nothing for now
+            stays dark. The display shows the wave you hear, VCA has a level meter, and BENDER
+            shows where the wheels of your keyboard stand.</li>
+          <li><b>136 presets</b> with tags to filter by: eighty of our own and the 56 of the
+            original. Save, rename and delete your own.</li>
+          <li><b>The 56 patches of the original's memory</b>, from Strings 1 to Synthesizer
+            Drum, set as its factory cassette and its patch chart set them: the tag JUNO-60 finds
+            them.</li>
+          <li><b>A "?" in every section</b> tells you what each control does: hold the mouse
+            over it.</li>
+          <li><b>Any size</b>: drag the corner of the window to make the panel larger or
+            smaller. It remembers.</li>
+          <li><b>A second LFO.</b> Point it at the cutoff, resonance, pitch,
+            pulse width, volume, pan or the speed of the first LFO. It runs at its own rate or
+            on the tempo of your song, from four bars to 1/32.</li>
+          <li><b>Up to twelve voices</b>: six as on the original, or 8, 10 or 12 for long
+            pads.</li>
+          <li><b>Arpeggio</b> up, down, both or random, over one to three octaves, at its own rate or on
+            the tempo of your song. GATE sets how long each note lasts.</li>
+          <li><b>Hold</b>, by button or sustain pedal.</li>
+          <li><b>Extras</b> in their own row: mono, unison with detune, legato and portamento,
+            velocity and aftertouch, a second envelope for the filter, drive, drift between the
+            voices. All off until you turn them up, or pick a preset that uses them: the tags
+            Mono, Unison and Velocity find those. The mod wheel gives vibrato.</li>
+          <li><b>Chorus</b> I, II, or both at once, matched to recordings of a real one. Its
+            depth can be turned down, and its hiss turned up.</li>
+          <li><b>Sliders that travel like the real ones.</b> Envelope times, LFO rate, delay
+            and depth, level, cutoff and resonance were measured on recordings of an instrument.
+            Presets and projects saved with an earlier build sound different now.</li>
+          <li><b>The small faults of the real one.</b> The six filters are
+            updated in turns, so each moves in small steps, which brings the click of the organ
+            patches closer to recordings. The chorus's copy gets duller as it lags
+            further, a note falls silent at the end instead of fading on, and the six voices
+            differ slightly.</li>
+          <li><b>No delay or reverb.</b> Use the ones you like.</li>
+          <li><b>Still to come:</b> tuning by ear. Levels and presets will change.</li>
+        </ul>
+      </div>
+    </section>
   </main>
 
   <footer>
