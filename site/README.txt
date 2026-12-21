@@ -17,6 +17,8 @@ Good to know
 - From the build of 21 December 2026 the sliders follow recordings of a real
   instrument. Presets and projects saved with an earlier build sound
   different now: this is a test version, and they are not converted.
+- Notes now fall silent at the end as on the real one, so long releases are a
+  little shorter than in earlier builds.
 - Hold the mouse over the "?" of a section to read what its controls do.
 - Too large or too small for your screen? Drag the corner at the bottom right.
   The size is remembered.
@@ -24,5 +26,6 @@ Good to know
   note at a time (the tag MONO), keys that answer to how hard you play
   (VELOCITY). Switch ASSIGN back to POLY to play chords with them.
 - The tag JUNO-60 finds the 56 patches of the original's memory, set as its
-  patch chart sets them. They are quieter than the other presets.
+  factory cassette and patch chart set them. They are quieter than the other
+  presets.
 - This is a work in progress: levels and presets will still change.

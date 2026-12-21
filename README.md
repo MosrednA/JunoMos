@@ -24,6 +24,11 @@ were measured on recordings of an instrument
   the circuit, not borrowed from another synth ([docs/filter.md](docs/filter.md)).
 - **VCA** by envelope or gate, one **ADSR** envelope, and **chorus** I, II and both.
 - **LFO** with delay and auto or manual trigger, and a **bender** for pitch and filter.
+- **The small faults of the real one**: the six voices differ slightly, each filter and
+  amplifier chip is a little off centre, the chorus's copy gets duller as it lags further, and
+  a note falls silent at the end instead of fading on for ever. The last two were measured on
+  recordings of an instrument; how far the voices and chips differ is partly an estimate
+  ([docs/factory-deepdive.md](docs/factory-deepdive.md)).
 - **HOLD**, by button or sustain pedal, and an **arpeggio** (up, down, up and down, one to three
   octaves) at its own rate or on the song's tempo, with a gate length.
 - Extras the original did not have, kept to their own grey row: **mono, unison** with detune,
@@ -35,8 +40,8 @@ were measured on recordings of an instrument
   tag. They are stored in `Documents/JunoMos/Presets`. Many use the extras (mono basses and
   leads, keys that answer to velocity); the tags Mono, Unison and Velocity find those.
 - **The 56 patches of the JUNO-60's own memory**, set as its factory cassette and its patch
-  chart set them, under the
-  tag JUNO-60 ([where they come from](docs/against-the-instrument.md)).
+  chart set them, under the tag JUNO-60
+  ([where they come from](docs/against-the-instrument.md)).
 - A **"?" in every section** of the panel says what each control does when the mouse is over it.
 - The window is **resized by its corner**, from 0.7 to 2 times, and remembers the size.
 
@@ -107,11 +112,8 @@ With a single-config generator such as Ninja or Unix Makefiles the tools are in
 
 The [factory patch benchmark](docs/factory-benchmark.md) replays estimated keyboard parts
 from a filmed JUNO-60 demonstration through all 56 original patches. It builds a local
-A/B player with a piano roll, MIDI files and measurements. The
-[engine study](docs/factory-benchmark.md#engine-study) compares the attack correction
-and eight filter and pulse-width trials against the same scores. The
-[cassette study](docs/factory-benchmark.md#cassette-and-control-voltages)
-checks how stored bytes and control voltages might account for the differences.
+A/B player with a piano roll, MIDI files and measurements. What it led to, and what was tried
+and left out, is in the [study of the original patches](docs/factory-deepdive.md).
 
 ## How it is made
 
@@ -119,11 +121,12 @@ checks how stored bytes and control voltages might account for the differences.
 | --- | --- |
 | `dsp/` | The instrument without a plugin host: filter, oscillator, voices, envelope, LFO, chorus, arpeggio, presets. Tests in `dsp/tests`, many of them the service procedure's own checks. |
 | `plugin/` | The plugin: parameters, MIDI, state, presets, and the panel (`plugin/ui`). |
-| `docs/` | How each part was read from the service notes and modelled, and what is still a guess: [filter](docs/filter.md), [chorus and LFO](docs/chorus-and-lfo.md), [measured against an instrument](docs/against-the-instrument.md), [arpeggio and hold](docs/arpeggio-and-hold.md), [extras](docs/extras.md), [panel](docs/panel.md), [ideas for later](docs/ideas.md). |
+| `docs/` | How each part was read from the service notes and modelled, and what is still a guess: [filter](docs/filter.md), [chorus and LFO](docs/chorus-and-lfo.md), [measured against an instrument](docs/against-the-instrument.md), [the original patches](docs/factory-deepdive.md), [arpeggio and hold](docs/arpeggio-and-hold.md), [extras](docs/extras.md), [panel](docs/panel.md), [ideas for later](docs/ideas.md). |
 | `site/` | The download page for friends. |
 
 Every constant in the engine names the page or part of the service notes it comes from, or the
-recording it was measured on, or says that it is an estimate. The scan of the service notes itself is not in this repository.
+recording it was measured on, or says that it is an estimate. The scan of the service notes
+itself is not in this repository.
 
 [AGENTS.md](AGENTS.md) has the working notes: how to verify a change, the rules the code keeps,
 and the gotchas.
