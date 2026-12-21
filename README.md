@@ -34,7 +34,8 @@ were measured on recordings of an instrument
 - **Eighty factory presets** with tags, and your own presets: save, rename, delete, filter by
   tag. They are stored in `Documents/JunoMos/Presets`. Many use the extras (mono basses and
   leads, keys that answer to velocity); the tags Mono, Unison and Velocity find those.
-- **The 56 patches of the JUNO-60's own memory**, set as its patch chart sets them, under the
+- **The 56 patches of the JUNO-60's own memory**, set as its factory cassette and its patch
+  chart set them, under the
   tag JUNO-60 ([where they come from](docs/against-the-instrument.md)).
 - A **"?" in every section** of the panel says what each control does when the mouse is over it.
 - The window is **resized by its corner**, from 0.7 to 2 times, and remembers the size.
@@ -103,6 +104,14 @@ build-dsp/dsp/Release/junomos_render --out sweep.wav --notes 48 --seconds 8 --ho
 
 With a single-config generator such as Ninja or Unix Makefiles the tools are in
 `build-dsp/dsp/` without `Release/`.
+
+The [factory patch benchmark](docs/factory-benchmark.md) replays estimated keyboard parts
+from a filmed JUNO-60 demonstration through all 56 original patches. It builds a local
+A/B player with a piano roll, MIDI files and measurements. The
+[engine study](docs/factory-benchmark.md#engine-study) compares the attack correction
+and eight filter and pulse-width trials against the same scores. The
+[cassette study](docs/factory-benchmark.md#cassette-and-control-voltages)
+checks how stored bytes and control voltages might account for the differences.
 
 ## How it is made
 

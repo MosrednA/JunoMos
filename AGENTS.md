@@ -26,17 +26,20 @@ the permanent ids below. `README.md` is the front page for whoever finds the rep
 | Path | What |
 | --- | --- |
 | `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `lfo.h` LFO and its delay, `output.h` HPF and level VCA, `chorus.*`, `engine.*` six voices, key assignment, hold and the wiring, `arpeggio.h` the arpeggiator, `decimator.*`, `patch.h` the panel and what the hands set while playing, `panel_laws.h` what the sliders do along their travel where that was measured on an instrument (`SliderLaw` in `math.h` joins the five measured places), `measure.h` scope and counter for tests. |
-| `dsp/include/junomos/presets.h`, `dsp/src/presets.cpp` | The factory presets and the tags: eighty of our own settings of the panel, then the 56 patches of the instrument's memory (tag JUNO-60), which are a transcription and are not to be evened out or improved. |
+| `dsp/include/junomos/presets.h`, `dsp/src/presets.cpp` | The factory presets and the tags: eighty of our own settings of the panel, then the 56 patches of the instrument's memory (tag JUNO-60). Those are a transcription and are not to be evened out or improved: the straight sliders are the factory cassette's bytes, the times, the LFO's RATE and DELAY and the switches the patch chart (the comment above them says how). |
 | `dsp/tests` | Catch2 tests, many of them the service procedure's own checks. |
 | `dsp/tools/render.cpp` | Offline render to WAV. `--preset N` starts from a factory preset. |
 | `dsp/tools/calibrate.cpp` | Prints what the service procedure would read from the filter. |
-| `tools/against_instrument.py` | Measures the model against recordings of a JUNO-60, slider by slider (levels, PWM, top and low end, HPF, VCA LEVEL, FREQ, RES, noise, envelope, LFO rate and delay, bender); `docs/against-the-instrument.md` has its output and how to get the recordings. Needs numpy, scipy and soundfile. |
+| `tools/against_instrument.py` | Measures the model against recordings of a JUNO-60, slider by slider. The `modulation` section checks the attack curve, PWM by ENV and LFO, and filter harmonics. See [measurements and sources](docs/against-the-instrument.md). Needs numpy, scipy and soundfile. |
 | `tools/chorus_fit.py` | Reads the chorus (delay over time, the delayed copy's gain per harmonic) out of a recording of one sustained note; how it was used is in `docs/chorus-and-lfo.md`. Needs numpy and scipy. |
+| `tools/factory_benchmark.py`, `tools/factory_player.html` | Local SynthMania A/B benchmark of the 56 original patches. See [docs/factory-benchmark.md](docs/factory-benchmark.md). Reuse frozen `renders/video/*.score` with `junomos_render --score`. Only use `--transcribe` to replace the performance estimates. Keep media and results local. |
+| `tools/cassette_benchmark.py` | [Group 1 cassette and CV experiments](docs/factory-benchmark.md#cassette-and-control-voltages) on the 47 ranked scores, from before the filter was moved (2026-12-21). The current thresholds are hypotheses. |
 | `plugin` | Processor (parameters, MIDI, state, presets), the panel (`Panel.*`, laid out once at 1228 x 777) and the window that shows it larger or smaller (`Editor.*`; `WindowScale.*` remembers the size per computer); the panel's controls are in `plugin/ui`. `PanelParameters.*` is the one table that says where each parameter sits in a patch; `PresetLibrary.*` reads and writes the user's presets (`Documents/JunoMos/Presets/*.junomospreset`). |
 | `site` | The download page for friends, https://mosredna.eu/scratch/junomos/ (unlisted, no login): `index.html` (with the tags for link previews), the icon, the install note that goes into the zip, the display font for the preview picture, and `build.ps1`. |
 | `docs/filter.md` | How the filter was read from the notes, modelled and trimmed, and what is still a guess. |
 | `docs/chorus-and-lfo.md` | The same for the HPF, level VCA, chorus, LFO and bender. |
 | `docs/against-the-instrument.md` | The model beside recordings of an instrument: what each slider reads on both, what was changed for it (2026-12-21), how earlier patches are moved, and what was measured and left alone. |
+| `docs/factory-deepdive.md` | Why some of the 56 original patches differed from the video, and what was built for it (2026-12-21): KYBD follows the sounding pitch with RANGE in it (the notes, p. 14), the whole filter stands half an octave lower as on both filmed JUNO-60s, the filter's sliders have their dead travel, and the 56 patches hold the cassette's bytes. Also what was ruled out, the check of the scores with Blink, the second JUNO-60, the listening pages, and what the distance does not see: the LFO, which was read note by note and built (its depth sliders start at 1.24; the 56 patches take LFO RATE from the cassette), and the first milliseconds of a note (the VCA's control at ENV and at GATE), the organs' click (cause not found), and how the depth VCA bends the envelope on its way to the filter. |
 | `docs/arpeggio-and-hold.md` | What the notes say about the arpeggio and HOLD, what is assumed, how they run. |
 | `docs/extras.md` | What the instrument does not have: MONO, UNISON, LEGATO, PORTAMENTO, velocity and aftertouch, and the numbers chosen for them. |
 | `docs/panel.md` | The panel: arrangement, how it is built, how to take a snapshot of it. |
@@ -137,15 +140,31 @@ mono, unison, legato, portamento, drift; TOUCH: velocity and aftertouch; VCF: dr
 an envelope of the filter's own; CHORUS: depth and hiss). The chorus is fitted to recordings
 of an instrument (rates, delays per line, level and tone of the delayed copy, hiss) and its
 delay lines clip when driven hard. The sliders' courses follow recordings of the same
-instrument since 2026-12-21 (envelope times, LFO rate and delay, the LFO's depth on pitch and
+instrument since 2026-12-21 (envelope times and attack shape, LFO rate and delay, the LFO's depth on pitch and
 cutoff, VCA LEVEL, FREQ, RES, PWM, DCO BEND, the HPF's corners, the noise's colour, the top and
 the low end); the factory presets
 were rewritten for it, and what friends saved before is not converted (see the gotcha below).
 The first 64 factory presets were given the extras where they fit and sixteen were added that
 are built on them (2026-12-21, `docs/extras.md`); the tags Mono, Unison and Velocity find
 them. The 56 patches of the instrument's memory were added the same day; recordings of them
-(synthmania.com) are what the LFO's depth sliders were checked against. The user has heard
-neither the new laws nor any of these presets yet.
+(synthmania.com) are what the LFO's depth sliders were checked against. The user has
+started comparing the originals in the local player. See the [factory sound handover](docs/factory-handover.md)
+for the attack correction and the first listening pages. From that comparison the filter was
+moved (2026-12-21, `docs/factory-deepdive.md`; the user: "Kern plus bytes"): KYBD follows
+RANGE, the panel's FREQ stands 0.55 octave lower, the 56 originals hold
+the cassette's bytes for their straight sliders, and our own eighty were moved to sound as
+before. The user then heard 74 wobble too much ("Meet en bouw LFO"): the LFO's depth
+sliders now start at 1.24 and run straight to the middle, and the 56 originals have LFO RATE
+from the cassette's byte (the deep dive's "The LFO: measured further and built"). They
+then missed the pluck of Organ 2: the VCA followed the envelope through a capacitor that
+the schematic has for GATE only; ENV now reaches the VCA as it is and GATE opens in
+0.84 ms (the deep dive's "The first milliseconds"). Then the envelope was bent on
+its way to the filter as its depth VCA does it ("Bouw afvlakking"), VCF ENV became one
+straight line from 1.24, and our own presets had their ENV moved for it.
+The user has not said yet how these last ones sound. Open from their listening: the organs' clicks (a tone at 2 to
+4 kHz of 2 to 3 ms on the recording, a spike under a millisecond in the model; looked into
+and not found, the deep dive's "The organs' click"), Organ 2's brighter held tone, and
+whether our panel's RATE law should follow the cassette's line.
 
 Next, in order: trim by ear with the user (the new slider laws, where the chorus's lines clip,
 levels, the presets, the arpeggio's rate scale, the extras); what was measured and left alone
@@ -171,6 +190,19 @@ user has played it and picked. No delay or reverb: the user has other plugins fo
   caused a thump once.
 - Newton on the filter needs its step control. Compare against `Vcf::solveByBisection` when
   changing the solver; plain Newton lost the note with FREQ and RES both at 10.
+- KYBD follows the sounding pitch: with KYBD up, RANGE moves the filter with the oscillator
+  (16' an octave lower at 10). That is the notes (p. 14), not a bug. A patch moved to another
+  RANGE needs its FREQ moved by KYBD/10 of 1/1.6 unit to keep its brightness.
+- The service checks speak of test programs, which are in ROM: program 84's FREQ 3 is
+  `vcf_panel::referenceSlider` (3.34) on the panel, and the panel's own 3 is 169 Hz. The
+  filter's three sliders do nothing beyond 0.54 and 9.46 (`panel_laws::memory`), and VCF ENV
+  does nothing under 1.24 (`panel_laws::depthStart`, the LFO's depths too). The envelope
+  itself is bent before the cutoff (`vcf_panel::bentEnvelope`): SUSTAIN 5 holds the filter
+  at 0.64 of its opening, not at half. That is the depth VCA, not a bug.
+- With the VCA at ENV nothing rounds the envelope off: ATTACK 0 is up in a millisecond
+  and clicks on a low note, as on the instrument. Only GATE has the capacitor (0.84 ms to
+  open, 2.64 ms to close). The model had it on both until 2026-12-21, which is what made
+  the originals less plucky than the recordings; do not put it back to soften a preset.
 - VCA LEVEL never closes (0.18 at 0) and goes 5.9 dB above LEVEL 7 at 10, where a large chord
   is over full scale: that is the instrument as measured, not a bug.
 - A slider's position is saved in presets and sessions, so changing a slider's law changes
@@ -178,16 +210,23 @@ user has played it and picked. No delay or reverb: the user has other plugins fo
   render all of them before and after to compare. Friends' saved presets and sessions need
   not be kept the same while this is a beta (the user, 2026-12-21: "Omrekenen hoeft niet, we
   zitten nog diep in de beta"), so do not write a converter for it. There was one for a day
-  (`earlier_laws.*`, commit `9a4eafd`); the user had it taken out.
-- The 56 patches tagged JUNO-60 are the instrument's patch chart, slider for slider
-  (`docs/against-the-instrument.md` says where from). They are quieter than our own presets
+  (`earlier_laws.*`, commit `9a4eafd`); the user had it taken out. Our own presets may change
+  with a law as well when that comes out better; never keep them the same by an exception or
+  a fallback in the code (the user, 2026-12-21: "ik wil niet dat we uitzonderingen of
+  fallbacks ofzo bouwen dat de code complexer maakt"). One law for each slider; presets are
+  only numbers.
+- The 56 patches tagged JUNO-60 are the instrument's memory: the factory cassette's bytes
+  for the straight sliders, LFO RATE where our panel gives the rate the cassette's byte
+  gives on the instrument (about a unit above the chart), the patch chart for the times,
+  the LFO's DELAY and the switches (`docs/against-the-instrument.md` says where from). A value such as 4.84 is a
+  byte, not a taste; do not round it. They are quieter than our own presets
   and use no extras; that is the point of them. Some play the filter alone (72, 74, 78): a
   test or render must let the filters ring for half a second before the first key.
 - A MONO or UNISON factory preset has VCA LEVEL around 9.5, not 7.4: one voice never adds up
   to a chord. Switched to POLY by a player it is 4 dB hotter than the rest. A preset tagged
   Mono, Unison or Velocity must be that (`preset_tests.cpp`).
-- The LFO's depth sliders (DCO and VCF) do little in their lower half, as on the instrument:
-  vibrato sits at 1.5 to 2, and 5 is already a semitone each way.
+- The LFO's depth sliders (DCO and VCF) do nothing under 1.24 and little in their lower
+  half, as on the instrument: vibrato sits at 1.5 to 2, and 5 is already a semitone each way.
 - LFO RATE at 0 is a cycle in half a minute, as on the instrument. A test or render that wants
   a slow LFO it can see needs about 1.7 (0.3 Hz).
 - PWM by the LFO is fed from before the LFO's delay, so it moves during the delay and with

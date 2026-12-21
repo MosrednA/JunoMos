@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JunoMos • Factory listening room</title>
+<style>
+@font-face{font-family:Michroma;src:url(../../site/fonts/Michroma-Regular.ttf)}
+:root{color-scheme:dark;--panel:#22262a;--rail:#444c52;--ink:#f4eddd;--a:#ff9755;--b:#70d7ef}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:24px;max-width:1280px;background:var(--panel);color:var(--ink);font:15px/1.45 'Segoe UI',sans-serif}
+header,.line,.controls,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:5px solid var(--a);padding-bottom:14px;justify-content:space-between}
+strong{font:22px Michroma,sans-serif}
+small,time,output,.values b,#library span,#chords button{font:14px Consolas,monospace}
+small,footer,.note{color:#bdc6ca}a{color:var(--b);text-underline-offset:4px}
+button,select{background:var(--rail);color:var(--ink);font:600 15px 'Segoe UI',sans-serif;border:0;border-radius:4px;padding:10px 14px;cursor:pointer}
+button:hover,select:hover{filter:brightness(1.2)}
+:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+main{display:grid;grid-template-columns:290px minmax(0,1fr);gap:34px;margin:22px auto}
+select{width:100%}#library{height:clamp(460px,68vh,820px);overflow:auto;margin-top:8px}
+#library button{display:flex;width:100%;text-align:left;background:transparent;border-radius:0;gap:10px;padding:9px 10px;border-bottom:1px solid var(--rail)}
+#library button:hover{background:var(--rail)}
+#library span{align-self:center;color:var(--a)}
+#library span:last-child{margin-left:auto;color:#bdc6ca}
+#library .current,#play{background:var(--ink);color:var(--panel)}
+#library .current span{color:var(--panel)}
+#code{background:#121416;color:var(--a);font:bold 42px Consolas,monospace;padding:1px 9px;border-radius:4px}
+h1{font:normal clamp(18px,2.2vw,32px) Michroma,sans-serif;margin:0 0 2px}
+.controls{margin:20px auto 12px;gap:7px}
+.controls button{box-shadow:0 3px #121416}
+#A.active{background:var(--a);color:var(--panel)}
+#B.active{background:var(--b);color:var(--panel)}
+time{margin-left:auto}
+canvas{display:block;width:100%;height:218px;background:#15181b;cursor:crosshair}
+input{width:100%;accent-color:var(--ink);margin:7px 0}
+output{display:block;min-height:26px;color:var(--b)}
+#chords{min-height:44px}
+#chords button{margin:3px 4px 3px 0;padding:5px 8px}
+#chords .active{color:var(--panel);background:var(--b)}
+.values{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--rail);margin-top:16px;padding:14px 0;gap:12px}
+.values b{display:block;font-size:19px}
+.values span{color:var(--a)}.values i{font-style:normal;color:var(--b)}
+footer{border-top:1px solid var(--rail);padding:16px 0}
+#picker{display:none}
+@media(max-width:850px){
+body{padding:14px}main{display:flex;flex-direction:column;margin:15px auto;gap:15px}
+#library{display:none}#picker{display:block;margin-top:8px}
+.values{grid-template-columns:1fr 1fr}.controls button{padding:10px}
+#code{font-size:30px}canvas{height:170px}header strong{font-size:18px}
+}
+</style>
+<header><strong>JunoMos</strong><small>FACTORY A/B &nbsp; / &nbsp; 56 PATCHES</small><a id="source" target="_blank" rel="noopener">SynthMania ↗</a></header>
+<main>
+<aside>
+<select id="order" aria-label="Order patches">
+<option>Patch number</option><option>Closest spectrum first</option><option>Largest difference first</option>
+</select>
+<select id="picker" aria-label="Patch"></select>
+<div id="library"></div>
+</aside>
+<section>
+<div class="line"><div id="code"></div><div><h1></h1><small id="meta"></small></div></div>
+<div class="controls">
+<button id="play">Play</button><button id="A">A · JUNO-60</button><button id="B">B · JunoMos</button>
+<time></time></div>
+<canvas aria-label="Estimated MIDI keys over time"></canvas>
+<input type="range" min="0" value="0" step="0.01" aria-label="Playback position">
+<output></output>
+<div id="chords"></div>
+<div class="values"></div>
+<p class="note" id="caveat"></p>
+<p class="note">Lower spectral distance means closer tone balance. Envelope correlation approaches 1 for similar dynamics. High and side power show the shares of treble above 1.78 kHz and stereo difference energy. A and B are RMS matched.</p>
+<div class="line"><a id="midi" download>MIDI</a><a id="wavA" download>Recording WAV</a><a id="wavB" download>Render WAV</a></div>
+</section>
+</main>
+<footer>Full bank <a href="metrics.csv">Metrics</a><a href="notes.csv">Notes</a><a href="chords.csv">Chords</a> <small>Space to play / pause · A or B to switch</small></footer>
+<script src="results.js"></script>
+<script>
+const $=s=>document.querySelector(s), canvas=$('canvas'), ctx=canvas.getContext('2d')
+const scrub=$('input'), list=$('#library')
+const pitch=k=>'C C# D Eb E F F# G Ab A Bb B'.split(' ')[k%12]+(Math.floor(k/12)-1)
+let r, side=0, context, buffers, run, generation=0
+const fade=.012
+async function decodePair(code){
+ const script=document.createElement('script')
+ script.src=code+'.pair.js'
+ try{
+   await new Promise((resolve,reject)=>{
+     script.onload=resolve
+     script.onerror=()=>reject(new Error('Cannot load '+code+'.pair.js'))
+     document.head.append(script)
+   })
+   return await Promise.all(script.pair.map(wav=>
+     context.decodeAudioData(Uint8Array.fromBase64(wav).buffer)))
+ }finally{script.remove()}
+}
+function order(){
+ const direction=[0,1,-1][$('#order').selectedIndex]
+ const items=[...rows].sort((a,b)=>direction ?
+   Number(a.method==='gesture')-Number(b.method==='gesture') || direction*(a.distance-b.distance) : a.code-b.code)
+ list.replaceChildren()
+ $('#picker').replaceChildren()
+ for(const p of items){
+   const b=document.createElement('button')
+   const d=(p.method==='gesture'?'~':'')+p.distance.toFixed(3)
+   b.innerHTML='<span>'+p.code+'</span>'+p.name+'<span>'+d+'</span>'
+   b.dataset.code=p.code
+   b.onclick=()=>load(p)
+   list.append(b)
+   $('#picker').add(new Option(p.code+' '+p.name+'   '+d,p.code))
+ }
+ if(r)highlight()
+}
+function highlight(){
+ for(const button of list.children)button.classList.toggle('current',+button.dataset.code===r.code)
+ $('#picker').value=r.code
+}
+function pair(a,b){
+ return '<span>'+a.toFixed(2)+'%</span> <i>'+b.toFixed(2)+'%</i>'
+}
+function load(p){
+ pause()
+ r=p
+ buffers=null
+ highlight()
+ $('#code').textContent=r.code
+ $('h1').textContent=r.name
+ $('#meta').textContent='PRESET '+r.preset+'  /  VIDEO '+r.start.toFixed(1)+' s  /  '+r.notes.length+' TRIGGERS'
+ $('#source').href='https://www.youtube.com/watch?v=-hpDNlpjxZ8&t='+Math.floor(r.start)+'s'
+ $('#midi').href=r.code+'.mid'
+ for(const name of ['A','B'])$('#wav'+name).href=r.code+'.'+name+'.wav'
+ scrub.max=(r.end-r.start).toFixed(2)
+ scrub.value=0
+ $('#chords').replaceChildren()
+ for(const [start,end,name] of r.chords){
+   const button=document.createElement('button')
+   button.textContent=name
+   button.title=start.toFixed(2)+' s'
+   button.onclick=()=>seek(start)
+   $('#chords').append(button)
+ }
+ $('.values').innerHTML=['Spectral distance','Envelope r','High power','Side power'].map((name,i)=>
+   '<div><small>'+name+'</small><b>'+[p.distance.toFixed(3),p.env_r.toFixed(2),pair(p.high_A,p.high_B),pair(p.side_A,p.side_B)][i]+'</b></div>').join('')
+ $('#caveat').textContent=p.method==='gesture'?
+   '~ Approximate gestures. Sweeps and noise obscure the keys. These nine patches are sorted separately.':
+   (p.method==='reviewed'?'Manually reviewed voicing. ':'Estimated keys and timing. ')+
+   'The roll shows keys before oscillator octave shifts. Chord labels require a stable match for 140 ms.'
+ switchSide(side)
+}
+function switchSide(i){
+ side=i
+ for(const [j,id] of ['#A','#B'].entries()){
+   if(run)ramp(run.channels[j].level.gain,Number(i===j),context.currentTime)
+   $(id).classList.toggle('active',i===j)
+   $(id).setAttribute('aria-pressed',String(i===j))
+ }
+ draw()
+}
+function draw(){
+ const t=+scrub.value, dur=+scrub.max, w=canvas.clientWidth, h=canvas.clientHeight
+ if(canvas.width!==2*w||canvas.height!==2*h){canvas.width=w*2;canvas.height=h*2}
+ ctx.setTransform(2,0,0,2,0,0)
+ ctx.clearRect(0,0,w,h)
+ const keys=r.notes.map(n=>n[2]), low=Math.min(...keys)-2, high=Math.max(...keys)+2
+ const step=h/(high-low+1), y=k=>(high-k)*step
+ ctx.font='12px Consolas,monospace'
+ for(let k=low;k<=high;k++)if(k%12===0){
+   ctx.fillStyle='#444c52';ctx.fillRect(0,y(k)+step/2,w,1)
+   ctx.fillStyle='#bdc6ca';ctx.fillText(pitch(k),4,y(k)+step/2-2)
+ }
+ for(const [a,b,k] of r.notes){
+   ctx.fillStyle=a<=t&&t<b?'#f4eddd':side?'#70d7ef':'#ff9755'
+   ctx.fillRect(a*w/dur,y(k),Math.max(1,(b-a)*w/dur-.6),Math.max(2,step-1))
+ }
+ ctx.fillStyle='#f4eddd';ctx.fillRect(t*w/dur,0,1.5,h)
+ $('time').textContent=t.toFixed(2)+' / '+dur.toFixed(2)+' s'
+ const held=r.notes.filter(([a,b])=>a<=t&&t<b).map(n=>n[2]).sort((a,b)=>a-b)
+ $('output').textContent=(r.code===77?'Noise trigger':held.map(pitch).join('   '))||'—'
+ r.chords.forEach(([a,b],i)=>$('#chords').children[i].classList.toggle('active',a<=t&&t<b))
+}
+function seek(t){
+ scrub.value=t
+ if(run){
+   stopSources()
+   startSources()
+ }
+ draw()
+}
+function ramp(param,value,now){
+ param.cancelAndHoldAtTime(now)
+ param.linearRampToValueAtTime(value,now+fade)
+}
+function stopSources(){
+ const now=context.currentTime
+ for(const {source,level} of run.channels){
+   ramp(level.gain,0,now)
+   source.stop(now+fade)
+ }
+ run=null
+}
+function startSources(){
+ const offset=+scrub.value
+ const channels=buffers.map(buffer=>{
+   const source=context.createBufferSource(), level=context.createGain()
+   source.buffer=buffer
+   level.gain.value=0
+   source.connect(level).connect(context.destination)
+   return {source,level}
+ })
+ const when=context.currentTime+.01
+ run={channels,origin:when-offset,offset}
+ channels.forEach(({source,level},i)=>{
+   level.gain.setValueAtTime(0,when)
+   level.gain.linearRampToValueAtTime(Number(i===side),when+fade)
+   source.start(when,offset)
+ })
+}
+function position(){
+ return Math.max(run.offset,context.currentTime-run.origin)
+}
+function pause(){
+ generation++
+ if(run){
+   scrub.value=position()
+   stopSources()
+ }
+ $('#play').textContent='Play'
+ $('#play').disabled=false
+}
+async function toggle(){
+ if(run||$('#play').disabled)return pause()
+ if(+scrub.value>=+scrub.max-.02)seek(0)
+ const id=++generation
+ $('#play').disabled=true
+ try{
+   context??=new AudioContext()
+   await context.resume()
+   if(id!==generation)return
+   const decoded=buffers??await decodePair(r.code)
+   if(id!==generation)return
+   buffers=decoded
+   startSources()
+   $('#play').textContent='Pause'
+   function tick(){
+     if(id!==generation)return
+     const t=position()
+     if(t>=+scrub.max){pause();seek(0);return}
+     scrub.value=t
+     draw()
+     requestAnimationFrame(tick)
+   }
+   tick()
+ }catch(e){if(id===generation){pause();$('output').textContent=e.message}}
+ finally{if(id===generation)$('#play').disabled=false}
+}
+$('#picker').onchange=e=>load(rows.find(p=>p.code===+e.target.value))
+$('#order').onchange=()=>{order();list.scrollTop=0}
+$('#play').onclick=toggle
+$('#A').onclick=()=>switchSide(0)
+$('#B').onclick=()=>switchSide(1)
+scrub.oninput=()=>seek(+scrub.value)
+canvas.onclick=e=>seek(e.offsetX/canvas.clientWidth*scrub.max)
+window.onresize=draw
+window.onkeydown=e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==='SELECT')return
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}
+ if(e.code==='KeyA'||e.code==='KeyB')switchSide(Number(e.code==='KeyB'))
+}
+order()
+load(rows.find(p=>p.code===Number(location.hash.slice(1)))||rows[0])
+</script>
+</html>

@@ -10,7 +10,7 @@ the instrument and not the measuring.
     python tools/against_instrument.py renders/ref/juno60-recordings
 
 Give section names after the folder to run only those: mix pwm top low hpf
-level freq res noise envelope rate delay bend. --render says where
+level freq res noise envelope modulation rate delay bend. --render says where
 junomos_render is (build-dsp/dsp/Release by default), --work where the model's
 renders go (renders/against). Needs numpy, scipy and soundfile.
 
@@ -32,7 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import soundfile as sf
 from scipy import signal
-from scipy.optimize import minimize
+from scipy.optimize import least_squares, minimize
 
 RATE = 44100
 LOW_A, MIDDLE_A, HIGH_A = 45, 69, 93
@@ -445,6 +445,77 @@ def envelope():
         plateau(take('Envelope', 'Decay', 'Juno 60 Sus5Dcy=0.wav'), 0), plateau(held, 0.5)))
 
 
+def attack_fit(path):
+    """Fit A (1 - exp(-t/tau)) to the rising RMS, allowing for the onset time."""
+    x, rate = load(path)
+    window = np.hanning(4 * round(rate / 440))
+    stride = rate // 500
+    power = signal.fftconvolve(x * x, window / window.sum(), mode='same')[::stride]
+    level = np.sqrt(np.maximum(power, 0) / power.max())
+    first, last = (np.flatnonzero(level > threshold)[0] for threshold in (0.02, 0.997))
+    t = np.arange(last - first) * stride / rate
+
+    def residual(p):
+        target, tau, lead = p
+        return target * (1 - np.exp(-(t + lead) / tau)) - level[first:last]
+
+    target, tau, _ = least_squares(residual, [1.5, t[-1], 0.005], bounds=([1.001, 0, -0.05], [8, 20, 0.4])).x
+    return target, tau * np.log(target / (target - 1))
+
+
+def modulation():
+    """Compare envelope curvature, PWM travel and filter motion on a 440 Hz pulse."""
+    renders = Renders()
+    attacks = {s: renders.add('shape_' + s, seconds=6, hold=5, gate=0, a=s) for s in ('5', '7.5', '10')}
+    pwm_env = renders.add('pwm_env', seconds=4, hold=3.5, gate=0, pwmmode=2, pwm=10)
+    pwm_lfo = renders.add('pwm_lfo', seconds=4, hold=3.5, pwmmode=0, pwm=5, lfo=2.1)
+    filters = {s: renders.add('vcf_env_' + s, seconds=4, hold=3.5, gate=0, freq=s, env=5) for s in ('2.5', '5')}
+    renders.run()
+    head('Attack fit, target relative to peak and time to peak (s)', 'target', 'model', 'time', 'model')
+    for s, path in attacks.items():
+        target, seconds = attack_fit(take('Envelope', 'Attack', 'Juno 60 Attk=%s.wav' % s))
+        mt, ms = attack_fit(path)
+        row('ATTACK ' + s, '%.3f' % target, '%.3f' % mt, '%.3f' % seconds, '%.3f' % ms)
+
+    def partials(path):
+        # 20 ms frames, every 5 ms. Align to the fundamental's first 2.5 % crossing.
+        x, rate = load(path)
+        n, hop = rate // 50, rate // 200
+        frames = np.lib.stride_tricks.sliding_window_view(x, n)[::hop]
+        basis = np.exp(-2j * np.pi * np.outer(np.arange(n) / rate, [440, 880, 1320]))
+        h = np.abs(frames @ (basis * np.hanning(n)[:, None]))
+        onset = np.flatnonzero(h[:, 0] > 0.025 * h[:, 0].max())[0]
+        return (np.arange(len(h)) - onset) * hop / rate, h
+
+    def width(path, times):
+        # For a pulse, |H2/H1| = |cos(pi * duty)|. Approximate with the filter open.
+        t, h = partials(path)
+        duty = 100 * np.arccos(np.clip(h[:, 1] / np.maximum(h[:, 0], 1e-12), 0, 1)) / np.pi
+        if times:
+            return np.interp(times, t, duty)
+        return np.percentile(duty[(t > 0.05) & (t < 1.95)], [1, 99])
+
+    head('Narrow part of the pulse (%)', 'instrument', 'model')
+    times = (0.05, 0.10, 0.15, 2.0)
+    instrument = width(take('Envelope', 'PWM', 'Juno 60 PWM=10.wav'), times)
+    for t, a, b in zip(times, instrument, width(pwm_env, times)):
+        row('ENV 10 %.2f s' % t, '%.1f' % a, '%.1f' % b)
+    lfo = take('LFO', 'PulseWidthModulation', 'Juno 60LFO rate=2.1 PWM 5 LFO Mod 0.wav')
+    row('LFO 5 range', '%.1f-%.1f' % tuple(width(lfo, ())), '%.1f-%.1f' % tuple(width(pwm_lfo, ())))
+
+    def third(path):
+        t, h = partials(path)
+        peak = h[h[:, 0].argmax()]
+        held = np.median(h[(t > 2) & (t < 3)], axis=0)
+        return [db(part[2] / part[0]) for part in (peak, held)]
+
+    head('VCF ENV 5, third harmonic relative to fundamental (dB)', 'peak', 'model', 'held', 'model')
+    for s, path in filters.items():
+        a, b = third(take('Envelope', 'LPF', 'Juno 60 LPF%sEnv=5.wav' % s))
+        c, d = third(path)
+        row('FREQ ' + s, '%.1f' % a, '%.1f' % c, '%.1f' % b, '%.1f' % d)
+
+
 def pitch_track(path, lead=0.0):
     """Cents from 440 Hz over the note, from the phase of the band around the fundamental."""
     x, rate = load(path)
@@ -541,7 +612,7 @@ def bend():
 
 
 SECTIONS = dict(mix=mix, pwm=pwm, top=top, low=low, hpf=hpf, level=level, freq=freq, res=res, noise=noise,
-                envelope=envelope, rate=rate, delay=delay, bend=bend)
+                envelope=envelope, modulation=modulation, rate=rate, delay=delay, bend=bend)
 
 
 def main():

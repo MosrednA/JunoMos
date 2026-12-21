@@ -82,10 +82,10 @@ aim for. `junomos_calibrate` prints what the scope and counter would read.
 | --- | --- | --- |
 | 5-1 VCA gain | 50 % pulse, filter open: 4 V p-p | pulse swing 0.628 units, the reference for 8-1 |
 | 8-1 Resonance | RESO 10, oscillators off: 4 V p-p | `resonanceAtTen` = 2.278 gives 0.629 units |
-| 8-2 Frequency | FREQ 3: 248 Hz | 247.94 Hz (-0.4 cents) |
+| 8-2 Frequency | Test program 84 (FREQ 3): 248 Hz | 247.94 Hz (-0.4 cents), with the panel's FREQ at 3.34 |
 | 8-3 Kybd offset | C4 unchanged by KYBD | pivot is MIDI note 60 |
 | 8-4 Kybd gain | KYBD 10, C6: 992 Hz | 4.00 times the C4 pitch |
-| 8-9 Env gain | FREQ 0, ENV 10: about 30 kHz | 30.3 kHz |
+| 8-9 Env gain | Test program 93 (FREQ 0, ENV 10): about 30 kHz | 30.3 kHz from the program's FREQ 0; the panel's slider stops a fifth of a unit higher, at 37 kHz |
 
 Because the cutoff is tuned by counting the oscillation at RESO 10, a set frequency means that
 pitch. The stages round the oscillation, which slows it: at RESO 10 it sits at 0.9228 of the
@@ -106,6 +106,11 @@ swing and a different resonance moves the pitch as well.
   resistors, but the loading of the mixer node could not be read exactly from the scan: about
   20 % uncertain. It sets how hard the stages are driven, so it is the first thing to move if
   the filter sounds too clean or too rough.
+- **Where the test programs lie on the panel.** The programs of table 6 are in ROM and the
+  panel has no relation to them (p. 22). Recordings of two instruments put program 84's
+  248 Hz at 3.34 on the panel, 0.55 octave above the panel's own 3 (2026-12-21,
+  [factory-deepdive.md](factory-deepdive.md#the-core-where-the-filter-sits)); a third
+  instrument is an octave under. A measurement, not a reading of the notes.
 - **The cutoff slider's scale** (1.6 octaves per unit). The notes fix FREQ 3 at 248 Hz and say
   FREQ 3.5 centres a sweep of "40-50 Hz to 4-5 kHz", which allows 1.4 to 2.0. It was 1.4 until
   recordings of an instrument read 1.64 (2026-12-21,

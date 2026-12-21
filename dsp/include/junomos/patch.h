@@ -123,10 +123,10 @@ struct Patch
     /** 0 to 3, the four positions of the switch. */
     int hpf = 0;
 
-    double vcfFreq = 5.2;
+    double vcfFreq = 5.54;
     double vcfRes = 3.4;
     EnvelopePolarity vcfPolarity = EnvelopePolarity::normal;
-    double vcfEnv = 3.8;
+    double vcfEnv = 3.66;
     double vcfLfo = 0.0;
     double vcfKybd = 5.0;
 

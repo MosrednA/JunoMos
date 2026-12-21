@@ -42,9 +42,9 @@ namespace
     using panel_laws::attackSeconds;
     using panel_laws::decaySeconds;
 
-    /** The attack reaches the top after ln(1.25 / 0.25) time constants; decay
-        and release are counted to 1 % of where they started. */
-    constexpr double attackTimeConstants = 1.609;
+    /** Attack stops at 1. Decay and release are counted to 1 % of the
+        distance to their respective targets. */
+    const double attackTimeConstants = std::log (Envelope::attackTarget / (Envelope::attackTarget - 1.0));
     constexpr double decayTimeConstants = 4.605;
 
     // The extras are our own; none of these comes from the notes.
@@ -137,7 +137,16 @@ void Engine::prepare (double sampleRate)
 
     control = {};
     control.sampleRate = voiceRate;
-    control.vcaCoefficient = 1.0 - std::exp (-1.0 / (12.0e3 * 0.22e-6 * voiceRate));
+
+    // GATE on the VCA (CPU board, PDF p. 3): TR7 charges C9 (0.22 uF)
+    // through R47 (5.6k) while C9 feeds the VCA through R45 (12k), so it
+    // charges with the two in parallel. With the key up it empties through
+    // R45 alone.
+    constexpr double gateCapacitor = 0.22e-6;
+    constexpr double gateOpenOhms = 5.6e3 * 12.0e3 / (5.6e3 + 12.0e3);
+    constexpr double gateCloseOhms = 12.0e3;
+    control.gateOpenCoefficient = 1.0 - std::exp (-1.0 / (gateOpenOhms * gateCapacitor * voiceRate));
+    control.gateCloseCoefficient = 1.0 - std::exp (-1.0 / (gateCloseOhms * gateCapacitor * voiceRate));
 
     // 10 uF into about 15k before the filter, 1 uF into 66k after it.
     control.inputCouplingCoefficient = onePole (1.0, voiceRate);
@@ -229,10 +238,10 @@ void Engine::readPatch() noexcept
     // PWM at 0 is a square, at 10 the pulse is 95 % one way (items 9-1, 9-2).
     pwmDepth.target = panel_laws::pulseNarrowing.straight (patch.pwm);
 
-    cutoffOctaves.target = (patch.vcfFreq - vcf_panel::referenceSlider) * vcf_panel::octavesPerUnit;
+    cutoffOctaves.target = (panel_laws::filterFrequency (patch.vcfFreq) - vcf_panel::referenceSlider) * vcf_panel::octavesPerUnit;
     envelopeOctaves.target = (patch.vcfPolarity == EnvelopePolarity::normal ? 1.0 : -1.0)
-                             * patch.vcfEnv * vcf_panel::envelopeOctavesPerUnit;
-    keyFollow.target = patch.vcfKybd / 10.0;
+                             * panel_laws::filterEnvelope (patch.vcfEnv) * vcf_panel::envelopeOctaves;
+    keyFollow.target = panel_laws::keyFollow (patch.vcfKybd);
     resonance.target = vcf_calibration::resonanceAtTen * panel_laws::resonance.straight (patch.vcfRes) / 10.0;
     sustain.target = patch.sustain / 10.0;
 

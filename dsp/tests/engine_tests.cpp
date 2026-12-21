@@ -1,6 +1,7 @@
 #include "junomos/decimator.h"
 #include "junomos/engine.h"
 #include "junomos/measure.h"
+#include "junomos/panel_laws.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,13 +14,15 @@ using namespace junomos;
 
 namespace
 {
-    /** Table 6 of the Service Notes: the panel as the test patches set it. */
+    /** Table 6 of the Service Notes: test program 84. A test program is in
+        ROM, not on the panel; its FREQ 3 is where the panel has
+        vcf_panel::referenceSlider. */
     Patch testPatch84()
     {
         Patch patch;
         patch.saw = false;
         patch.pulse = false;
-        patch.vcfFreq = 3.0;
+        patch.vcfFreq = vcf_panel::referenceSlider;
         patch.vcfRes = 10.0;
         patch.vcfEnv = 0.0;
         patch.vcfKybd = 0.0;
@@ -115,6 +118,28 @@ TEST_CASE ("items 8-2 to 8-4: 248 Hz on C4, 992 Hz on C6 with KYBD at 10", "[eng
     CHECK (std::abs (play (patch, 84).hz / c4 - 4.0) < 0.02);
 }
 
+TEST_CASE ("KYBD follows the sounding pitch: RANGE moves the filter with the oscillator", "[engine][calibration]")
+{
+    // Notes p. 14: one control voltage for the waveform and the VCF.
+    Patch patch = testPatch84();
+    const double eightFoot = play (patch, 60).hz;
+
+    // KYBD at 0: RANGE does not reach the filter.
+    patch.range = Range::sixteenFoot;
+    CHECK (std::abs (play (patch, 60).hz / eightFoot - 1.0) < 0.002);
+
+    patch.vcfKybd = 10.0;
+    CHECK (std::abs (play (patch, 60).hz / eightFoot - 0.5) < 0.005);
+    CHECK (std::abs (play (patch, 72).hz / eightFoot - 1.0) < 0.005);
+
+    patch.range = Range::fourFoot;
+    CHECK (std::abs (play (patch, 60).hz / eightFoot - 2.0) < 0.02);
+
+    // Half way the filter goes half as far.
+    patch.vcfKybd = 5.0;
+    CHECK (std::abs (play (patch, 60).hz / eightFoot - std::sqrt (2.0)) < 0.01);
+}
+
 TEST_CASE ("items 8-1 and 8-2: every channel is trimmed to 248 Hz and the same swing", "[engine][calibration]")
 {
     const Patch patch = testPatch84();
@@ -159,9 +184,10 @@ TEST_CASE ("item 3: the bender at 10 moves the pitch a fifth each way", "[engine
 
 TEST_CASE ("item 8-7: LFO at 10 sweeps the cutoff from 40-50 Hz to 4-5 kHz", "[engine][calibration]")
 {
-    // Patch 87: the filter sings at FREQ 3.5 and the LFO moves it.
+    // Test program 87: the filter sings at FREQ 3.5, half a unit above
+    // program 84, and the LFO moves it.
     Patch patch = testPatch84();
-    patch.vcfFreq = 3.5;
+    patch.vcfFreq = vcf_panel::referenceSlider + 0.5;
     patch.vcfLfo = 10.0;
     patch.lfoRate = 1.7; // a turn in three seconds: two of them in what is read
 
@@ -201,14 +227,48 @@ TEST_CASE ("item 8-7: LFO at 10 sweeps the cutoff from 40-50 Hz to 4-5 kHz", "[e
 
 TEST_CASE ("item 8-9: ENV at 10 takes FREQ 0 to about 30 kHz", "[engine][calibration]")
 {
+    // Test program 93 has FREQ at 0, three units under program 84. The
+    // panel does not go that low: its slider stops where the memory is
+    // empty, a fifth of a unit higher, and the reading is higher with it.
     Patch patch = testPatch84();
     patch.vcfFreq = 0.0;
     patch.vcfEnv = 10.0;
 
-    // At 192 kHz the voices run at the host's rate and 30 kHz passes.
+    const double unitsAboveProgram = panel_laws::memoryEmptyAt - (vcf_panel::referenceSlider - vcf_panel::testProgramSlider);
+    const double expected = 30000.0 * std::exp2 (unitsAboveProgram * vcf_panel::octavesPerUnit);
+
+    // At 192 kHz the voices run at the host's rate and this passes.
     const double hz = play (patch, 60, 192000.0).hz;
-    CHECK (hz > 27000.0);
-    CHECK (hz < 33000.0);
+    CHECK (hz > 0.9 * expected);
+    CHECK (hz < 1.1 * expected);
+}
+
+TEST_CASE ("the envelope reaches the filter with its top flattened, either way up", "[engine]")
+{
+    // IC23 on panel board A: half an envelope opens the filter by
+    // tanh (0.6) / tanh (1.2) of the depth, 0.64 and not a half.
+    for (const auto polarity : { EnvelopePolarity::normal, EnvelopePolarity::inverted })
+    {
+        const bool normal = polarity == EnvelopePolarity::normal;
+
+        const auto octavesAt = [&] (double sustain)
+        {
+            Patch patch = testPatch84();
+            patch.vcaMode = VcaMode::gate;
+            patch.vcfPolarity = polarity;
+            patch.vcfFreq = vcf_panel::referenceSlider + (normal ? 0.0 : 2.0);
+            patch.vcfEnv = 4.5;
+            patch.sustain = sustain;
+            return std::log2 (play (patch, 60).hz);
+        };
+
+        const double closed = octavesAt (0.0);
+        const double whole = octavesAt (10.0) - closed;
+        const double half = octavesAt (5.0) - closed;
+        INFO ((normal ? "normal " : "inverted ") << whole << " " << half);
+        CHECK ((normal ? whole : -whole) > 3.0);
+        CHECK (std::abs (half / whole - 0.64) < 0.02);
+    }
 }
 
 TEST_CASE ("A4 plays 440 Hz in the 8' range", "[engine]")
@@ -274,15 +334,13 @@ TEST_CASE ("item 10: attack at 10 takes about three seconds", "[engine][calibrat
     const double full = peak (signal, 3.9, 4.3, 48000.0);
     CHECK (full > 0.04);
 
-    // The recorded instrument goes from 10 % to 90 % in 2.5 s, which puts
-    // the top at 3.4 s. Bowed like a charging capacitor: well past half way
-    // at half time.
-    const double half = peak (signal, 1.63, 1.73, 48000.0) / full;
-    CHECK (half > 0.62);
-    CHECK (half < 0.76);
+    // Open-filter ATTACK 10 take, normalized to the peak. The old
+    // steeper rise also passed the 10 to 90 % timing check.
+    CHECK (std::abs (peak (signal, 0.99, 1.0, 48000.0) / full - 0.41) < 0.015);
+    CHECK (std::abs (peak (signal, 1.61, 1.625, 48000.0) / full - 0.61) < 0.015);
 
     CHECK (peak (signal, 3.05, 3.15, 48000.0) / full < 0.985);
-    CHECK (peak (signal, 3.45, 3.55, 48000.0) / full > 0.995);
+    CHECK (peak (signal, 3.25, 3.27, 48000.0) / full > 0.995);
 
     const auto reaches = [&signal, full] (double part)
     {
@@ -293,7 +351,7 @@ TEST_CASE ("item 10: attack at 10 takes about three seconds", "[engine][calibrat
         return 4.0;
     };
 
-    CHECK (std::abs (reaches (0.9) - reaches (0.1) - 2.49) < 0.06);
+    CHECK (std::abs (reaches (0.9) - reaches (0.1) - 2.546) < 0.04);
 }
 
 TEST_CASE ("it is silent before the first note and after the last has died away", "[engine]")
@@ -556,6 +614,84 @@ TEST_CASE ("PWM by the LFO does not wait for the delay or for LFO TRIG", "[engin
     engine.noteOn (69, 1.0);
     render (engine, 0.6, 48000.0);
     CHECK (levelSwing (engine) > 0.98);
+}
+
+TEST_CASE ("GATE opens and closes the VCA through C9; ENV does not pass it", "[engine]")
+{
+    // A square of 4.2 kHz through an open filter: its height is the VCA's
+    // gain, read as the largest sample of each half cycle.
+    constexpr double sampleRate = 96000.0;
+    constexpr int key = 96;
+    constexpr int halfCycle = 12;
+
+    Patch patch;
+    patch.range = Range::fourFoot;
+    patch.saw = false;
+    patch.pulse = true;
+    patch.pwm = 0.0;
+    patch.vcfFreq = 10.0;
+    patch.vcfRes = 0.0;
+    patch.vcfEnv = 0.0;
+    patch.vcfKybd = 0.0;
+    patch.attack = 0.0;
+    patch.decay = 0.0;
+    patch.sustain = 10.0;
+    patch.release = 0.0;
+
+    struct Edges { double rise = 0.0; double fall = 0.0; };
+
+    const auto edges = [&] (VcaMode mode)
+    {
+        patch.vcaMode = mode;
+
+        Engine engine;
+        engine.prepare (sampleRate);
+        engine.setPatch (patch);
+        render (engine, 0.05, sampleRate);
+        engine.noteOn (key, 1.0);
+        auto out = render (engine, 0.05, sampleRate);
+        engine.noteOff (key);
+        const auto tail = render (engine, 0.05, sampleRate);
+        const size_t released = out.size();
+        out.insert (out.end(), tail.begin(), tail.end());
+
+        std::vector<double> height (out.size(), 0.0);
+
+        for (size_t i = 0; i < out.size(); ++i)
+            for (size_t j = i >= halfCycle ? i - halfCycle : 0; j <= i; ++j)
+                height[i] = std::max (height[i], std::abs (out[j]));
+
+        const double held = height[released - 1];
+        REQUIRE (held > 0.01);
+
+        const auto firstAbove = [&] (double part)
+        {
+            return static_cast<double> (std::find_if (height.begin(), height.end(), [&] (double h) { return h > part * held; }) - height.begin());
+        };
+
+        const auto firstBelow = [&] (double part)
+        {
+            return static_cast<double> (std::find_if (height.begin() + static_cast<std::ptrdiff_t> (released), height.end(), [&] (double h) { return h < part * held; }) - height.begin());
+        };
+
+        return Edges { (firstAbove (0.632) - firstAbove (0.1)) / sampleRate, (firstBelow (0.368) - firstBelow (0.9)) / sampleRate };
+    };
+
+    // CPU board: 0.22 uF charged through 5.6k and 12k side by side (0.84 ms),
+    // emptied through the 12k alone (2.64 ms). From a tenth to 63 % and from
+    // nine tenths to 37 % is 0.895 of a time constant.
+    const Edges gate = edges (VcaMode::gate);
+    CHECK (gate.rise > 0.895 * 0.84e-3 * 0.75);
+    CHECK (gate.rise < 0.895 * 0.84e-3 * 1.25);
+    CHECK (gate.fall > 0.895 * 2.64e-3 * 0.8);
+    CHECK (gate.fall < 0.895 * 2.64e-3 * 1.2);
+
+    // At ENV the envelope reaches the VCA as it is: ATTACK 0 is at half its
+    // height in 0.4 ms on a recorded instrument, and RELEASE 0 is gone in
+    // 2 ms.
+    const Edges envelope = edges (VcaMode::envelope);
+    CHECK (envelope.rise < 0.65e-3);
+    CHECK (envelope.fall < 0.65e-3);
 }
 
 TEST_CASE ("all sound off is silence at once, also for notes that were dying away", "[engine]")

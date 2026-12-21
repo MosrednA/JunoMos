@@ -182,8 +182,10 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
     const double velocityGain = 1.0 - c.velocityToLevel * (1.0 - velocity);
     const double envelopeOctaves = c.envelopeOctaves * (1.0 - c.velocityToEnvelope * (1.0 - velocity));
 
-    const double keyOctaves = (pitchNote - vcf_panel::keyFollowPivot) / 12.0;
-    const double octaves = c.cutoffOctaves + envelopeOctaves * toneEnvelope.level + c.keyFollow * keyOctaves
+    // The key voltage is the sounding pitch: RANGE is in it (vcf_panel::keyFollowPivot).
+    const double keyOctaves = (pitchNote + c.transpose - vcf_panel::keyFollowPivot) / 12.0;
+    const double octaves = c.cutoffOctaves + envelopeOctaves * vcf_panel::bentEnvelope (toneEnvelope.level)
+                           + c.keyFollow * keyOctaves
                            + c.modulationOctaves + trim.cutoffOctaves + driftOctaves;
     const double hz = std::clamp (vcf_panel::referenceHz * std::exp2 (octaves), 4.0, 0.42 * c.sampleRate);
     const double gTarget = Vcf::integratorGain (hz, c.sampleRate);
@@ -259,10 +261,17 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
         outputCoupling += c.outputCouplingCoefficient * (filtered - outputCoupling);
         filtered -= outputCoupling;
 
-        // The VCA's control voltage passes 12k and 0.22 uF (R45, C9), which
-        // takes the click off the fastest attack and off GATE mode.
-        const double vcaTarget = c.gateVca ? (gate ? 1.0 : 0.0) : envelope.level;
-        vcaControl += c.vcaCoefficient * (vcaTarget - vcaControl);
+        // The VCA's control is a current into TR6's emitter (CPU board, PDF
+        // p. 3). With the switch at ENV the envelope sends it there through
+        // R44 and R43, with nothing to slow it: the fastest attack is at
+        // half its height in 0.4 ms on a recorded instrument, as here. At
+        // GATE, TR8 takes the envelope away and the key charges C9, which
+        // sends its own current through R45: 0.84 ms to open, 2.64 ms to
+        // close (the figures are in Engine::prepare).
+        if (c.gateVca)
+            vcaControl += gate ? c.gateOpenCoefficient * (1.0 - vcaControl) : -c.gateCloseCoefficient * vcaControl;
+        else
+            vcaControl = envelope.level;
 
         if (vcaControl < tiny)
             vcaControl = 0.0;

@@ -12,16 +12,20 @@
 // preset, counted from 1; a --set after it changes that preset. --velocity
 // <0 to 1> strikes every key that hard (1 if not given); --wheel <0 to 1>
 // turns the modulation wheel; --bend <-1 to 1> holds the bender lever left
-// or right.
+// or right. --score <file> replaces the chord with lines of
+// <on seconds> <off seconds> <MIDI key>, including any lead-in silence.
 
 #include "junomos/engine.h"
 #include "junomos/presets.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -32,6 +36,13 @@ namespace
         std::string name;
         double from = 0.0;
         double to = 0.0;
+    };
+
+    struct KeyEvent
+    {
+        double time;
+        int key;
+        bool down;
     };
 
     struct Job
@@ -48,6 +59,7 @@ namespace
         double wheel = 0.0;
         double bend = 0.0;
         std::vector<int> notes { 60 };
+        std::vector<KeyEvent> events;
         junomos::Patch patch;
         junomos::Performance performance;
         std::vector<Sweep> sweeps;
@@ -164,8 +176,38 @@ namespace
         }
     }
 
+    bool readScore (const std::string& path, Job& job)
+    {
+        std::ifstream file (path);
+        std::string line;
+        while (std::getline (file, line))
+        {
+            std::istringstream row (line);
+            double on, off;
+            int key;
+            std::string extra;
+            if (! (row >> on >> off >> key) || row >> extra
+                || ! std::isfinite (on) || ! std::isfinite (off)
+                || on < 0 || off <= on || key < 0 || key > 127)
+                return false;
+            job.events.push_back ({ on, key, true });
+            job.events.push_back ({ off, key, false });
+        }
+        if (! file.eof() || job.events.empty())
+            return false;
+
+        // Release before retrigger at equal times. Preserve chord order.
+        std::stable_sort (job.events.begin(), job.events.end(), [] (KeyEvent a, KeyEvent b)
+        {
+            return a.time == b.time ? a.down < b.down : a.time < b.time;
+        });
+        job.notes.clear();
+        return true;
+    }
+
     bool parse (int argc, char** argv, Job& job)
     {
+        std::string score;
         for (int i = 1; i < argc; ++i)
         {
             const std::string option = argv[i];
@@ -179,6 +221,7 @@ namespace
             const std::string value = argv[++i];
 
             if (option == "--out") job.out = value;
+            else if (option == "--score") score = value;
             else if (option == "--rate") job.sampleRate = std::atof (value.c_str());
             else if (option == "--seconds") job.seconds = std::atof (value.c_str());
             else if (option == "--hold") job.hold = std::atof (value.c_str());
@@ -240,6 +283,11 @@ namespace
             }
         }
 
+        if (! score.empty() && ! readScore (score, job))
+        {
+            std::fprintf (stderr, "%s: expected on_seconds off_seconds midi_key per line\n", score.c_str());
+            return false;
+        }
         return true;
     }
 
@@ -292,12 +340,22 @@ int main (int argc, char** argv)
     std::vector<float> left (block), right (block), stereo;
     stereo.reserve (static_cast<size_t> (total) * 2);
     float peak = 0.0f;
+    auto event = job.events.begin();
 
     for (int start = 0; start < total; start += block)
     {
         const int count = std::min (block, total - start);
         const double now = start / job.sampleRate;
         const double next = (start + count) / job.sampleRate;
+
+        while (event != job.events.end() && event->time < next)
+        {
+            if (event->down)
+                engine.noteOn (event->key, job.velocity);
+            else
+                engine.noteOff (event->key);
+            ++event;
+        }
 
         for (std::size_t n = 0; n < job.notes.size(); ++n)
         {

@@ -19,13 +19,12 @@ namespace junomos
     unit; the ends are the slider's stops. */
 namespace panel_laws
 {
-    /** How long the attack takes to reach the top. Measured as the rise from
-        10 % to 90 % of the level: 24 ms, 156 ms, 487 ms and 2.49 s at 2.5,
-        5, 7.5 and 10. The envelope here covers that stretch in 0.74 of its
-        attack (see Envelope::attackTarget), which gives these. At 0 the take
+    /** Time to the top. A fit to the recorded rise gives 214 ms, 650 ms
+        and 3.25 s at 5, 7.5 and 10. At 2.5 only the 10 to 90 % rise is
+        reliable (24 ms, about 78 % of the time to the top). At 0 the take
         rises faster than it can be measured (under 2 ms); the 1 ms is the
         specification's (Service Notes p. 1), whose other end says 3 s. */
-    inline constexpr SliderLaw attack { { 0.001, 0.0325, 0.211, 0.659, 3.37 } };
+    inline constexpr SliderLaw attack { { 0.001, 0.031, 0.214, 0.650, 3.25 } };
 
     inline double attackSeconds (double slider) noexcept { return attack.geometric (slider); }
 
@@ -55,6 +54,56 @@ namespace panel_laws
         be found from the same takes. */
     inline constexpr SliderLaw resonance { { 0.0, 0.9, 4.05, 7.5, 10.0 } };
 
+    /** Where a slider stands in the instrument's memory, as a part of its
+        full scale. A slider reaches both ends of the memory before its
+        stops. On the cassette of the factory patches (decoded 2026-12-21,
+        docs/factory-deepdive.md) FREQ, RES, ENV, KYBD, SUSTAIN and the LFO's
+        depths hold 28 to 30 of the 255 counts for each unit of the chart in
+        the Owner's Manual, FREQ 28.6, with 5 in the middle: empty at 0.54,
+        full at 9.46. The envelope's times and the LFO's RATE and DELAY run
+        another course and are not meant here. */
+    inline constexpr double memoryEmptyAt = 0.54;
+    inline constexpr double memoryFullAt = 9.46;
+
+    inline constexpr double memory (double slider) noexcept
+    {
+        const double held = (slider - memoryEmptyAt) / (memoryFullAt - memoryEmptyAt);
+        return held < 0.0 ? 0.0 : (held > 1.0 ? 1.0 : held);
+    }
+
+    /** FREQ does nothing more beyond the ends of the memory. In between it
+        is straight (vcf_panel in voice.h). */
+    inline constexpr double filterFrequency (double slider) noexcept
+    {
+        return slider < memoryEmptyAt ? memoryEmptyAt : (slider > memoryFullAt ? memoryFullAt : slider);
+    }
+
+    /** KYBD: the part of the key voltage that reaches the filter, straight
+        in the memory. On the dry takes (see the top of this file) the
+        cutoff under A4 rises 0.20, 0.33, 0.55 and 0.72 octave at 2.5, 5,
+        7.5 and 10; this gives 0.16, 0.38, 0.59 and 0.75. */
+    inline constexpr double keyFollow (double slider) noexcept { return memory (slider); }
+
+    /** The place in the memory where the depths of ENV and LFO begin. Both
+        are the control current of an amplifier behind a transistor with its
+        base at ground (panel board A, PDF p. 23: TR36 for ENV, TR34 for the
+        LFO on the cutoff), which passes nothing until the slider's voltage
+        has opened it. Where that is was measured, see lfoDepth. */
+    inline constexpr double depthStart = 20.0 / 255.0;
+
+    /** ENV in the VCF section: the part of its full depth the envelope has.
+        Nothing up to depthStart (1.24 on the panel) and straight from there
+        to the top. Read from recordings of the factory patches on two
+        instruments (2026-12-21, docs/factory-deepdive.md), with the
+        envelope bent as in vcf_panel::bentEnvelope: over the 36 patches
+        with ENV up that are more than a click, a line that starts at 19 to
+        23 counts fits best, and one with a knee in it no better. */
+    inline constexpr double filterEnvelope (double slider) noexcept
+    {
+        const double held = memory (slider);
+        return held <= depthStart ? 0.0 : (held - depthStart) / (1.0 - depthStart);
+    }
+
     /** DCO on the bender panel: how far the lever at full moves the pitch.
         Item 3 of the notes trims 700 cents at 10. With the slider at 5 the
         takes read 124 cents down and 152 up where 10 gave 749 and 758: 0.18
@@ -69,29 +118,36 @@ namespace panel_laws
     }
 
     /** LFO in the DCO and in the VCF section: how much of its full depth
-        the LFO has along the slider. Both sliders start slowly and are
-        straight from the middle on.
+        the LFO has along the slider. Nothing at first, then straight to the
+        middle, and straight from there to the full depth.
 
-        On the pitch the takes read 97 cents each way at 5 and 228 at 10:
-        0.43 half way. On the cutoff, read by hand from how far it moves:
-        0.7, 2.6 and 4.5 octaves from end to end at 2.5, 5 and 7.5 where
-        straight sliders gave 1.7, 3.3 and 4.9, which is 0.10, 0.39 and
-        0.69 of the full depth. Under the middle a second instrument, in
-        recordings of the factory patches (synthmania.com, read
-        2026-12-21), swings 12 cents each way with DCO LFO at 2 and about
-        6 at 1.5, where a straight slider would give 46 and 34 of the 228.
+        The middle and the top are the dry takes (see the top of this file):
+        on the pitch 97 cents each way at 5 and 228 at 10, 0.43 half way; on
+        the cutoff, read by hand from how far it moves, 2.6 octaves from end
+        to end at 5 where a straight slider gave 3.3, which is 0.39.
 
-        A square up to the middle and a straight line from there passes
-        all of these within what a slider set by hand allows: 0.04, 0.07,
-        0.10, 0.41, 0.71 at 1.5, 2, 2.5, 5 and 7.5. The full depths are in
+        The bottom is another instrument, in recordings of the factory
+        patches whose places are known from the cassette (2026-12-21,
+        docs/factory-deepdive.md): late in long notes the pitch swings 1.8
+        cents each way with DCO LFO at 23 counts of the memory, 4.4 to 4.9
+        at 25, 10 at 31 and 17.7 to 20 at 39, and the singing filter of
+        patch 74 moves 22 cents each way with VCF LFO at 22 counts. As parts
+        of the full depth: 0.008, 0.02, 0.044, 0.08 and 0.006. A straight
+        line from nothing at 20 counts (1.24 on the panel) to the 0.41 of
+        the middle gives 0.011, 0.019, 0.042, 0.072 and 0.008. The square
+        that stood here before had 0.030 and 0.033 at 23 and 25 counts: two
+        to four times too deep for a gentle vibrato. The full depths are in
         engine.cpp. */
     inline constexpr double lfoDepthHalfWay = 0.41;
 
     inline constexpr double lfoDepth (double slider) noexcept
     {
-        const double halves = (slider < 0.0 ? 0.0 : (slider > 10.0 ? 10.0 : slider)) / 5.0;
-        return halves <= 1.0 ? lfoDepthHalfWay * halves * halves
-                             : lfoDepthHalfWay + (1.0 - lfoDepthHalfWay) * (halves - 1.0);
+        const double held = memory (slider);
+
+        if (held >= 0.5)
+            return lfoDepthHalfWay + (1.0 - lfoDepthHalfWay) * (held - 0.5) / 0.5;
+
+        return held <= depthStart ? 0.0 : lfoDepthHalfWay * (held - depthStart) / (0.5 - depthStart);
     }
 }
 

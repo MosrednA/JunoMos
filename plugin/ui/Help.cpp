@@ -13,7 +13,7 @@ namespace help
     {
         constexpr HelpLine dcoLines[] {
             { "RANGE", "The octave: 16' is an octave down, 4' an octave up." },
-            { "LFO", "Vibrato: how far the LFO moves the pitch. Gentle in the lower half: a sixth of a semitone each way at 2, "
+            { "LFO", "Vibrato: how far the LFO moves the pitch. Nothing under 1.2, a fifth of a semitone each way at 2, "
                      "a semitone at 5, a little over two at 10." },
             { "PWM", "The width of the pulse wave: a square at 0, a thin pulse at 10. "
                      "The switch beside it says what moves the width: the LFO, nothing but the slider (MAN), or the envelope." },
@@ -30,10 +30,11 @@ namespace help
         constexpr HelpLine vcfLines[] {
             { "FREQ", "The cutoff: how bright the sound is. Each step is about an octave and a half." },
             { "RES", "Emphasis at the cutoff. From about 9 the filter sings a note of its own." },
-            { "ENV", "How far the envelope opens the filter on each note. The switch beside it turns the envelope upside down." },
-            { "LFO", "How far the LFO sweeps the cutoff. Little in the lower half: a third of an octave each way at 2.5, "
+            { "ENV", "How far the envelope opens the filter on each note. Nothing under 1.2, as on the instrument. "
+                     "The switch beside it turns the envelope upside down." },
+            { "LFO", "How far the LFO sweeps the cutoff. Nothing under 1.2, half an octave each way at 2.5, "
                      "over three octaves at 10." },
-            { "KYBD", "How much the cutoff follows the keys. At 10 high notes are as bright as low ones." },
+            { "KYBD", "How much the cutoff follows the pitch: the keys and RANGE. At 10 high notes are as bright as low ones." },
         };
 
         constexpr HelpLine vcaLines[] {

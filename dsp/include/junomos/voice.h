@@ -5,6 +5,7 @@
 #include "junomos/patch.h"
 #include "junomos/vcf.h"
 
+#include <cmath>
 #include <cstdint>
 
 namespace junomos
@@ -61,26 +62,67 @@ namespace levels
     (table 6, items 8-2, 8-4, 8-7 and 8-9). */
 namespace vcf_panel
 {
-    /** FREQ at 3 is tuned to 248 Hz (patch 84). */
+    /** Test program 84 is tuned to 248 Hz (item 8-2). */
     inline constexpr double referenceHz = 248.0;
-    inline constexpr double referenceSlider = 3.0;
 
-    /** FREQ at 3.5 centres an LFO sweep of 40-50 Hz to 4-5 kHz (patch 87),
-        about 450 Hz: between 1.4 and 2.0 octaves per unit. On the recorded
-        instrument (see panel_laws.h) the cutoff reads 63 Hz, 1.30 kHz and
-        18.1 kHz at 2.5, 5 and 7.5: 1.63 octaves per unit, give or take 0.1
-        for sliders set by hand. That instrument sits about an octave under
-        the 248 Hz of the adjustment as a whole, which is its trim and is
-        not followed. With 1.6, FREQ 3.5 is 432 Hz and patch 87 sweeps from
-        43 Hz to 4.3 kHz. */
+    /** A test program's FREQ at 3.5 centres an LFO sweep of 40-50 Hz to
+        4-5 kHz (patch 87), about 450 Hz: between 1.4 and 2.0 octaves per
+        unit. On the recorded instrument (see panel_laws.h) the cutoff reads
+        63 Hz, 1.30 kHz and 18.1 kHz at 2.5, 5 and 7.5: 1.63 octaves per
+        unit, give or take 0.1 for sliders set by hand. With 1.6 the sweep
+        of patch 87 runs from 43 Hz to 4.3 kHz. */
     inline constexpr double octavesPerUnit = 1.6;
 
-    /** ENV at 10 with full sustain takes FREQ 0 to 30 kHz (patch 93). FREQ
-        at 0 is 8.9 Hz, 11.72 octaves below that. */
-    inline constexpr double envelopeOctavesPerUnit = 1.172;
+    /** Where the 248 Hz of test program 84 lies on the panel. Table 6
+        prints that program's FREQ as 3, but a test program is held in ROM
+        and the panel's sliders have no relation to it (p. 22), so the notes
+        do not say where the panel's own 3 is. Read from instruments: in
+        recordings of the factory patches on two JUNO-60s (2026-12-21,
+        docs/factory-deepdive.md) seven patches whose filter stands still
+        have it 0.52 octave under a panel 3 at 248 Hz, between 0.31 and
+        0.76; on all 47 patches the distance is lowest and flat from 0.55
+        to 0.70. The instrument of the dry recordings is an octave under.
+        With 0.55 the panel's 3 is 169 Hz. */
+    inline constexpr double octavesUnderTestProgram = 0.55;
+    inline constexpr double testProgramSlider = 3.0;
+    inline constexpr double referenceSlider = testProgramSlider + octavesUnderTestProgram / octavesPerUnit;
+
+    /** ENV at 10 with full sustain takes a test program's FREQ 0 to 30 kHz
+        (patch 93). That FREQ is 8.9 Hz, 11.72 octaves below it. What the
+        slider does under 10 is panel_laws::filterEnvelope. */
+    inline constexpr double envelopeOctaves = 11.72;
+
+    /** The envelope reaches the cutoff through an amplifier that flattens
+        its top: IC23 on panel board A (PDF p. 23), a BA662 fed through 75k
+        over 470 ohm with nothing to straighten it, so what comes out is the
+        tanh of what goes in over twice the thermal voltage. With the
+        envelope at 10 V that is 1.2 at its top. The 10 V is an estimate (the
+        notes print no figure); recordings of 46 factory patches are matched
+        best between 0.8 and 1.2 (docs/factory-deepdive.md). The LFO and the
+        key voltage pass such an amplifier too, but are divided further and
+        hardly bend. */
+    inline constexpr double envelopeVolts = 10.0;
+    inline constexpr double envelopeDivider = 470.0 / (75.0e3 + 470.0);
+    inline constexpr double thermalVolts = 0.026;
+    inline constexpr double envelopeDrive = envelopeVolts * envelopeDivider / (2.0 * thermalVolts);
+
+    /** The part of the depth an envelope at `level` (0 to 1) gives: 0.64
+        half way, all of it at the top. */
+    inline const double envelopeTop = std::tanh (envelopeDrive);
+
+    inline double bentEnvelope (double level) noexcept
+    {
+        return std::tanh (envelopeDrive * level) / envelopeTop;
+    }
 
     /** KYBD at 10 moves the cutoff one octave per octave around C4: 248 Hz
-        on C4, 992 Hz on C6 (patch 84 with KYBD at 10). */
+        on C4, 992 Hz on C6 (patch 84 with KYBD at 10). What it follows is
+        the voltage that also sets the sawtooth's charging current, so that
+        the wave is as tall at every pitch (notes p. 14, figures 1 and 2:
+        one CV for the waveform and the VCF). That voltage has RANGE in it:
+        at 16' the same key is an octave lower for the filter, at 4' an
+        octave higher. The recordings agree: without it a 4' and a 16'
+        patch stand 1.6 octaves apart, with it 0.1 (docs/factory-deepdive.md). */
     inline constexpr int keyFollowPivot = 60;
 }
 
@@ -97,9 +139,10 @@ struct Envelope
         release
     };
 
-    /** The attack charges towards a level above the top, so it arrives in a
-        finite time with the bowed shape of the notes' fig. 38. */
-    static constexpr double attackTarget = 1.25;
+    /** The charge stops at 1 (Service Notes fig. 38). Fitting the rise on
+        twelve open-filter takes gives a target of 1.73 to 1.77 times that
+        level, including the VCA. See docs/against-the-instrument.md. */
+    static constexpr double attackTarget = 1.75;
     static constexpr double silent = 1.0e-5;
 
     /** Far below anything audible, far above the numbers a processor slows
@@ -208,8 +251,11 @@ struct VoiceControl
     double filterReleaseCoefficient = 1.0;
     double filterSustain = 1.0;
 
+    /** GATE: how fast the VCA opens with the key and closes after it
+        (Voice::render says where the two come from). */
     bool gateVca = false;
-    double vcaCoefficient = 1.0;
+    double gateOpenCoefficient = 1.0;
+    double gateCloseCoefficient = 1.0;
     double inputCouplingCoefficient = 0.0;
     double outputCouplingCoefficient = 0.0;
 
