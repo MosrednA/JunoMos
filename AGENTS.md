@@ -135,12 +135,15 @@ mono, unison, legato, portamento, drift; TOUCH: velocity and aftertouch; VCF: dr
 an envelope of the filter's own; CHORUS: depth and hiss). The chorus is fitted to recordings
 of an instrument (rates, delays per line, level and tone of the delayed copy, hiss) and its
 delay lines clip when driven hard. The sliders' courses follow recordings of the same
-instrument since 2026-12-21 (envelope times, LFO rate and delay, VCA LEVEL, FREQ, RES, PWM, DCO
-BEND, the HPF's corners, the noise's colour, the top and the low end); the factory presets
+instrument since 2026-12-21 (envelope times, LFO rate and delay, the LFO's depth on pitch and
+cutoff, VCA LEVEL, FREQ, RES, PWM, DCO BEND, the HPF's corners, the noise's colour, the top and
+the low end); the factory presets
 were rewritten for it, and what friends saved before is not converted (see the gotcha below).
 The first 64 factory presets were given the extras where they fit and sixteen were added that
 are built on them (2026-12-21, `docs/extras.md`); the tags Mono, Unison and Velocity find
-them. The user has heard neither the new laws nor these presets yet.
+them. The 56 patches of the instrument's memory were added the same day; recordings of them
+(synthmania.com) are what the LFO's depth sliders were checked against. The user has heard
+neither the new laws nor any of these presets yet.
 
 Next, in order: trim by ear with the user (the new slider laws, where the chorus's lines clip,
 levels, the presets, the arpeggio's rate scale, the extras); what was measured and left alone
@@ -181,6 +184,8 @@ user has played it and picked. No delay or reverb: the user has other plugins fo
 - A MONO or UNISON factory preset has VCA LEVEL around 9.5, not 7.4: one voice never adds up
   to a chord. Switched to POLY by a player it is 4 dB hotter than the rest. A preset tagged
   Mono, Unison or Velocity must be that (`preset_tests.cpp`).
+- The LFO's depth sliders (DCO and VCF) do little in their lower half, as on the instrument:
+  vibrato sits at 1.5 to 2, and 5 is already a semitone each way.
 - LFO RATE at 0 is a cycle in half a minute, as on the instrument. A test or render that wants
   a slow LFO it can see needs about 1.7 (0.3 Hz).
 - PWM by the LFO is fed from before the LFO's delay, so it moves during the delay and with

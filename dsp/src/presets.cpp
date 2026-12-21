@@ -73,7 +73,7 @@ namespace
                   .attack = 8.4, .decay = 7.5, .sustain = 3.5, .release = 5.1, .chorusI = true } },
 
         { "Glass Voices", { pad, bright },
-          Patch { .lfoRate = 6.0, .lfoDelay = 6.2, .dcoLfo = 0.3, .pwm = 7.7, .pulse = true, .saw = false, .hpf = 2,
+          Patch { .lfoRate = 6.0, .lfoDelay = 6.2, .dcoLfo = 1.6, .pwm = 7.7, .pulse = true, .saw = false, .hpf = 2,
                   .vcfFreq = 5.5, .vcfRes = 5.3, .vcfEnv = 1.0, .vcfKybd = 7.0,
                   .vcaLevel = 7.4,
                   .attack = 4.3, .decay = 3.7, .sustain = 8.0, .release = 4.1, .chorusII = true } },
@@ -85,7 +85,7 @@ namespace
                   .velocityVcf = 4.0, .aftertouchVcf = 3.0 } },
 
         { "Vibrato Lead", { lead, bright, mono },
-          Patch { .lfoRate = 6.1, .lfoDelay = 6.2, .dcoLfo = 0.6, .pwm = 3.2, .pulse = true,
+          Patch { .lfoRate = 6.1, .lfoDelay = 6.2, .dcoLfo = 2.2, .pwm = 3.2, .pulse = true,
                   .vcfFreq = 5.9, .vcfRes = 4.2, .vcfEnv = 1.9, .vcfKybd = 8.0,
                   .vcaLevel = 9.5,
                   .attack = 0.6, .decay = 2.7, .sustain = 8.0, .release = 1.8,
@@ -127,7 +127,7 @@ namespace
 
         { "Sea Wind", { effect, moving },
           Patch { .lfoRate = 2.1, .saw = false, .noise = 10.0,
-                  .vcfFreq = 4.8, .vcfRes = 8.0, .vcfEnv = 0.0, .vcfLfo = 3.5, .vcfKybd = 0.0,
+                  .vcfFreq = 4.8, .vcfRes = 8.0, .vcfEnv = 0.0, .vcfLfo = 4.6, .vcfKybd = 0.0,
                   .vcaLevel = 4.4,
                   .attack = 7.3, .decay = 2.7, .sustain = 10.0, .release = 5.9, .chorusI = true } },
 
@@ -161,7 +161,7 @@ namespace
 
         { "Frozen Lake", { pad, bright, effect },
           Patch { .lfoRate = 2.7, .pwm = 8.2, .pulse = true, .saw = false, .hpf = 2,
-                  .vcfFreq = 6.5, .vcfRes = 6.4, .vcfEnv = 0.0, .vcfLfo = 1.5, .vcfKybd = 8.0,
+                  .vcfFreq = 6.5, .vcfRes = 6.4, .vcfEnv = 0.0, .vcfLfo = 3.0, .vcfKybd = 8.0,
                   .vcaLevel = 7.4,
                   .attack = 8.0, .decay = 2.7, .sustain = 10.0, .release = 6.7, .chorusII = true } },
 
@@ -187,21 +187,21 @@ namespace
 
         { "Breathing Pad", { pad, moving },
           Patch { .lfoRate = 3.9, .sub = 2.6,
-                  .vcfFreq = 3.9, .vcfRes = 4.6, .vcfEnv = 1.0, .vcfLfo = 2.5, .vcfKybd = 4.0,
+                  .vcfFreq = 3.9, .vcfRes = 4.6, .vcfEnv = 1.0, .vcfLfo = 3.9, .vcfKybd = 4.0,
                   .vcaLevel = 7.4,
                   .attack = 5.6, .decay = 3.7, .sustain = 10.0, .release = 4.6, .chorusII = true,
                   .drift = 3.0 } },
 
         // Strings.
         { "Bright Strings", { strings, bright },
-          Patch { .lfoRate = 6.1, .lfoDelay = 4.7, .dcoLfo = 0.25, .hpf = 2,
+          Patch { .lfoRate = 6.1, .lfoDelay = 4.7, .dcoLfo = 1.4, .hpf = 2,
                   .vcfFreq = 6.3, .vcfRes = 1.4, .vcfEnv = 1.0, .vcfKybd = 6.0,
                   .vcaLevel = 6.9,
                   .attack = 4.3, .decay = 3.7, .sustain = 9.0, .release = 3.9, .chorusII = true,
                   .drift = 2.0 } },
 
         { "Chamber Strings", { strings, warm },
-          Patch { .lfoRate = 6.0, .lfoDelay = 3.7, .dcoLfo = 0.2, .hpf = 1,
+          Patch { .lfoRate = 6.0, .lfoDelay = 3.7, .dcoLfo = 1.3, .hpf = 1,
                   .vcfFreq = 5.3, .vcfRes = 2.2, .vcfEnv = 1.4, .vcfKybd = 6.0,
                   .vcaLevel = 6.9,
                   .attack = 4.5, .decay = 3.7, .sustain = 9.0, .release = 4.1, .chorusI = true,
@@ -241,7 +241,7 @@ namespace
                   .velocityVca = 3.0, .velocityVcf = 5.0 } },
 
         { "Horn Section", { brass, warm, velocity },
-          Patch { .lfoRate = 6.0, .lfoDelay = 4.7, .dcoLfo = 0.2, .pwm = 3.2, .pulse = true,
+          Patch { .lfoRate = 6.0, .lfoDelay = 4.7, .dcoLfo = 1.3, .pwm = 3.2, .pulse = true,
                   .vcfFreq = 3.5, .vcfRes = 2.6, .vcfEnv = 4.7, .vcfKybd = 6.0,
                   .vcaLevel = 7.1,
                   .attack = 3.2, .decay = 3.7, .sustain = 7.0, .release = 2.2, .chorusI = true,
@@ -381,35 +381,35 @@ namespace
 
         { "Wobble Bass", { bass, moving, effect, mono },
           Patch { .lfoRate = 5.1, .range = Range::sixteenFoot, .sub = 3.5,
-                  .vcfFreq = 2.5, .vcfRes = 6.4, .vcfEnv = 1.0, .vcfLfo = 5.0, .vcfKybd = 4.0,
+                  .vcfFreq = 2.5, .vcfRes = 6.4, .vcfEnv = 1.0, .vcfLfo = 5.8, .vcfKybd = 4.0,
                   .vcaLevel = 9.5,
                   .attack = 0.0, .decay = 2.7, .sustain = 10.0, .release = 1.0,
                   .assign = VoiceAssign::mono, .portamento = 5.0 } },
 
         // Leads.
         { "Square Lead", { lead, warm, mono },
-          Patch { .lfoRate = 6.0, .lfoDelay = 4.2, .dcoLfo = 0.5, .pulse = true, .saw = false,
+          Patch { .lfoRate = 6.0, .lfoDelay = 4.2, .dcoLfo = 2.0, .pulse = true, .saw = false,
                   .vcfFreq = 4.4, .vcfRes = 3.4, .vcfEnv = 2.4, .vcfKybd = 7.0,
                   .vcaLevel = 9.5,
                   .attack = 0.3, .decay = 3.2, .sustain = 8.0, .release = 1.8, .chorusI = true,
                   .assign = VoiceAssign::mono, .portamento = 5.0 } },
 
         { "Resonant Lead", { lead, bright, mono },
-          Patch { .lfoRate = 6.1, .lfoDelay = 4.7, .dcoLfo = 0.5,
+          Patch { .lfoRate = 6.1, .lfoDelay = 4.7, .dcoLfo = 2.0,
                   .vcfFreq = 4.8, .vcfRes = 6.8, .vcfEnv = 3.3, .vcfKybd = 8.0,
                   .vcaLevel = 9.5,
                   .attack = 0.3, .decay = 3.2, .sustain = 6.0, .release = 1.8, .chorusI = true,
                   .assign = VoiceAssign::mono, .portamento = 3.5, .aftertouchVcf = 4.0 } },
 
         { "Soft Flute", { lead, warm, mono, velocity },
-          Patch { .lfoRate = 5.9, .lfoDelay = 4.7, .dcoLfo = 0.35, .pulse = true, .saw = false, .noise = 1.5,
+          Patch { .lfoRate = 5.9, .lfoDelay = 4.7, .dcoLfo = 1.7, .pulse = true, .saw = false, .noise = 1.5,
                   .vcfFreq = 3.5, .vcfRes = 2.6, .vcfEnv = 1.4, .vcfKybd = 8.0,
                   .vcaLevel = 9.5,
                   .attack = 2.0, .decay = 2.7, .sustain = 9.0, .release = 2.1,
                   .assign = VoiceAssign::mono, .velocityVca = 3.0 } },
 
         { "Reed Lead", { lead, bright, mono, velocity },
-          Patch { .lfoRate = 6.0, .lfoDelay = 4.2, .dcoLfo = 0.4, .pwm = 8.6, .pulse = true, .saw = false, .hpf = 1,
+          Patch { .lfoRate = 6.0, .lfoDelay = 4.2, .dcoLfo = 1.8, .pwm = 8.6, .pulse = true, .saw = false, .hpf = 1,
                   .vcfFreq = 5.3, .vcfRes = 3.8, .vcfEnv = 1.9, .vcfKybd = 8.0,
                   .vcaLevel = 9.5,
                   .attack = 0.9, .decay = 2.7, .sustain = 8.0, .release = 1.8,
@@ -455,7 +455,7 @@ namespace
 
         { "Robot Voice", { effect, moving },
           Patch { .lfoRate = 8.6, .pwm = 5.6, .pwmMode = PwmMode::lfo, .pulse = true,
-                  .vcfFreq = 3.9, .vcfRes = 6.4, .vcfEnv = 0.0, .vcfLfo = 3.0, .vcfKybd = 5.0,
+                  .vcfFreq = 3.9, .vcfRes = 6.4, .vcfEnv = 0.0, .vcfLfo = 4.3, .vcfKybd = 5.0,
                   .vcaLevel = 7.4,
                   .attack = 0.0, .decay = 2.7, .sustain = 10.0, .release = 1.0 } },
 
@@ -474,7 +474,7 @@ namespace
         // Built on the extras: one voice or all six on a key, an envelope of
         // the filter's own, the drive, the drift, and what the hand does.
         { "Unison Lead", { lead, bright, unison },
-          Patch { .lfoRate = 6.0, .lfoDelay = 5.5, .dcoLfo = 0.4, .pwm = 3.0, .pulse = true, .sub = 2.0,
+          Patch { .lfoRate = 6.0, .lfoDelay = 5.5, .dcoLfo = 1.8, .pwm = 3.0, .pulse = true, .sub = 2.0,
                   .vcfFreq = 5.6, .vcfRes = 3.5, .vcfEnv = 2.5, .vcfKybd = 7.0,
                   .vcaLevel = 8.5,
                   .attack = 0.5, .decay = 4.0, .sustain = 7.5, .release = 2.5,
@@ -501,14 +501,14 @@ namespace
                   .velocityVcf = 5.0, .aftertouchVcf = 4.0 } },
 
         { "Glide Lead", { lead, warm, mono },
-          Patch { .lfoRate = 6.0, .lfoDelay = 6.0, .dcoLfo = 0.45, .pwm = 5.0, .pulse = true, .saw = false, .sub = 2.5,
+          Patch { .lfoRate = 6.0, .lfoDelay = 6.0, .dcoLfo = 1.9, .pwm = 5.0, .pulse = true, .saw = false, .sub = 2.5,
                   .vcfFreq = 4.6, .vcfRes = 3.5, .vcfEnv = 2.8, .vcfKybd = 7.0,
                   .vcaLevel = 9.0,
                   .attack = 0.4, .decay = 3.5, .sustain = 8.0, .release = 2.0, .chorusI = true,
                   .assign = VoiceAssign::mono, .portamento = 6.0, .aftertouchVcf = 4.0 } },
 
         { "Theremin", { lead, effect, mono },
-          Patch { .lfoRate = 6.2, .lfoDelay = 4.0, .dcoLfo = 0.6, .pulse = true, .saw = false,
+          Patch { .lfoRate = 6.2, .lfoDelay = 4.0, .dcoLfo = 2.2, .pulse = true, .saw = false,
                   .vcfFreq = 3.9, .vcfRes = 0.0, .vcfEnv = 0.0, .vcfKybd = 10.0,
                   .vcaLevel = 9.5,
                   .attack = 4.5, .decay = 2.7, .sustain = 10.0, .release = 4.0,
@@ -577,7 +577,7 @@ namespace
 
         { "Tide", { pad, warm, moving },
           Patch { .lfoRate = 1.0, .pwm = 6.0, .pwmMode = PwmMode::lfo, .pulse = true, .sub = 2.0,
-                  .vcfFreq = 3.6, .vcfRes = 5.0, .vcfEnv = 0.5, .vcfLfo = 4.0, .vcfKybd = 4.0,
+                  .vcfFreq = 3.6, .vcfRes = 5.0, .vcfEnv = 0.5, .vcfLfo = 4.9, .vcfKybd = 4.0,
                   .vcaLevel = 6.6,
                   .attack = 6.5, .decay = 5.0, .sustain = 10.0, .release = 8.5, .chorusII = true,
                   .drift = 5.0 } },

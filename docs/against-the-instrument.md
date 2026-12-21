@@ -116,7 +116,7 @@ The rest:
 | Noise, density at 2.8 / 5.7 / 11.3 / 16 kHz against 300-1500 Hz | -1.4 / -4.3 / -9.9 / -13.1 dB | -1.8 / -5.0 / -10.7 / -13.6 dB |
 | DCO BEND 5, lever left / right | -124 / +152 cents | -128 / +128 cents |
 | DCO BEND 10 | -749 / +758 cents | -700 / +700 cents |
-| DCO LFO 5 / 10, peak to peak | 194 / 456 cents | 300 / 598 cents |
+| DCO LFO 5 / 10, peak to peak | 194 / 456 cents | 187 / 454 cents |
 | SUSTAIN 5, held level against the peak | 0.44 | 0.50 |
 
 ## What changed (2026-12-21)
@@ -143,11 +143,26 @@ by straight lines, or by even factors for times and rates (`SliderLaw` in `math.
 | Low end at HPF 0 | 3.7 Hz | 13.7 Hz | 13.5 Hz |
 | HPF corners | 235 / 517 / 1102 Hz | 250 / 555 / 1173 Hz | 250 / 550 / 1176 Hz |
 | DCO BEND 5, lever at full | 350 cents | 124 to 152 cents | 128 cents |
+| DCO LFO 2 / 5 / 10, each way | 60 / 150 / 300 cents | 12 (a second instrument) / 97 / 228 cents | 15 / 93 / 228 cents |
+| VCF LFO 2.5 / 5 / 7.5, end to end | 1.7 / 3.3 / 4.9 octaves | 0.7 / 2.6 / 4.5 octaves | 0.75 / 2.7 / 4.7 octaves |
 
 Kept from the notes against what this instrument does: FREQ 3 at 248 Hz (item 8-4), ENV 10
 taking FREQ 0 to 30 kHz (item 8-9, so ENV went from 1.112 to 1.172 octaves a unit), LFO RATE 10
 at 45 ms (item 7-1), 2 s of LFO delay at 10 (item 7-4), 700 cents of bend at 10 (item 3), a
-square at PWM 0 and 95 % at 10 (items 9-1 and 9-2), and self-oscillation from RES 9.2.
+square at PWM 0 and 95 % at 10 (items 9-1 and 9-2), self-oscillation from RES 9.2, and the
+LFO sweeping the cutoff a hundredfold at 10 (item 8-7).
+
+The two LFO sliders, in the DCO and in the VCF section, came later the same day, when the
+instrument's own patches were built (below) and their vibrato was four to seven times too
+deep. Both were straight; both now share one course (`panel_laws::lfoDepth`): a square up to
+the middle, where 0.41 of the full depth is reached, and straight from there. It rests on the
+pitch at 5 and 10 (the takes in `LFO/PitchModulation`), the cutoff at 2.5, 5 and 7.5
+(`LFO/FilterModulation`, read by hand: those takes also move the pulse width, which is why
+they are not in the script; the level of the fundamental read again gave 0.8 to 0.9, 2.8 and
+about 7 octaves at 2.5, 5 and 10), and the pitch at 1.5 and 2 on the second instrument. The
+full vibrato went from the 300 cents of the notes' circuit description (p. 14) to the 228 the
+instrument reads: the adjustment procedure has no trim for it, and the second instrument's
+patches fit 228 better than 300.
 
 VCA LEVEL keeps the gain it had at 7, so that the chorus's lines are driven as before. At 10 it
 is now 5.9 dB above 7, where it was 0.8: the loudest chord of the panel goes 5.6 dB over full
@@ -160,6 +175,11 @@ full scale), which makes everything 0.8 dB quieter.
 A slider position means something else now. The factory presets and the panel a new instance
 starts with were rewritten to sound the same; what a friend saved before is not converted.
 
+- **The LFO depths of our own eighty presets** were moved the same way when those two
+  sliders changed (0.2 to 0.6 on the pitch became 1.3 to 2.2, which is where the
+  instrument's own patches have it; 1.5 to 5 on the cutoff became 3 to 5.8). Rendered before
+  and after, every octave band is within 0.3 dB. Siren, with DCO LFO at 10, swings 228 cents
+  where it swung 300.
 - **The factory presets and the panel a new instance starts with** were moved to where they
   sound the same, to one decimal (FREQ and ENV to two at first). All 64 were rendered before
   and after: level within 0.4 dB of each other once the 0.8 dB of `outputScale` is taken off,
@@ -203,13 +223,14 @@ number ("11 Strings 1" to "78 Synthesizer Drum") and the tag JUNO-60 (`dsp/src/p
 
 | Patch | DCO LFO | Instrument, each way | Model, each way |
 | --- | --- | --- | --- |
-| 41 Violin, notes of 1.2 to 2 s | 2 | 9 to 12 cents, at 6.3 Hz | 42 cents, at 5.5 Hz |
-| 46 Clarinet, notes of 1.6 s | 1.5 | 5 to 6 cents, at 5.2 Hz | 41 cents, at 3.3 Hz |
-| 64 Space Harp, no LFO delay | 2 | 12 cents, at 5.1 Hz | 50 cents, at 4.4 Hz |
+| 41 Violin, notes of 1.2 to 2 s | 2 | 9 to 12 cents, at 6.3 Hz | 42 cents, now 12, at 5.5 Hz |
+| 46 Clarinet, notes of 1.6 s | 1.5 | 5 to 6 cents, at 5.2 Hz | 41 cents, now 8, at 3.3 Hz |
+| 64 Space Harp, no LFO delay | 2 | 12 cents, at 5.1 Hz | 50 cents, now 12, at 4.4 Hz |
 
   Read with a pitch tracker over the last 60 % of each long note, the model's render of the
-  same patch and note length the same way. The vibrato of these patches is four to seven times
-  too deep in the model; see "Left as it is". The LFO of this second instrument also runs
+  same patch and note length the same way. The vibrato of these patches was four to seven
+  times too deep in the model, which is why the LFO's two depth sliders were given the
+  instrument's course (see "What changed"). The LFO of this second instrument also runs
   faster at RATE 5 (5.2 Hz where the first reads 3.4) and about the same at 6; one instrument
   each, and the chart is in halves, so RATE stays where it is.
 - **Not compared**: the tone and the envelopes of each patch against its take. The phrases
@@ -219,22 +240,20 @@ number ("11 Strings 1" to "78 Synthesizer Drum") and the tag JUNO-60 (`dsp/src/p
 
 Measured and not changed; nothing here is decided.
 
-- **DCO LFO depth.** The instrument swings 228 cents each way at 10 and 97 at 5; the notes say
-  300 at 10 (p. 14) and the model is straight. This instrument may be out of trim, or the
-  slider is not straight. The takes of the factory patches (above) say the slider is not
-  straight: 12 cents at 2 where the model gives 60.
 - **SUB and NOISE between their ends.** At 5 the instrument is 1.0 dB (SUB) and 1.4 dB (NOISE)
   quieter than half way.
 - **SUSTAIN** at 5 holds 0.44 of the peak, not 0.50.
-- **ENV and LFO on the cutoff.** Read once by hand, from how far the cutoff moves: ENV 5 about
-  4.5 to 5 octaves and ENV 10 12 to 13.6 (model 5.9 and 11.7); LFO at 2.5, 5 and 7.5 a span of
-  0.7, 2.6 and 4.5 octaves (model 1.7, 3.3, 4.9). Both sliders seem to start slowly. Not in the
-  script.
+- **ENV on the cutoff.** Read once by hand, from how far the cutoff moves: ENV 5 about 4.5 to
+  5 octaves and ENV 10 12 to 13.6 (model 5.9 and 11.7). It seems to start slowly, as the
+  LFO's sliders did. Not in the script.
+- **LFO RATE on a second instrument.** The takes of the factory patches run at 5.2 Hz with
+  RATE at 5 where the first instrument reads 3.4.
 - **The attack's shape.** The instrument's long attack is straighter than the model's: at 1 s
   of ATTACK 10 it is at 0.41 of the top, the model at 0.47.
 - **VCF on the bender panel.** At 10 the lever left pulls an open filter down to about
   4.5 kHz; the takes do not allow more than that.
 - **The fast ends**: ATTACK, DECAY and RELEASE at 0 are the specification's 1 ms and 2 ms; the
   takes only show that they are under a few milliseconds.
+- **VCF on the bender panel** is still straight, as the LFO's slider was.
 - **Not measured**: PWM by the envelope and by the LFO, key assignment, the unison takes (the
   JUNO-60 has no unison; they are in the set for another reason).

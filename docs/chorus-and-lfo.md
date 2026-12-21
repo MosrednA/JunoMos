@@ -178,8 +178,11 @@ chord goes over full scale, by up to 5.6 dB at 10.
   from the moment the button goes down. Keys do nothing to it there; whether a key restarts
   that fade in the instrument cannot be told from the schematic. In the plugin the modulation
   wheel past half way holds the button.
-- **Depths.** DCO: 300 cents each way at 10 (p. 14). VCF: 3.3 octaves each way at 10 (item 8-7,
-  40-50 Hz to 4-5 kHz; the model reads 40 Hz to 4.0 kHz). PWM: the LFO lifted to one polarity,
+- **Depths.** DCO: 228 cents each way at 10, as a recorded instrument reads; p. 14 gives the
+  LFO's range as 300. VCF: 3.3 octaves each way at 10 (item 8-7, 40-50 Hz to 4-5 kHz; the
+  model reads 40 Hz to 4.0 kHz). Both sliders start slowly: a square up to the middle, 0.41
+  of the full depth there, straight after it
+  ([against-the-instrument.md](against-the-instrument.md)). Vibrato sits around 1.5 to 2. PWM: the LFO lifted to one polarity,
   so it sweeps between a square and the width the slider sets.
 
 ## MIDI

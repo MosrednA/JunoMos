@@ -77,6 +77,28 @@ TEST_CASE ("items 9-1, 9-2 and 3 still hold at the ends of PWM and BEND", "[laws
     CHECK (within (panel_laws::bendCents (5.0) / 700.0, 0.18, 0.03));
 }
 
+TEST_CASE ("the LFO's depth sliders start slowly and end at the notes' depth", "[laws]")
+{
+    CHECK (panel_laws::lfoDepth (0.0) == 0.0);
+    CHECK (panel_laws::lfoDepth (10.0) == Catch::Approx (1.0));
+    CHECK (panel_laws::lfoDepth (12.0) == Catch::Approx (1.0));
+
+    // What two instruments read, as a part of the full depth: the pitch at
+    // 1.5, 2 and 5, the cutoff at 2.5, 5 and 7.5.
+    CHECK (within (panel_laws::lfoDepth (5.0), 0.425, 0.05));
+    CHECK (within (panel_laws::lfoDepth (5.0), 0.39, 0.06));
+    CHECK (within (panel_laws::lfoDepth (2.5), 0.10, 0.05));
+    CHECK (within (panel_laws::lfoDepth (7.5), 0.69, 0.05));
+    CHECK (panel_laws::lfoDepth (2.0) < 0.5 * 0.2);
+    CHECK (panel_laws::lfoDepth (1.5) < 0.3 * 0.15);
+
+    // No step and no bend the wrong way where the two parts meet.
+    for (double slider = 0.0; slider < 10.0; slider += 0.05)
+        CHECK (panel_laws::lfoDepth (slider + 0.05) > panel_laws::lfoDepth (slider));
+
+    CHECK (panel_laws::lfoDepth (5.001) - panel_laws::lfoDepth (4.999) < 0.001);
+}
+
 TEST_CASE ("RES starts slowly and ends where it did", "[laws]")
 {
     CHECK (panel_laws::resonance.straight (0.0) == 0.0);

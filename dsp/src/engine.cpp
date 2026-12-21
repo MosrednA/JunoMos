@@ -20,17 +20,22 @@ namespace
         the sub oscillator was (both 2026-12-20). */
     constexpr double outputScale = 0.142;
 
-    /** Service Notes p. 14: the LFO moves the master oscillator 300 cents
-        each way with its slider at 10. (The bender's 700 are in
-        panel_laws.h, with what its slider does on the way there.) */
-    constexpr double lfoCentsPerUnit = 30.0;
+    /** How far the LFO moves the pitch each way with its slider at 10: 228
+        cents on the recorded instrument (456 from peak to peak,
+        docs/against-the-instrument.md). Service Notes p. 14 give the LFO's
+        range on the master oscillator as 300 cents each way; the adjustment
+        procedure has no trim for it, and a second instrument does not reach
+        it either. What the slider does on the way there is
+        panel_laws::lfoDepth; the bender's 700 are there too. */
+    constexpr double lfoCentsAtTen = 228.0;
 
     /** Item 8-7 with patch 87: LFO at 10 sweeps the cutoff between 40-50 Hz
-        and 4-5 kHz, a hundredfold, which is 3.32 octaves each way. */
-    constexpr double lfoOctavesPerUnit = 0.332;
+        and 4-5 kHz, a hundredfold, which is 3.32 octaves each way. The same
+        course along the slider. */
+    constexpr double lfoOctavesAtTen = 3.32;
 
     /** An estimate: the notes do not say how far the bender moves the cutoff.
-        Taken equal to the LFO's reach. */
+        Taken equal to the LFO's reach, and straight along its slider. */
     constexpr double bendOctavesPerUnit = 0.332;
 
     // What the envelope's sliders give is in panel_laws.h.
@@ -231,8 +236,8 @@ void Engine::readPatch() noexcept
     resonance.target = vcf_calibration::resonanceAtTen * panel_laws::resonance.straight (patch.vcfRes) / 10.0;
     sustain.target = patch.sustain / 10.0;
 
-    lfoCents.target = lfoCentsPerUnit * patch.dcoLfo;
-    lfoOctaves.target = lfoOctavesPerUnit * patch.vcfLfo;
+    lfoCents.target = lfoCentsAtTen * panel_laws::lfoDepth (patch.dcoLfo);
+    lfoOctaves.target = lfoOctavesAtTen * panel_laws::lfoDepth (patch.vcfLfo);
     bendCents.target = panel_laws::bendCents (patch.bendDco) * bend;
     bendOctaves.target = bendOctavesPerUnit * patch.bendVcf * bend;
 

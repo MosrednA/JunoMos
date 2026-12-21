@@ -67,6 +67,32 @@ namespace panel_laws
     {
         return bendCentsAtTen * std::pow ((slider < 0.0 ? 0.0 : slider) / 10.0, bendPower);
     }
+
+    /** LFO in the DCO and in the VCF section: how much of its full depth
+        the LFO has along the slider. Both sliders start slowly and are
+        straight from the middle on.
+
+        On the pitch the takes read 97 cents each way at 5 and 228 at 10:
+        0.43 half way. On the cutoff, read by hand from how far it moves:
+        0.7, 2.6 and 4.5 octaves from end to end at 2.5, 5 and 7.5 where
+        straight sliders gave 1.7, 3.3 and 4.9, which is 0.10, 0.39 and
+        0.69 of the full depth. Under the middle a second instrument, in
+        recordings of the factory patches (synthmania.com, read
+        2026-12-21), swings 12 cents each way with DCO LFO at 2 and about
+        6 at 1.5, where a straight slider would give 46 and 34 of the 228.
+
+        A square up to the middle and a straight line from there passes
+        all of these within what a slider set by hand allows: 0.04, 0.07,
+        0.10, 0.41, 0.71 at 1.5, 2, 2.5, 5 and 7.5. The full depths are in
+        engine.cpp. */
+    inline constexpr double lfoDepthHalfWay = 0.41;
+
+    inline constexpr double lfoDepth (double slider) noexcept
+    {
+        const double halves = (slider < 0.0 ? 0.0 : (slider > 10.0 ? 10.0 : slider)) / 5.0;
+        return halves <= 1.0 ? lfoDepthHalfWay * halves * halves
+                             : lfoDepthHalfWay + (1.0 - lfoDepthHalfWay) * (halves - 1.0);
+    }
 }
 
 } // namespace junomos
