@@ -88,6 +88,7 @@ RELEASE step test, where all four tracks are model renders.
 | `index.html` | All 56 patches. B plays the latest factory benchmark render. Only the first 47 enter the ranking. |
 | `waveform/index.html` | [Waveform converter](factory-deepdive.md#waveform-converter) on all 56. B is the free-running DCO. C, the current engine, centres and tightens the PWM trims. D adds pulse timing and 3% more saw level. Try 33, 47, 53, 15 and 64. `changes.csv` covers the player and `trials.csv` the full experiment. |
 | `now/index.html` | The latest step on all 56: the engine before (B) and after (C) [the ends of the notes](factory-deepdive.md#what-is-still-missing). Try 72, 78, 38, 35 and 23. |
+| `click/index.html` | All 56: the engine before (B) and since [the filter is served in turns](factory-deepdive.md#the-filter-is-served-in-turns) (C). Try 14, 15, 16, 55 and 72. |
 | `analog/index.html` | [What is still missing](factory-deepdive.md#what-is-still-missing) on all 56. B is the engine before, C the current engine with the sampling clock of the chorus lines and chip offsets. D is a trial with channels that differ as well. Try 73, 78, 58, 12 and 64. |
 | `dco/index.html` | [Free-running DCO](factory-deepdive.md#free-running-dco) on all 56. B is the mixer and envelope build. C runs from boot and D after each voice's first key. `phase.csv` includes the six additional starts. |
 | `dco/step.html` | All 56, model only. A/B change RELEASE by one panel step with the old paused counters, C/D with the adopted free-running counters after first key. Try 36 at 6.38 s. |

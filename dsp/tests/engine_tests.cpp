@@ -477,6 +477,60 @@ TEST_CASE ("a note falls silent as on the recorded instrument", "[engine]")
     CHECK (fallsTo (true, -50.0) == Catch::Approx (1.118).margin (0.03));
 }
 
+TEST_CASE ("the filters are served in turns, one channel after another", "[engine]")
+{
+    // Until a filter's first turn after the key, its envelope cannot be
+    // heard: the note is the same with VCF ENV up and down. Where the two
+    // part is the turn, 50 us later for every next channel.
+    const auto partsAt = [] (int channel)
+    {
+        const auto note = [channel] (double env)
+        {
+            Patch patch;
+            patch.saw = true;
+            patch.vcfFreq = 4.0;
+            patch.vcfRes = 0.0;
+            patch.vcfEnv = env;
+            patch.vcaMode = VcaMode::gate;
+            patch.attack = 0.0;
+            patch.decay = 0.0;
+            patch.sustain = 10.0;
+            patch.release = 0.0;
+
+            Engine engine;
+            engine.prepare (48000.0);
+            engine.setPatch (patch);
+            render (engine, 0.1, 48000.0);
+
+            for (int i = 0; i < channel; ++i)
+            {
+                engine.noteOn (60, 1.0);
+                render (engine, 0.02, 48000.0);
+                engine.noteOff (60);
+                render (engine, 0.3, 48000.0);
+            }
+
+            engine.noteOn (60, 1.0);
+            return render (engine, 0.02, 48000.0);
+        };
+
+        const auto open = note (8.0);
+        const auto shut = note (0.0);
+        const double top = peak (open, 0.0, 0.02, 48000.0);
+        size_t n = 0;
+
+        while (n < open.size() && std::abs (open[n] - shut[n]) < 0.001 * top)
+            ++n;
+
+        return static_cast<double> (n) / 48000.0;
+    };
+
+    const double first = partsAt (0);
+    CHECK (first > filter_turns::first);
+    CHECK (first < filter_turns::first + 0.001);
+    CHECK (std::abs (partsAt (5) - first - 5.0 * filter_turns::width) < 0.0001);
+}
+
 TEST_CASE ("the host's block size does not change the sound", "[engine]")
 {
     Patch patch;

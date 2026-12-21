@@ -1,7 +1,7 @@
 # Why some factory patches differ from the video
 
-Status: built through the chorus clock, chip offsets and notes' ends of [what is still missing](#what-is-still-missing). The timing, reset and saw level trials of the [waveform converter](#waveform-converter) are offline, and so is the rest of that last section.
-Last verified: 2026-12-21, on top of `6b27454`
+Status: built through the chorus clock, chip offsets and notes' ends of [what is still missing](#what-is-still-missing), and [the filter's turns](#the-filter-is-served-in-turns). The timing, reset and saw level trials of the [waveform converter](#waveform-converter) are offline, and so is the rest of the section on what is missing.
+Last verified: 2026-12-21, on top of `1db773b`
 Follows: [factory-benchmark.md](factory-benchmark.md) and [factory-handover.md](factory-handover.md)
 
 The question was where the outliers of the benchmark come from: settings, code, engine,
@@ -662,7 +662,8 @@ model it goes to 8 kHz and more and is back within a millisecond. That is what e
 earlier fit was after (ATTACK 1 to 1.5, DECAY 1.5 to 2, or ENV 3 with DECAY 2 in place
 of the patch's 0, 1 and 3.9).
 
-**What it is not.**
+**What it is not.** (Later the same day two of these points were read again, the lag and the
+stairs: [the filter is served in turns](#the-filter-is-served-in-turns).)
 
 - A lag between the envelope and the filter. The schematic has no capacitor from the
   envelope's multiplexer (IC32) through the depth VCA (IC23), the mixing amplifier
@@ -762,7 +763,7 @@ depth either way up.
 It does nothing for the organs' click. `renders/video/bend/index.html` has the recording,
 the engine before and the engine now (`listen_env.py`).
 
-**Left for the click.** Something keeps the instrument's filter near 4 kHz for 2 to
+**Left for the click** (taken up again in [the filter is served in turns](#the-filter-is-served-in-turns)). Something keeps the instrument's filter near 4 kHz for 2 to
 3 ms on a GATE patch with DECAY at byte 0 to 24 and SUSTAIN at 0, and none of the
 recordings shows that corner of the envelope with the VCA at ENV. One dry take of
 Organ 2's panel on an instrument, a single low note, would show the cutoff's course
@@ -1319,6 +1320,74 @@ now, with the notes' ends. `renders/video/analog/index.html` has the engine befo
 the engine with the clock and offsets (C), and the trial with channels that differ (D: 0.03
 octave, 2 % a stage), which is not built.
 
+## The filter is served in turns
+
+The organs' click taken up again (2026-12-21, "zoek nu de klik van de orgels uit"). The cause
+found: the processor renews the control voltage of the six filters one after another, and between
+two turns a filter stands still. Built the same day ("Bouw het in").
+
+**The evidence.** 72 Percussive Sound 2 lets the filter whistle, and its envelope throws the
+whistle down at the key. On five notes that start from silence the half waves last, in ms
+(`shapefit.py`; these scripts are local, in `renders/lab/click`):
+
+| | 1 | 2 | 3 | 4 | 5 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Recording, median | 0.17 | 0.18 | 0.78 | 1.21 | 1.21 |
+| A lag of 0.5 ms in the model | 0.19 | 0.27 | 0.48 | 0.86 | 1.18 |
+
+The pitch stands still for a third to half a millisecond after the sound has begun, and then
+jumps nearly all the way, with a corner in the wave. A lag glides. On 14 Organ 1, whose
+DECAY is 0, the filter rings on one pitch for about 1.5 ms and stops, and one of five starts has
+no click at all.
+
+**The schematic agrees.** The address lines of the multiplexers IC32, IC36, IC40 and IC47 come
+from the processor's port (PDF p. 3), so its program sets the pace. The notes call the
+multiplexings synchronized (printed p. 15) and give no rate. The third of a millisecond that this page
+assumed for a round is only the length of the six turns of 50 us in item 10's picture.
+
+**The trial.** A held control for the whole filter voltage, 50 us from channel to channel, with
+the round and the time from the key to the first turn as unknowns, and the time of ATTACK 0
+beside them. The first figure is how far the half waves of 72 are off (octaves), the
+second the level per half millisecond in the first 6 ms of the three organs and Popcorn (dB).
+
+| | 72 | Organs and Popcorn |
+| --- | ---: | ---: |
+| Engine | 0.40 | 5.27 |
+| Lag, 0.3 ms | 0.30 | 5.35 |
+| Lag, 0.7 ms | 0.60 | 4.04 |
+| Turns: round 0.75 ms, first at 0.3, ATTACK 0 in 0.7 ms | 0.18 | 4.79 |
+| Turns: round 1.25 ms, first at 0.3, ATTACK 0 in 0.7 ms (built) | 0.27 | 4.35 |
+| Turns: round 1.75 ms, first at 0.3, ATTACK 0 in 0.7 ms | 0.27 | 4.40 |
+
+- The first turn, 0.3 to 0.5 ms after the key, is found by both. The round is not: 72 asks for
+  0.75 ms, the organs for 1.25 to 1.75.
+- A lag does as well as turns on the organs' levels, even better. Only the shape on 72 tells them
+  apart.
+- 47 patches go from 0.0787 to 0.0787 and the second instrument from 0.1656 to
+  0.1655, but all 56 from 0.1159 to 0.1163, mostly through 72 itself, whose resting whistle is half an
+  octave too high in the model.
+- What is left: Organ 3 is still brighter than the recording above 6 kHz.
+
+**Ruled out.** The audio coding of the video: the model put through AAC at 192 kb/s and Opus at
+138 kb/s keeps its click within 1 dB up to 9 kHz (`codec.py`). **Not decided by the dry takes**
+of the other instrument: turns would leave tones between the harmonics while the filter moves,
+but at the level of the takes' own noise (`steps.py`, `floor.py`).
+
+**Built** (`filter_turns` in `voice.h`, `Voice::cutoffPlace`). Everything that moves the cutoff
+(FREQ, ENV, LFO, KYBD, bender, drift, velocity) is read once a round, the first time 0.3 ms after a
+key, 50 us later for every next channel. Resonance and the VCA are not held. ATTACK 0 is 0.7 ms.
+
+- A key starts its channel's round again. That is a choice of the model: on the instrument a
+  key can fall anywhere in the round, so the click would differ more from note to note.
+- The steps leave no tone that can be heard: over all 136 presets, one note without chorus, the
+  strongest new line is 64 dB under the loudest (`whine.py`).
+- Our own eighty presets keep their level within 0.3 dB and their numbers (`own.py`). Of the
+  originals only 72 moves more, +0.5 dB, and its first 50 ms are 4 dB louder.
+- The dry takes read as before, and 20 s of six voices still render in 2.0 s.
+
+`renders/video/click/index.html` has the engine before (B) and with the turns (C) beside the
+recording. Try 14, 15, 16, 55 and 72.
+
 ## Open
 
 - The LFO's rate along our own panel: the law is one instrument's slider at five places,
@@ -1326,8 +1395,9 @@ octave, 2 % a stage), which is not built.
   patches reaches a rate about a unit sooner. Which of the two a JUNO-60's panel does is
   not settled; a recording of RATE at known places on a second instrument would.
 - The LFO's DELAY from the cassette: its byte runs another course along the slider.
-- The organs' clicks: a tone at 2 to 4 kHz of 2 to 3 ms on the recording, a spike under
-  a millisecond in the model; cause not found ("The organs' click" above).
+- The organs' clicks: the filter is served in turns ([above](#the-filter-is-served-in-turns)),
+  which explains part of it and is built. How long a round takes is not settled (0.75 to 1.75 ms
+  fit); a scope on TP7, or on the INH line of IC47, would tell.
 - The envelope's voltage, which sets how far the depth VCA bends it: 10 V is assumed.
   A scope on TP6 of any JUNO-60 would tell.
 - 15 Organ 2: why its held tone is brighter on the recording.

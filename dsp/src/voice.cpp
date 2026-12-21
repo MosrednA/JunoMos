@@ -66,6 +66,10 @@ void Voice::prepare (int index) noexcept
 
     trim = trims[static_cast<size_t> (index) % trims.size()];
 
+    firstTurn = filter_turns::first + filter_turns::width * index;
+    toNextTurn = firstTurn;
+    heldCutoff = 0.0;
+
     // The filter's stages and the VCA are differential pairs whose halves are
     // never quite equal, which gives them even harmonics. Drawn once, by
     // chance, with a standard deviation of 2 mV: with that the whistles of
@@ -140,6 +144,7 @@ void Voice::noteOn (int note, std::uint64_t order, double newVelocity) noexcept
     velocity = newVelocity;
     gate = true;
     startOrder = order;
+    toNextTurn = firstTurn;
     envelope.start();
     filterEnvelope.start();
 
@@ -176,6 +181,18 @@ bool Voice::sounding() const noexcept
     return gate || envelope.stage != Envelope::Stage::idle || vcaControl > Envelope::silent;
 }
 
+double Voice::cutoffPlace (const VoiceControl& c) const noexcept
+{
+    const double envelopeOctaves = c.envelopeOctaves * (1.0 - c.velocityToEnvelope * (1.0 - velocity));
+
+    // The key voltage is the sounding pitch: RANGE is in it (vcf_panel::keyFollowPivot).
+    const double keyOctaves = (pitchNote + c.transpose - vcf_panel::keyFollowPivot) / 12.0;
+    const double driftOctaves = c.drift * (driftCutoffOctaves * spread.cutoff + driftWanderOctaves * cutoffWander);
+    return c.cutoffOctaves + envelopeOctaves * vcf_panel::bentEnvelope (toneEnvelope (c).level)
+           + c.keyFollow * keyOctaves
+           + c.modulationOctaves + trim.cutoffOctaves + driftOctaves;
+}
+
 void Voice::render (double* mix, const double* noise, int count, const VoiceControl& c) noexcept
 {
     const bool audible = sounding();
@@ -183,6 +200,11 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
     if (sleep)
     {
         dormant = true;
+
+        // The turns go on in silence: a key finds the filter where the panel
+        // and the last key left it.
+        heldCutoff = cutoffPlace (c);
+
         if (! pitched)
             return;
     }
@@ -235,9 +257,7 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
         return;
     }
 
-    // The filter follows ENV 2 when it has one, and so does PWM in its ENV
-    // position: the envelope that shapes the tone.
-    const Envelope& toneEnvelope = c.filterEnvelope ? filterEnvelope : envelope;
+    const Envelope& tone = toneEnvelope (c);
 
     if (dormant)
     {
@@ -250,7 +270,7 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
         // starts the oscillation, sooner than the noise alone would.
         // Average the linear ramp over each pulse segment for both sub states.
         const double source = c.pwmMode == PwmMode::manual ? 1.0
-                              : (c.pwmMode == PwmMode::lfo ? c.pwmLfoStart : toneEnvelope.level);
+                              : (c.pwmMode == PwmMode::lfo ? c.pwmLfoStart : tone.level);
         const double width = std::clamp (0.5 - c.pwmDepth * source + trim.pulseWidth, 0.02, 0.98);
         inputCoupling = 0.0;
         for (double sub : { -1.0, 1.0 })
@@ -261,30 +281,27 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
         dormant = false;
     }
 
-    const double driftOctaves = c.drift * (driftCutoffOctaves * spread.cutoff + driftWanderOctaves * cutoffWander);
     const double driftGain = 1.0 + c.drift * driftLevel * spread.level;
     const double envelopeTime = trim.envelopeTime * (1.0 + c.drift * driftEnvelopeTime * spread.envelopeTime);
 
     const double velocityGain = 1.0 - c.velocityToLevel * (1.0 - velocity);
-    const double envelopeOctaves = c.envelopeOctaves * (1.0 - c.velocityToEnvelope * (1.0 - velocity));
 
-    // The key voltage is the sounding pitch: RANGE is in it (vcf_panel::keyFollowPivot).
-    const double keyOctaves = (pitchNote + c.transpose - vcf_panel::keyFollowPivot) / 12.0;
-    const double octaves = c.cutoffOctaves + envelopeOctaves * vcf_panel::bentEnvelope (toneEnvelope.level)
-                           + c.keyFollow * keyOctaves
-                           + c.modulationOctaves + trim.cutoffOctaves + driftOctaves;
-    const double hz = std::clamp (vcf_panel::referenceHz * std::exp2 (octaves), 4.0, 0.42 * c.sampleRate);
-    const double gTarget = Vcf::integratorGain (hz, c.sampleRate);
+    const auto gainAt = [&c] (double octaves) noexcept
+    {
+        const double hz = std::clamp (vcf_panel::referenceHz * std::exp2 (octaves), 4.0, 0.42 * c.sampleRate);
+        return Vcf::integratorGain (hz, c.sampleRate);
+    };
+
+    double g = gainAt (heldCutoff);
+    const double samplePeriod = 1.0 / c.sampleRate;
     const double resonanceTarget = c.resonance * trim.resonance;
 
     if (! primed)
     {
-        g = gTarget;
         resonance = resonanceTarget;
         primed = true;
     }
 
-    const double gStep = (gTarget - g) / count;
     const double resonanceStep = (resonanceTarget - resonance) / count;
 
     double pwmLfo = c.pwmLfoStart;
@@ -300,7 +317,6 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
 
     for (int i = 0; i < count; ++i)
     {
-        g += gStep;
         resonance += resonanceStep;
 
         pwmLfo += pwmLfoStep;
@@ -308,7 +324,7 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
         // The PWM slider scales whatever the mode switch selects (IC18, IC19
         // on panel board A): a fixed voltage, the LFO or this voice's envelope.
         const double pwmSource = c.pwmMode == PwmMode::manual ? 1.0
-                                 : (c.pwmMode == PwmMode::lfo ? pwmLfo : toneEnvelope.level);
+                                 : (c.pwmMode == PwmMode::lfo ? pwmLfo : tone.level);
         const double width = std::clamp (0.5 - c.pwmDepth * pwmSource + trim.pulseWidth, 0.02, 0.98);
         const DcoWaves waves = dco.tick (nextIncrement(), width);
         double input = mixer (c, waves, noise[i]);
@@ -319,6 +335,15 @@ void Voice::render (double* mix, const double* noise, int count, const VoiceCont
 
         envelope.step (attack, decay, release, c.sustain);
         filterEnvelope.step (filterAttack, filterDecay, filterRelease, c.filterSustain);
+
+        toNextTurn -= samplePeriod;
+
+        if (toNextTurn <= 0.0)
+        {
+            toNextTurn += filter_turns::round;
+            heldCutoff = cutoffPlace (c);
+            g = gainAt (heldCutoff);
+        }
 
         double filtered = c.driveMakeup * vcf.process (input, g, resonance);
 

@@ -290,7 +290,8 @@ The original model fell at 23 dB/ms against about 17 and 14 dB/ms. Scaling its
 slopes, since a note ends sooner ([the ends of the notes](factory-deepdive.md#what-is-still-missing)).
 That study also read RELEASE at 7.5 and 10 again from the held level: 2.12 and 11.3 s to 10%,
 where this page's table starts inside the fall. The output window above
-is too long to resolve these directly. ATTACK stays at 1 ms at zero.
+is too long to resolve these directly. ATTACK is 0.7 ms at zero, read from the
+first waves of factory patch 72 ([the filter's turns](factory-deepdive.md#the-filter-is-served-in-turns)).
 
 Both envelopes use the new laws. The defaults and our 80 presets were moved by
 inverting the new laws at the old times, limited to the panel range and rounded to

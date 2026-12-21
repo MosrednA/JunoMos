@@ -22,9 +22,12 @@ namespace panel_laws
     /** Time to the top. A fit to the recorded rise gives 214 ms, 650 ms
         and 3.25 s at 5, 7.5 and 10. At 2.5 only the 10 to 90 % rise is
         reliable (24 ms, about 78 % of the time to the top). At 0 the take
-        rises faster than it can be measured (under 2 ms); the 1 ms is the
-        specification's (Service Notes p. 1), whose other end says 3 s. */
-    inline constexpr SliderLaw attack { { 0.001, 0.031, 0.214, 0.650, 3.25 } };
+        rises faster than it can be measured (under 2 ms). The specification
+        says 1 ms there (Service Notes p. 1, 3 s at the other end); the 0.7 ms
+        is read from the first waves of factory patch 72 on a recorded
+        instrument (docs/factory-deepdive.md, "The filter is served in
+        turns"). */
+    inline constexpr SliderLaw attack { { 0.0007, 0.031, 0.214, 0.650, 3.25 } };
 
     inline double attackSeconds (double slider) noexcept { return attack.geometric (slider); }
 

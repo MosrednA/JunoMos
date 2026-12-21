@@ -39,7 +39,7 @@ the permanent ids below. `README.md` is the front page for whoever finds the rep
 | `docs/filter.md` | How the filter was read from the notes, modelled and trimmed, and what is still a guess. |
 | `docs/chorus-and-lfo.md` | The same for the HPF, level VCA, chorus, LFO and bender. |
 | `docs/against-the-instrument.md` | The model beside recordings of an instrument: what each slider reads on both, what was changed for it (2026-12-21), how earlier patches are moved, and what was measured and left alone. |
-| `docs/factory-deepdive.md` | Why some of the 56 original patches differed from the video, and what was built for it (2026-12-21): KYBD follows the sounding pitch with RANGE in it (the notes, p. 14), the whole filter stands half an octave lower as on both filmed JUNO-60s, the filter's sliders have their dead travel, and the 56 patches hold the cassette's bytes. Also what was ruled out, the check of the scores with Blink, the second JUNO-60, the listening pages, and what the distance does not see: the LFO, which was read note by note and built (its depth sliders start at 1.24; the 56 patches take LFO RATE from the cassette), and the first milliseconds of a note (the VCA's control at ENV and at GATE), the organs' click (cause not found), and how the depth VCA bends the envelope on its way to the filter. |
+| `docs/factory-deepdive.md` | Why some of the 56 original patches differed from the video, and what was built for it (2026-12-21): KYBD follows the sounding pitch with RANGE in it (the notes, p. 14), the whole filter stands half an octave lower as on both filmed JUNO-60s, the filter's sliders have their dead travel, and the 56 patches hold the cassette's bytes. Also what was ruled out, the check of the scores with Blink, the second JUNO-60, the listening pages, and what the distance does not see: the LFO, which was read note by note and built (its depth sliders start at 1.24; the 56 patches take LFO RATE from the cassette), and the first milliseconds of a note (the VCA's control at ENV and at GATE), the organs' click (the filters are served in turns), and how the depth VCA bends the envelope on its way to the filter. |
 | `docs/arpeggio-and-hold.md` | What the notes say about the arpeggio and HOLD, what is assumed, how they run. |
 | `docs/extras.md` | What the instrument does not have: MONO, UNISON, LEGATO, PORTAMENTO, velocity and aftertouch, and the numbers chosen for them. |
 | `docs/panel.md` | The panel: arrangement, how it is built, how to take a snapshot of it. |
@@ -181,9 +181,9 @@ checked and does not lack punch. Notes now end as on the instrument: with the VC
 shut under 0.019 of the envelope (`levels::vcaOpens`), so tails stop instead of fading on.
 The haze between the partials
 of the video is its audio coding, not the instrument.
-Open from their listening: the organs' clicks (a tone at 2 to
-4 kHz of 2 to 3 ms on the recording, a spike under a millisecond in the model; looked into
-and not found, the deep dive's "The organs' click"), Organ 2's brighter held tone, and
+The organs' clicks came partly from the processor serving the six filters in turns, so that a
+filter stands still and then jumps; that is built (the deep dive's "The filter is served in
+turns"). Open from their listening: Organ 3's click is still too bright, Organ 2's brighter held tone, and
 whether our panel's RATE law should follow the cassette's line.
 
 Next, in order: trim by ear with the user (the new slider laws, where the chorus's lines clip,
@@ -228,6 +228,9 @@ user has played it and picked. No delay or reverb: the user has other plugins fo
   and clicks on a low note, as on the instrument. Only GATE has the capacitor (0.84 ms to
   open, 2.64 ms to close). The model had it on both until 2026-12-21, which is what made
   the originals less plucky than the recordings; do not put it back to soften a preset.
+- The cutoff is a staircase: each channel's filter gets a new value every 1.25 ms, first 0.3 ms
+  after a key (`filter_turns` in `voice.h`). That is the processor's multiplexer, not a bug; do
+  not smooth it. Anything new that moves the cutoff goes into `Voice::cutoffPlace`.
 - An envelope under 0.019 is silence at ENV: a low SUSTAIN holds less than its number says (1
   holds 0.083), and at ATTACK 10 the sound starts 40 ms after the key. Measured on six takes.
 - VCA LEVEL never closes (0.18 at 0) and goes 5.9 dB above LEVEL 7 at 10, where a large chord

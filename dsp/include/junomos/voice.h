@@ -133,6 +133,26 @@ namespace vcf_panel
     inline constexpr int keyFollowPivot = 60;
 }
 
+/** The processor serves the six filters in turns. One line carries the sum of
+    FREQ, ENV, LFO, KYBD and the bender for one channel after another (IC32
+    and IC47, CPU board, PDF p. 3; notes p. 15, figure 4), and a capacitor
+    holds each filter's share until its next turn. So a filter stands still
+    and then jumps. */
+namespace filter_turns
+{
+    /** From channel to channel: item 10's picture of TP7. */
+    inline constexpr double width = 50.0e-6;
+
+    /** From a key to the first channel's turn, and from turn to turn. The
+        notes give neither. In recordings of factory patches the whistle of 72
+        Percussive Sound 2 jumps 0.3 to 0.5 ms after its sound begins, and the
+        clicks of the three organs agree; the round fits anywhere between
+        0.75 and 1.75 ms (docs/factory-deepdive.md, "The filter is served in
+        turns"). */
+    inline constexpr double first = 0.3e-3;
+    inline constexpr double round = 1.25e-3;
+}
+
 /** One envelope of the instrument: attack, decay to the sustain level,
     release. Its times come in as the share of the way that is covered in
     one sample. */
@@ -352,6 +372,14 @@ private:
         double level;
     };
 
+    /** ENV 2 when the filter has it, and so for PWM in its ENV position:
+        the envelope that shapes the tone. */
+    const Envelope& toneEnvelope (const VoiceControl& c) const noexcept { return c.filterEnvelope ? filterEnvelope : envelope; }
+
+    /** Where the panel, the key and the envelope put the cutoff at this
+        moment, in octaves from vcf_panel::referenceHz. */
+    double cutoffPlace (const VoiceControl&) const noexcept;
+
     Dco dco;
     Vcf vcf;
     Random thermal;
@@ -387,7 +415,12 @@ private:
     double pitchWander = 0.0;
     double cutoffWander = 0.0;
 
-    double g = 0.0;
+    /** The cutoff this channel's filter was given in its last turn, the time
+        from a key to its turn and the time left until the next one. */
+    double heldCutoff = 0.0;
+    double firstTurn = 0.0;
+    double toNextTurn = 0.0;
+
     double resonance = 0.0;
     bool primed = false;
 

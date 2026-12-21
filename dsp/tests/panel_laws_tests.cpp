@@ -58,7 +58,7 @@ TEST_CASE ("the envelope's sliders give the times of the recorded instrument", "
     CHECK (within (panel_laws::decaySeconds (10.0) / 2.0, 11.4, 0.01));
     CHECK (within (panel_laws::releaseSeconds (10.0) / 2.0, 11.3, 0.01));
 
-    CHECK (panel_laws::attackSeconds (0.0) == 0.001);
+    CHECK (panel_laws::attackSeconds (0.0) == 0.0007);
     CHECK (panel_laws::decaySeconds (0.0) == 0.0027);
     CHECK (panel_laws::releaseSeconds (0.0) == 0.0030);
 
