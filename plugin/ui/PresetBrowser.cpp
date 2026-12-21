@@ -43,7 +43,7 @@ namespace
     constexpr int fieldTop = captionHeight + captionGap;
     constexpr int fieldHeight = 24;
     constexpr int formTagsTop = fieldTop + fieldHeight + 6;
-    constexpr int noteGap = 3; // above and below what went wrong, which may take three lines
+    constexpr int noteGap = 3; // above and below what went wrong, which may take two lines
     constexpr int formNoteTop = formTagsTop + TagChips::height + noteGap;
     constexpr int questionTop = captionHeight + 10;
 

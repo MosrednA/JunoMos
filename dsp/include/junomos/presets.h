@@ -10,7 +10,9 @@ namespace junomos
 {
 
 /** What a patch can be filed under: the kind of sound first, then how it
-    comes across. */
+    comes across, then what it asks of the hands (one voice, all six on one
+    key, or keys that answer to how hard they are struck). A new tag goes at
+    the end: the order is the order of the chips in the browser. */
 enum class Tag
 {
     pad,
@@ -24,10 +26,13 @@ enum class Tag
     effect,
     warm,
     bright,
-    moving
+    moving,
+    mono,
+    unison,
+    velocity
 };
 
-inline constexpr int tagCount = 12;
+inline constexpr int tagCount = 15;
 
 /** The tag as it is shown and as it is written in a preset file. */
 const char* tagName (Tag) noexcept;

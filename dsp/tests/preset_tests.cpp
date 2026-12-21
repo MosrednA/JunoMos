@@ -41,6 +41,19 @@ TEST_CASE ("every tag has a name", "[presets]")
     CHECK (tags == TagSet { Tag::warm });
 }
 
+TEST_CASE ("the tags for the extras say what the patch does", "[presets]")
+{
+    for (const auto& preset : factoryPresets())
+    {
+        INFO (preset.name);
+        const Patch& patch = preset.patch;
+
+        CHECK (preset.tags.has (Tag::mono) == (patch.assign == VoiceAssign::mono));
+        CHECK (preset.tags.has (Tag::unison) == (patch.assign == VoiceAssign::unison));
+        CHECK (preset.tags.has (Tag::velocity) == (patch.velocityVca > 0.0 || patch.velocityVcf > 0.0));
+    }
+}
+
 TEST_CASE ("every factory preset sounds, and a full chord stays under full scale", "[presets]")
 {
     for (const auto& preset : factoryPresets())
@@ -66,7 +79,8 @@ TEST_CASE ("every factory preset sounds, and a full chord stays under full scale
                 peak = std::max ({ peak, std::abs (left[i]), std::abs (right[i]) });
         }
 
+        // In MONO and UNISON the six keys are one note.
         CHECK (peak < 1.0f);
-        CHECK (peak > 0.05f);
+        CHECK (peak > (preset.patch.assign == VoiceAssign::poly ? 0.05f : 0.02f));
     }
 }

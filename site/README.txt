@@ -15,6 +15,10 @@ Good to know
 - ARPEGGIO: switch it ON and hold a chord. CLOCK at INT uses RATE; the other
   positions follow the tempo of your song. GATE sets how long each note lasts.
 - From the build of 21 December 2026 the sliders follow recordings of a real
-  instrument. Presets and projects made with an earlier build are converted
-  when they load. Automation drawn for a slider is not: check those.
+  instrument. Presets and projects saved with an earlier build sound
+  different now: this is a test version, and they are not converted.
+- Hold the mouse over the "?" of a section to read what its controls do.
+- Many presets use the extras in the grey row: basses and leads that play one
+  note at a time (the tag MONO), keys that answer to how hard you play
+  (VELOCITY). Switch ASSIGN back to POLY to play chords with them.
 - This is a work in progress: levels and presets will still change.

@@ -10,11 +10,13 @@ namespace
 {
     // The file: <JunoMosPreset version="2" name="..." tags="Pad,Warm"> with one
     // <Value id="vcfFreq" value="5.5"/> per control of the panel. The version
-    // is that of the sliders' laws (panelLaws): a file of version 1 holds the
-    // positions of the first builds and is moved when it is read.
+    // is 2 since the sliders follow the recorded instrument (2026-12-21). A
+    // file of version 1 holds the positions of the builds before that; it is
+    // read as it stands and sounds different (the user: no conversion while
+    // this is a beta).
     constexpr auto rootTag = "JunoMosPreset";
     constexpr auto valueTag = "Value";
-    constexpr int formatVersion = panelLaws;
+    constexpr int formatVersion = 2;
 
     juce::String tagsToText (junomos::TagSet tags)
     {
@@ -57,7 +59,6 @@ namespace
             return std::nullopt;
 
         Preset preset { name, tagsFromText (xml->getStringAttribute ("tags")), junomos::factoryPresets().front().patch, file };
-        const bool firstLaws = xml->getIntAttribute ("version", 1) < panelLaws;
 
         for (const auto* value : xml->getChildWithTagNameIterator (valueTag))
         {
@@ -78,7 +79,7 @@ namespace
                     continue;
 
                 const float held = std::clamp (number, parameter.minimum, parameter.maximum);
-                parameter.set (preset.patch, firstLaws ? movedFromFirstLaws (parameter, held) : held);
+                parameter.set (preset.patch, held);
             }
         }
 

@@ -87,7 +87,8 @@ opens and closes the browser.
 The browser (`ui/PresetBrowser`) lies over the top row and leaves the bottom row free, so
 HOLD, the arpeggio and the bender stay at hand while trying presets. From left to right:
 
-- **Filter.** ALL, FACTORY or USER, and the twelve tags as chips. Several tags narrow the list to
+- **Filter.** ALL, FACTORY or USER, and the fifteen tags as chips (the last three, MONO, UNISON
+  and VELOCITY, say what a preset asks of the hands). Several tags narrow the list to
   the presets that have all of them. CLEAR FILTER appears as soon as anything is set; the count
   below says how many are left.
 - **List.** Name, a USER plate on the user's own, the tags. One click loads; the preset in use
@@ -119,6 +120,9 @@ Choices that are easy to get wrong when changing this:
 - The buttons do not take the keyboard focus (`leaveKeyboardFocusAlone`), so the name being
   typed, or the host, keeps it. Keys nobody wanted reach `JunoMosEditor::keyPressed`, which
   hands them to the open browser.
+- The tags fill four rows of four chips, in the filter and in the SAVE AS form. The form has
+  room under them for two lines of what went wrong; a sixteenth tag still fits, a seventeenth
+  needs another arrangement.
 - `ui/PresetWidgets` has the parts: `CapButton` (a key cap with a word or an arrow), `Chip` and
   `TagChips`. `Style.h` has `drawSection`, which the editor's sections and the browser share.
 
@@ -165,6 +169,6 @@ quick to write:
 <JunoMosPreset version="2" name="Tape Bass" tags="Bass,Warm"/>
 ```
 
-The version is that of the sliders' laws: a file that says 1, or nothing, holds positions of
-the builds up to 2026-12-20 and is moved when it is read
-([against-the-instrument.md](against-the-instrument.md)).
+The version is 2 since the sliders follow the recorded instrument: a file that says 1, or
+nothing, holds positions of the builds up to 2026-12-20. It is read as it stands and sounds
+different ([against-the-instrument.md](against-the-instrument.md)).

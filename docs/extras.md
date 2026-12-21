@@ -102,6 +102,36 @@ or LFO TRIG: the hand decides. With the wheel at rest it adds nothing. The user 
 2026-12-20 over the earlier meaning, where the wheel past half way held LFO TRIG; LFO TRIG is
 now the button beside the bender only.
 
+## In the factory presets
+
+The first 64 presets were written before the extras. On 2026-12-21 the user asked to bring
+them up to date; nothing here was tuned by ear yet.
+
+- **Given to presets that were there** (`presets.cpp`): MONO for the leads and most basses
+  (Classic Bass, PWM Bass and Saw Lead stay POLY, for chords), with a glide on some (PORTA 3.5
+  to 5, 30 to 95 ms) and LEGATO off for the ones that should start every note (Pluck Bass,
+  Punch Bass, Wah Lead); velocity for keys, plucks and brass (VEL VCA 2 to 5, VEL ENV 2 to 6;
+  not for Harpsichord, the organs and Arp Pluck, whose arpeggio would follow the last key);
+  aftertouch on a few brass sounds, leads and Warm Pad; DRIFT 2 to 4 on the warm pads and the
+  strings. A key struck as hard as possible plays as it did before the velocity was added.
+- **Sixteen built on the extras**, at the end of the list: Unison Lead, Wide Stack, Unison
+  Bass and Detuned Brass (UNISON); Glide Lead and Theremin (MONO with a long glide); Slide
+  Bass, Talking Bass and Growl Bass (MONO with velocity, ENV 2 or DRIVE at 10); Plucked Pad and
+  Slow Opener (ENV 2: the filter plucks under a held level, or opens long after it); Touch
+  Piano and Glass Bells (velocity; DRIVE at 2 for a clean ring); Overdrive Organ (DRIVE 9.5);
+  Tide (LFO at 1, a wave in 9 s, DRIFT 5) and Worn Strings (DRIFT 8, the chorus's hiss at the
+  instrument's level, DEPTH 7). They also use the ends of the sliders that the older ones did
+  not: releases of 8 and more, the slow LFO.
+- **Level.** One voice, or six on one key, never adds up to a chord, so the MONO and UNISON
+  presets have VCA LEVEL at 8.5 to 9.5 where the others have 7.4: up to 4 dB more. On renders
+  of one note their peaks stay more than 15 dB under full scale.
+- **Tags.** Mono, Unison and Velocity say what a preset asks of the hands; a test holds every
+  factory preset to them (`preset_tests.cpp`). A preset whose only extra is aftertouch or
+  drift has no tag for it.
+- **Checked by measurement:** velocity 1.0, 0.5, 0.2 on Touch Piano gives 0, -4.5, -9.3 dB
+  and a centre of gravity of 990, 700, 490 Hz; Tide's cutoff goes round in about 9 s; Slow
+  Opener's filter is open after 3 s; Worn Strings leaves -94 dB of hiss after the release.
+
 ## Where the ideas came from
 
 The ideas research (see `docs/ideas.md`) asked for velocity to level and to the envelope amount,

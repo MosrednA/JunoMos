@@ -31,8 +31,10 @@ were measured on recordings of an instrument
   **drive** into the filter, **drift** between the voices, and the chorus's **depth** and
   **hiss** (all doing nothing until you turn them up), and vibrato on the modulation wheel
   ([docs/extras.md](docs/extras.md)).
-- **Sixty-four factory presets** with tags, and your own presets: save, rename, delete, filter by
-  tag. They are stored in `Documents/JunoMos/Presets`.
+- **Eighty factory presets** with tags, and your own presets: save, rename, delete, filter by
+  tag. They are stored in `Documents/JunoMos/Presets`. Many use the extras (mono basses and
+  leads, keys that answer to velocity); the tags Mono, Unison and Velocity find those.
+- A **"?" in every section** of the panel says what each control does when the mouse is over it.
 
 ## Build
 

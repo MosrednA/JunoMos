@@ -25,7 +25,7 @@ the permanent ids below. `README.md` is the front page for whoever finds the rep
 
 | Path | What |
 | --- | --- |
-| `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `lfo.h` LFO and its delay, `output.h` HPF and level VCA, `chorus.*`, `engine.*` six voices, key assignment, hold and the wiring, `arpeggio.h` the arpeggiator, `decimator.*`, `patch.h` the panel and what the hands set while playing, `panel_laws.h` what the sliders do along their travel where that was measured on an instrument (`SliderLaw` in `math.h` joins the five measured places), `earlier_laws.*` moves a patch saved with the laws before that to where it sounds the same, `measure.h` scope and counter for tests. |
+| `dsp/include/junomos`, `dsp/src` | The instrument without a plugin host. `vcf.h` filter, `dco.h` oscillator, `voice.*` one channel, `lfo.h` LFO and its delay, `output.h` HPF and level VCA, `chorus.*`, `engine.*` six voices, key assignment, hold and the wiring, `arpeggio.h` the arpeggiator, `decimator.*`, `patch.h` the panel and what the hands set while playing, `panel_laws.h` what the sliders do along their travel where that was measured on an instrument (`SliderLaw` in `math.h` joins the five measured places), `measure.h` scope and counter for tests. |
 | `dsp/include/junomos/presets.h`, `dsp/src/presets.cpp` | The factory presets and the tags. Our own settings of the panel, not the instrument's factory memory. |
 | `dsp/tests` | Catch2 tests, many of them the service procedure's own checks. |
 | `dsp/tools/render.cpp` | Offline render to WAV. `--preset N` starts from a factory preset. |
@@ -126,7 +126,7 @@ Codex was right, Gemini was not).
 
 Done: DSP core with the filter, DCO, envelope, VCA, six voices with cyclic key assignment,
 oversampling; HPF, level VCA and chorus; LFO with delay, PWM modes and bender; tests; render and
-calibration tools; the plugin with its panel; sixty-four factory presets with tags, user presets
+calibration tools; the plugin with its panel; eighty factory presets with tags, user presets
 and a browser for them; a "?" in every section that explains its controls on rollover; HOLD
 and the arpeggio, which can follow the host's tempo; the extras
 in a grey bottom row, where the on-screen keyboard was until the user had it taken out (VOICE:
@@ -135,9 +135,11 @@ an envelope of the filter's own; CHORUS: depth and hiss). The chorus is fitted t
 of an instrument (rates, delays per line, level and tone of the delayed copy, hiss) and its
 delay lines clip when driven hard. The sliders' courses follow recordings of the same
 instrument since 2026-12-21 (envelope times, LFO rate and delay, VCA LEVEL, FREQ, RES, PWM, DCO
-BEND, the HPF's corners, the noise's colour, the top and the low end); factory presets, preset
-files and sessions from before are moved so they sound the same. The user has not heard that
-change yet. The 64 factory presets were all written before the extras and use none of them.
+BEND, the HPF's corners, the noise's colour, the top and the low end); the factory presets
+were rewritten for it, and what friends saved before is not converted (see the gotcha below).
+The first 64 factory presets were given the extras where they fit and sixteen were added that
+are built on them (2026-12-21, `docs/extras.md`); the tags Mono, Unison and Velocity find
+them. The user has heard neither the new laws nor these presets yet.
 
 Next, in order: trim by ear with the user (the new slider laws, where the chorus's lines clip,
 levels, the presets, the arpeggio's rate scale, the extras); what was measured and left alone
@@ -167,10 +169,13 @@ user has played it and picked. No delay or reverb: the user has other plugins fo
   is over full scale: that is the instrument as measured, not a bug.
 - A slider's position is saved in presets and sessions, so changing a slider's law changes
   every saved sound. Rewrite the factory presets and the defaults in `patch.h` for it and
-  render all 64 before and after to compare. Friends' saved presets and sessions need not be
-  kept the same while this is a beta (the user, 2026-12-21: "Omrekenen hoeft niet, we zitten
-  nog diep in de beta"), so do not write another converter like `earlier_laws.*` for it, and
-  do not spend time testing the one there is.
+  render all of them before and after to compare. Friends' saved presets and sessions need
+  not be kept the same while this is a beta (the user, 2026-12-21: "Omrekenen hoeft niet, we
+  zitten nog diep in de beta"), so do not write a converter for it. There was one for a day
+  (`earlier_laws.*`, commit `9a4eafd`); the user had it taken out.
+- A MONO or UNISON factory preset has VCA LEVEL around 9.5, not 7.4: one voice never adds up
+  to a chord. Switched to POLY by a player it is 4 dB hotter than the rest. A preset tagged
+  Mono, Unison or Velocity must be that (`preset_tests.cpp`).
 - LFO RATE at 0 is a cycle in half a minute, as on the instrument. A test or render that wants
   a slow LFO it can see needs about 1.7 (0.3 Hz).
 - PWM by the LFO is fed from before the LFO's delay, so it moves during the delay and with

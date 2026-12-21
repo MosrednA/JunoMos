@@ -157,26 +157,25 @@ full scale), which makes everything 0.8 dB quieter.
 
 ## Patches from before
 
-A slider position means something else now, so everything saved before was moved to where it
-sounds the same (`fromFirstLaws` in `dsp/include/junomos/earlier_laws.h`, tested in
-`panel_laws_tests.cpp`):
+A slider position means something else now. The factory presets and the panel a new instance
+starts with were rewritten to sound the same; what a friend saved before is not converted.
 
-- **The factory presets and the panel a new instance starts with** were rewritten, to one
-  decimal (FREQ and ENV to two: a tenth of FREQ is a sixth of an octave, which could be heard).
-  All 64 were rendered before and after: level within 0.4 dB of each other once the 0.8 dB of
-  `outputScale` is taken off, and each octave band up to 4 kHz within 1 dB, except in Sea Wind
-  and Noise Hit; above that only the new top (2 dB at 16 kHz). What differs is what was meant
-  to: noise is duller, and LFO rates are a few per cent off through the rounding. Sea Wind and
-  Noise Hit, which are noise alone, got a lower VCA LEVEL to stay as loud as they were.
-- **Preset files** carry the version of the laws (`version="2"`). A file of version 1 is
-  moved when it is read and written as version 2 when it is saved again. Tried with the old
-  Warm Pad written out as a version 1 file: it came back as the new Warm Pad.
-- **Sessions**: the plugin's saved state carries `laws="2"`; a state without it is moved, by
-  the same step, when the host hands it over. This path was not tried in a host yet.
-- **Automation a host has drawn** for one of these sliders cannot be moved: it is the host's.
-  It will sound different.
-- **NOISE** stays where it was: its colour changed and no setting brings the old one back.
-- An older build that reads a new preset file takes its positions for the old laws.
+- **The factory presets and the panel a new instance starts with** were moved to where they
+  sound the same, to one decimal (FREQ and ENV to two at first). All 64 were rendered before
+  and after: level within 0.4 dB of each other once the 0.8 dB of `outputScale` is taken off,
+  and each octave band up to 4 kHz within 1 dB, except in Sea Wind and Noise Hit; above that
+  only the new top (2 dB at 16 kHz). What differed is what was meant to: noise is duller, and
+  LFO rates are a few per cent off through the rounding. Sea Wind and Noise Hit, which are
+  noise alone, got a lower VCA LEVEL to stay as loud as they were. Later the same day FREQ and
+  ENV were rounded to one decimal too, when the presets were gone through for the extras
+  (`docs/extras.md`); from then on they are no longer the old sounds to the decibel.
+- **Preset files and sessions from before are not converted.** For a day there was a step
+  that moved them (`earlier_laws.*`, preset files of version 1, a `laws` mark in the saved
+  state); the user had it taken out the same day: "Omrekenen hoeft niet, we zitten nog diep in
+  de beta." A preset file of version 1 and a session from a build before 2026-12-21 load as
+  they are and sound different. Preset files are written as `version="2"`. The step is in git
+  (commit `9a4eafd`) should it ever be wanted again.
+- **Automation a host has drawn** for one of these sliders sounds different too.
 
 ## Left as it is
 

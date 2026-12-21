@@ -83,13 +83,3 @@ struct PanelParameter
     added. HOLD and the arpeggio are not among them: they are for playing,
     and a preset leaves them alone. */
 std::span<const PanelParameter> panelParameters() noexcept;
-
-/** Which reading of the sliders a saved panel was made with. Builds up to
-    2026-12-20 wrote no number in a session and version 1 in a preset file:
-    both are 1 here. From 2 on the sliders follow the recorded instrument
-    (junomos/panel_laws.h). */
-inline constexpr int panelLaws = 2;
-
-/** Where a control has to stand now to give what `saved` gave in a build
-    with the first laws (junomos/earlier_laws.h). */
-float movedFromFirstLaws (const PanelParameter& parameter, float saved) noexcept;

@@ -1,7 +1,6 @@
 add_library(junomos_dsp STATIC
     src/chorus.cpp
     src/decimator.cpp
-    src/earlier_laws.cpp
     src/engine.cpp
     src/presets.cpp
     src/voice.cpp
