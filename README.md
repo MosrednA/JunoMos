@@ -37,6 +37,7 @@ were measured on recordings of an instrument
 - **The 56 patches of the JUNO-60's own memory**, set as its patch chart sets them, under the
   tag JUNO-60 ([where they come from](docs/against-the-instrument.md)).
 - A **"?" in every section** of the panel says what each control does when the mouse is over it.
+- The window is **resized by its corner**, from 0.7 to 2 times, and remembers the size.
 
 ## Build
 

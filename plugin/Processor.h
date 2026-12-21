@@ -7,6 +7,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include "PresetLibrary.h"
+#include "WindowScale.h"
 #include "junomos/engine.h"
 
 /** The plugin shell around junomos::Engine: parameters, MIDI, state and the
@@ -30,6 +31,9 @@ public:
         this class and not through the library, so that the preset in use
         keeps its name. */
     PresetLibrary presets;
+
+    /** How large the user last made the window. For the message thread. */
+    WindowScale windowScale { WindowScale::defaultFile() };
 
     /** Sets the panel to a preset and remembers it as the one in use. */
     void loadPreset (const Preset&);

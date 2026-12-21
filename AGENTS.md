@@ -32,7 +32,7 @@ the permanent ids below. `README.md` is the front page for whoever finds the rep
 | `dsp/tools/calibrate.cpp` | Prints what the service procedure would read from the filter. |
 | `tools/against_instrument.py` | Measures the model against recordings of a JUNO-60, slider by slider (levels, PWM, top and low end, HPF, VCA LEVEL, FREQ, RES, noise, envelope, LFO rate and delay, bender); `docs/against-the-instrument.md` has its output and how to get the recordings. Needs numpy, scipy and soundfile. |
 | `tools/chorus_fit.py` | Reads the chorus (delay over time, the delayed copy's gain per harmonic) out of a recording of one sustained note; how it was used is in `docs/chorus-and-lfo.md`. Needs numpy and scipy. |
-| `plugin` | Processor (parameters, MIDI, state, presets) and the editor; the panel's controls are in `plugin/ui`. `PanelParameters.*` is the one table that says where each parameter sits in a patch; `PresetLibrary.*` reads and writes the user's presets (`Documents/JunoMos/Presets/*.junomospreset`). |
+| `plugin` | Processor (parameters, MIDI, state, presets), the panel (`Panel.*`, laid out once at 1228 x 777) and the window that shows it larger or smaller (`Editor.*`; `WindowScale.*` remembers the size per computer); the panel's controls are in `plugin/ui`. `PanelParameters.*` is the one table that says where each parameter sits in a patch; `PresetLibrary.*` reads and writes the user's presets (`Documents/JunoMos/Presets/*.junomospreset`). |
 | `site` | The download page for friends, https://mosredna.eu/scratch/junomos/ (unlisted, no login): `index.html` (with the tags for link previews), the icon, the install note that goes into the zip, the display font for the preview picture, and `build.ps1`. |
 | `docs/filter.md` | How the filter was read from the notes, modelled and trimmed, and what is still a guess. |
 | `docs/chorus-and-lfo.md` | The same for the HPF, level VCA, chorus, LFO and bender. |
@@ -128,7 +128,9 @@ Done: DSP core with the filter, DCO, envelope, VCA, six voices with cyclic key a
 oversampling; HPF, level VCA and chorus; LFO with delay, PWM modes and bender; tests; render and
 calibration tools; the plugin with its panel; 136 factory presets with tags (eighty of our own and the 56
 patches of the instrument's own memory), user presets
-and a browser for them; a "?" in every section that explains its controls on rollover; HOLD
+and a browser for them; a "?" in every section that explains its controls on rollover; a
+window that is dragged by its corner from 0.7 to 2 times the panel's size and remembers it
+(2026-12-21; tried in the standalone, not yet in a host by the user); HOLD
 and the arpeggio, which can follow the host's tempo; the extras
 in a grey bottom row, where the on-screen keyboard was until the user had it taken out (VOICE:
 mono, unison, legato, portamento, drift; TOUCH: velocity and aftertouch; VCF: drive and ENV 2,
@@ -210,5 +212,10 @@ user has played it and picked. No delay or reverb: the user has other plugins fo
 - `Engine::process` needs two different buffers; the plugin mixes them for a mono output.
 - In the panel, add a fader to the editor before giving it bounds, or its cap drifts off the
   printed scale.
+- The window scales the panel with a transform on a child (`JunoMosEditor`, `docs/panel.md`):
+  place and draw everything in `Panel.cpp` in the panel's own pixels, and do not set the
+  editor's own transform, which is the host's for a dense screen. A tool or test that opens
+  the editor must point `JunoMosProcessor::windowScale` at a file of its own first, as the
+  snapshot tool does, or it reads and writes the user's size.
 - Each section's "?" explains its controls from `plugin/ui/Help.cpp`. A new control, or a
   changed range or law, needs its line there changed too (`docs/panel.md`).

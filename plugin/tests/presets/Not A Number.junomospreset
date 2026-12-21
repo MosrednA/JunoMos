@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<JunoMosPreset version="2" name="Not A Number" tags="Bass">
+  <Value id="vcfFreq" value="open"/>
+</JunoMosPreset>

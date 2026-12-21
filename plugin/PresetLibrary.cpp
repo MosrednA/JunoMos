@@ -43,9 +43,10 @@ namespace
     }
 
     /** Reads one file. A control the file does not name keeps the setting of
-        a new instance; a control this build does not know is ignored, so that
-        a preset from a later build still loads. A value has to be a number
-        and is held to the control's range. */
+        a new instance; a control this build does not know is ignored,
+        whatever its value, so that a preset from a later build still loads.
+        The value of a control this build knows has to be a number, or the
+        file is refused, and is held to the control's range. */
     std::optional<Preset> read (const juce::File& file)
     {
         const auto xml = juce::parseXML (file);
@@ -63,6 +64,13 @@ namespace
         for (const auto* value : xml->getChildWithTagNameIterator (valueTag))
         {
             const auto id = value->getStringAttribute ("id");
+            const auto known = panelParameters();
+            const auto parameter = std::find_if (known.begin(), known.end(),
+                                                 [&id] (const auto& candidate) { return id == candidate.id; });
+
+            if (parameter == known.end())
+                continue;
+
             const auto text = value->getStringAttribute ("value");
 
             if (! text.containsOnly ("0123456789.-") || text.isEmpty())
@@ -73,14 +81,7 @@ namespace
             if (! std::isfinite (number))
                 return std::nullopt;
 
-            for (const auto& parameter : panelParameters())
-            {
-                if (id != parameter.id)
-                    continue;
-
-                const float held = std::clamp (number, parameter.minimum, parameter.maximum);
-                parameter.set (preset.patch, held);
-            }
+            parameter->set (preset.patch, std::clamp (number, parameter->minimum, parameter->maximum));
         }
 
         return preset;

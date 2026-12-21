@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<JunoMosPreset version="3" name="From A Later Build" tags="Bass,NotATagYet">
+  <Value id="vcfFreq" value="3.50"/>
+  <Value id="notAControlYet" value="triangle"/>
+  <Value id="alsoNotAControlYet" value="1e-05"/>
+</JunoMosPreset>

@@ -19,12 +19,16 @@ juce_add_plugin(JunoMos
 target_sources(JunoMos PRIVATE
     Editor.cpp
     Editor.h
+    Panel.cpp
+    Panel.h
     PanelParameters.cpp
     PanelParameters.h
     PresetLibrary.cpp
     PresetLibrary.h
     Processor.cpp
     Processor.h
+    WindowScale.cpp
+    WindowScale.h
     ui/BendLever.cpp
     ui/BendLever.h
     ui/Fader.cpp
@@ -70,6 +74,23 @@ target_include_directories(JunoMos_snapshot
 target_compile_definitions(JunoMos_snapshot
     PRIVATE $<TARGET_PROPERTY:JunoMos,COMPILE_DEFINITIONS>)
 target_compile_features(JunoMos_snapshot PRIVATE cxx_std_20)
+
+# The preset reader, through the tool that loads a preset by name: a file from
+# a later build, with controls and a tag this build does not know, is listed;
+# one whose value for a known control is not a number is not.
+if (BUILD_TESTING)
+    add_test(
+        NAME JunoMos_preset_from_a_later_build
+        COMMAND JunoMos_snapshot "${CMAKE_CURRENT_BINARY_DIR}/preset-test.png"
+            --presets "${CMAKE_CURRENT_SOURCE_DIR}/tests/presets" --load "From A Later Build"
+    )
+    add_test(
+        NAME JunoMos_preset_not_a_number
+        COMMAND JunoMos_snapshot "${CMAKE_CURRENT_BINARY_DIR}/preset-test.png"
+            --presets "${CMAKE_CURRENT_SOURCE_DIR}/tests/presets" --load "Not A Number"
+    )
+    set_tests_properties(JunoMos_preset_not_a_number PROPERTIES WILL_FAIL TRUE)
+endif()
 
 if (BUILD_TESTING AND PLUGINVAL_EXECUTABLE)
     add_test(

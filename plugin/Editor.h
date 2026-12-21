@@ -1,123 +1,35 @@
 #pragma once
 
+#include "Panel.h"
 #include "Processor.h"
-#include "ui/BendLever.h"
-#include "ui/Fader.h"
-#include "ui/Glyphs.h"
-#include "ui/Help.h"
-#include "ui/LedButton.h"
-#include "ui/PresetBrowser.h"
-#include "ui/PresetStrip.h"
-#include "ui/SlideSwitch.h"
 
-/** The front panel. The top row is the sound, in the order the signal takes:
-    DCO, HPF, VCF, VCA, ENV, CHORUS. The second row is HOLD, the arpeggio,
-    LFO and the bender. The bottom row holds the extras that the instrument
-    does not have: VOICE, TOUCH, VCF and CHORUS. The title bar names the preset in use; its browser opens over
-    the top row. It has one size; docs/panel.md describes the arrangement. */
-class JunoMosEditor : public juce::AudioProcessorEditor,
-                      private juce::Timer
+/** The window: the panel, shown larger or smaller. Dragging the corner
+    changes the size and keeps the panel's proportions; the size is
+    remembered for every instance on this computer (WindowScale.h). While no
+    size has been chosen a window opens at the panel's own size, or smaller
+    when the screen is. */
+class JunoMosEditor : public juce::AudioProcessorEditor
 {
 public:
     explicit JunoMosEditor (JunoMosProcessor&);
     ~JunoMosEditor() override;
 
     void paint (juce::Graphics&) override;
+    void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
 
+    /** The largest size, up to the panel's own, at which a panel of this
+        many pixels fits what the screen leaves free with a host's window
+        around it; never under WindowScale::smallest. */
+    static double scaleThatFits (juce::Rectangle<float> freeOfScreen, int panelWidth, int panelHeight);
+
 private:
-    /** A group of controls under a coloured band with its name, and what
-        the "?" in that band explains. */
-    struct Section
-    {
-        const panel::Help* help;
-        juce::Colour band;
-        juce::Rectangle<int> bounds;
-    };
-
-    /** Lettering printed on the panel for one control: words (a line break
-        starts a second line) or a symbol, at the bottom of the area. */
-    struct Caption
-    {
-        juce::String text;
-        panel::Glyph glyph;
-        juce::Rectangle<int> area;
-    };
-
-    /** A section while its controls are being placed from left to right. */
-    struct OpenSection
-    {
-        const panel::Help* help;
-        juce::Colour band;
-        int left;
-        int top;
-        int x; // where the next control goes
-    };
-
-    int buildSoundRow (int left, int top);
-    void buildPlayRow (int left, int top, int right);
-    void buildExtrasRow (int left, int top, int right);
-
-    /** Where a row starts in the lists of what is placed. */
-    struct RowStart
-    {
-        size_t sections, captions, controls;
-    };
-
-    RowStart rowStart() const;
-
-    /** Spreads what was placed since `start`, from `left` to `natural`, out
-        evenly to `right`: every control keeps its size and moves its centre. */
-    void spreadRow (const RowStart& start, int left, int natural, int right);
-
-    OpenSection open (const panel::Help&, juce::Colour band, int left, int top) const;
-    int close (const OpenSection&);
-    juce::Rectangle<int> takeColumn (OpenSection&, int width, const juce::String& caption);
-
-    panel::Fader& addFader (OpenSection&, const char* parameterId, const juce::String& caption,
-                            panel::Fader::Scale scale = panel::Fader::zeroToTen);
-    panel::SlideSwitch& addSwitch (OpenSection&, const char* parameterId, const juce::String& caption,
-                                   std::vector<panel::SlideSwitch::Position>);
-    panel::LedButton& addButton (juce::Rectangle<int> zone, const juce::String& caption, panel::Glyph, juce::Colour cap);
-    panel::LedButton& addToggle (OpenSection&, const char* parameterId, const juce::String& caption, panel::Glyph, juce::Colour cap);
-    void link (const panel::Fader&, const panel::SlideSwitch&, int rowTop);
-
-    /** Puts the "?" in every section's band, once the rows are in place. */
-    void addHelpMarks();
-
-    /** Shows the card of a section beside its row, or takes it away. */
-    void showHelp (size_t section, bool show);
-
-    /** Shows the preset in use, which the host may have changed. */
-    void timerCallback() override;
-    void showResting();
-    void showPreset();
-
-    void paintCaption (juce::Graphics&, const Caption&) const;
+    double scale() const;
 
     JunoMosProcessor& synth;
-    panel::FaderLook look;
+    JunoMosPanel face;
 
-    // What is printed on the panel.
-    std::vector<Section> sections;
-    std::vector<Caption> captions;
-    juce::Path links; // the lines that tie a switch to its slider
-
-    // The controls, then what binds them to the parameters.
-    std::vector<std::unique_ptr<juce::Component>> controls;
-    panel::Fader* arpRate = nullptr;
-    panel::LedButton* legato = nullptr;
-    panel::Fader* detune = nullptr;
-    std::vector<panel::Fader*> filterEnvelopeFaders;
-    std::vector<panel::Fader*> chorusFaders;
-    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> sliderAttachments;
-    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> buttonAttachments;
-
-    // The presets: the strip in the title bar and the browser over the top row.
-    panel::PresetStrip strip;
-    panel::PresetBrowser browser;
-
-    // The "?" of every section and the one card they share.
-    std::vector<std::unique_ptr<panel::HelpMark>> helpMarks;
-    panel::HelpCard helpCard;
+    /** The size the window opened at. Another size is remembered when the
+        window closes, not on every step of a drag. */
+    double openedAt = 1.0;
 };

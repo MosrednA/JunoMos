@@ -1,7 +1,27 @@
 # The panel
 
-The editor (`plugin/Editor.*`, controls in `plugin/ui/`) is a fixed 1228 x 777 window drawn with
-vectors only: no images, no extra fonts. It shows the parameters that exist, and the presets.
+The panel (`plugin/Panel.*`, controls in `plugin/ui/`) is laid out once, at 1228 x 777 of its
+own pixels, and drawn with vectors only: no images, no extra fonts. It shows the parameters that
+exist, and the presets. The window around it (`plugin/Editor.*`) shows it larger or smaller.
+
+## The window's size
+
+The corner at the bottom right drags the window from 0.7 to 2 times the panel's own size, in
+the panel's proportions (the user picked this on 2026-12-21, after a review pointed out that
+777 pixels do not fit a laptop of 1920 x 1080 at 150 %, which has 720).
+
+- `JunoMosEditor` holds the panel as a child and gives it a transform; nothing in `Panel.cpp`
+  knows about the size, and everything in it, the browser, the help card and the sliders' value
+  bubbles included, is placed in the panel's own pixels.
+- The size is one number for every instance on the computer, not part of a preset or of the
+  host's project: a screen belongs to the computer. `WindowScale` keeps it in
+  `JunoMos/Window.xml` in the user's application data (`%APPDATA%` on Windows), written when a
+  window closes at another size than it opened at.
+- While no size has been chosen a window opens at the panel's own size, or smaller when that
+  would take more than 0.8 of what the main screen leaves free
+  (`JunoMosEditor::scaleThatFits`; the 0.8 is an estimate of what a host's own window needs).
+- The host's own scale for a dense screen is a transform on the editor itself
+  (`AudioProcessorEditor::setScaleFactor`), which is why ours is on the child.
 
 ## Arrangement
 
@@ -63,7 +83,7 @@ it never covers the controls it explains; it takes no clicks and goes when the m
 
 ## How it is built
 
-- `Editor.cpp` places every control once, column by column: `open` a section, `addFader`,
+- `Panel.cpp` places every control once, column by column: `open` a section, `addFader`,
   `addSwitch` or `addToggle` for each column, `close` it. The window's width follows from the
   top row. To add a control, add a line in `buildSoundRow`, `buildPlayRow` or
   `buildExtrasRow`. The two lower rows are placed at their natural width and then spread out to
@@ -73,7 +93,7 @@ it never covers the controls it explains; it takes no clicks and goes when the m
   follows the mouse one to one. `ui/SlideSwitch` binds a choice parameter, first choice at the
   top. `ui/LedButton` is a button with a light. `ui/BendLever` is the bender. `ui/Glyphs` are
   the printed symbols, `ui/Style.h` the colours and the lettering.
-- A fader must be added to the editor before it gets its bounds, otherwise it is laid out with
+- A fader must be added to the panel before it gets its bounds, otherwise it is laid out with
   the default look and the cap no longer lines up with the printed scale.
 
 ## Presets
@@ -113,14 +133,14 @@ Choices that are easy to get wrong when changing this:
   through all presets while it is closed. They go round at the ends.
 - After a delete the panel keeps its sound and counts as unsaved; nothing else is loaded.
 - After SAVE AS or EDIT the filter is cleared when it would hide the preset just saved.
-- The editor asks the processor ten times a second which preset is in use and whether the panel
-  still matches it (`JunoMosEditor::showPreset`), which is how a change by the host is followed.
+- The panel asks the processor ten times a second which preset is in use and whether it
+  still matches it (`JunoMosPanel::showPreset`), which is how a change by the host is followed.
 - `PresetBrowser` keeps copies of names and tags (`Entry`), never pointers into the library:
   those are gone after every save, edit, delete and refresh. It reads the folder again each time
   it opens.
 - The buttons do not take the keyboard focus (`leaveKeyboardFocusAlone`), so the name being
   typed, or the host, keeps it. Keys nobody wanted reach `JunoMosEditor::keyPressed`, which
-  hands them to the open browser.
+  hands them to the panel (`JunoMosPanel::takeKey`) and so to the open browser.
 - The tags fill four rows of four chips, in the filter and in the SAVE AS form. The form has
   room under them for two lines of what went wrong; a sixteenth tag still fits, a seventeenth
   needs another arrangement.
@@ -144,12 +164,16 @@ given, in order and 150 ms apart:
 
 The optional number after the file is the scale (2 for a closer look). `--presets <folder>`
 keeps the user's presets in that folder; without it they are in a temporary folder that is
-thrown away afterwards, so the tool never touches Documents\JunoMos\Presets.
+thrown away afterwards, so the tool never touches Documents\JunoMos\Presets. `--window <size>`
+opens the window at that size (0.7 to 2) as if the user had left it there; without it the
+window has the panel's own size. The size remembered on the computer is neither read nor
+changed.
 
 ```powershell
 build\plugin\Release\JunoMos_snapshot.exe renders\panel.png
 build\plugin\Release\JunoMos_snapshot.exe renders\panel-changed.png 2 dcoPulse=1 chorusII=1 vcfFreq=8.2 vcaMode=1
 build\plugin\Release\JunoMos_snapshot.exe renders\help-vcf.png 1 --hover help:vcf
+build\plugin\Release\JunoMos_snapshot.exe renders\panel-small.png 1 --window 0.7
 build\plugin\Release\JunoMos_snapshot.exe renders\browser.png 2 --click presetDisplay --click filterTag:Pad --click "preset:Warm Pad"
 build\plugin\Release\JunoMos_snapshot.exe renders\save-as.png 1 --presets renders\presets --click presetSave --type "My Saw" --click formTag:Lead --key return --ids
 ```
@@ -169,6 +193,11 @@ quick to write:
 ```xml
 <JunoMosPreset version="2" name="Tape Bass" tags="Bass,Warm"/>
 ```
+
+A control or a tag the build does not know is skipped, whatever its value, so a preset of a
+later build loads; a known control whose value is not a number makes the file unreadable, and
+it is not listed. Two tests hold the reader to that (`plugin/tests/presets`, run by `ctest`
+through the snapshot tool).
 
 The version is 2 since the sliders follow the recorded instrument: a file that says 1, or
 nothing, holds positions of the builds up to 2026-12-20. It is read as it stands and sounds

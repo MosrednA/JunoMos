@@ -2,7 +2,7 @@
 // the command line, and works the presets the way a user would on the way
 // there (docs/panel.md).
 //
-//   JunoMos_snapshot <out.png> [scale] [--presets <folder>] [step ...]
+//   JunoMos_snapshot <out.png> [scale] [--presets <folder>] [--window <size>] [step ...]
 //
 // The steps are carried out in the order given, a moment apart, and the
 // picture is taken after the last one:
@@ -23,6 +23,10 @@
 // The user's presets are kept in the folder given with --presets. Without it
 // they are in a folder that is thrown away afterwards, so the tool never
 // touches the real one in Documents.
+//
+// The window opens at the panel's own size, or at the size given with
+// --window (0.7 to 2) as if the user had left it there: the size remembered
+// on this computer is neither read nor changed.
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -249,7 +253,7 @@ int main (int argc, char* argv[])
 {
     if (argc < 2)
     {
-        std::fputs ("usage: JunoMos_snapshot <out.png> [scale] [--presets <folder>] [parameterId=value] [--load <name>]\n"
+        std::fputs ("usage: JunoMos_snapshot <out.png> [scale] [--presets <folder>] [--window <size>] [parameterId=value] [--load <name>]\n"
                     "                        [--click <id>] [--hover <id>] [--type <text>] [--key up|down|return|escape] [--ids]\n",
                     stderr);
         return 2;
@@ -259,6 +263,7 @@ int main (int argc, char* argv[])
     juce::File presetFolder;
     std::vector<Step> steps;
     float scale = 1.0f;
+    double windowSize = 1.0;
 
     for (int i = 2; i < argc; ++i)
     {
@@ -280,6 +285,8 @@ int main (int argc, char* argv[])
 
             if (argument == "--presets")
                 presetFolder = workingDirectory.getChildFile (value);
+            else if (argument == "--window")
+                windowSize = value.getDoubleValue();
             else
                 steps.push_back ({ argument.substring (2), value });
         }
@@ -301,12 +308,15 @@ int main (int argc, char* argv[])
         presetFolder = juce::File::getSpecialLocation (juce::File::tempDirectory)
                            .getChildFile ("JunoMos_snapshot_" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()));
 
+    const auto windowFile = juce::File::createTempFile ("JunoMos_snapshot_window.xml");
     int status = 0;
 
     {
         std::unique_ptr<juce::AudioProcessor> processor (createPluginFilter());
         auto& synth = dynamic_cast<JunoMosProcessor&> (*processor);
         synth.presets.setFolder (presetFolder);
+        synth.windowScale.setFile (windowFile);
+        synth.windowScale.write (windowSize);
 
         std::unique_ptr<juce::AudioProcessorEditor> editor (processor->createEditorIfNeeded());
         Script script (synth, *editor, std::move (steps));
@@ -333,6 +343,8 @@ int main (int argc, char* argv[])
 
     if (throwAway)
         presetFolder.deleteRecursively();
+
+    windowFile.deleteFile();
 
     return status;
 }

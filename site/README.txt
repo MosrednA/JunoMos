@@ -18,6 +18,8 @@ Good to know
   instrument. Presets and projects saved with an earlier build sound
   different now: this is a test version, and they are not converted.
 - Hold the mouse over the "?" of a section to read what its controls do.
+- Too large or too small for your screen? Drag the corner at the bottom right.
+  The size is remembered.
 - Many presets use the extras in the grey row: basses and leads that play one
   note at a time (the tag MONO), keys that answer to how hard you play
   (VELOCITY). Switch ASSIGN back to POLY to play chords with them.
